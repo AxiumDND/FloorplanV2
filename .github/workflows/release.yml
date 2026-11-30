@@ -18,12 +18,15 @@ jobs:
           - os: windows-latest
             args: --win
             files: |
-              dist/Floorplan-Setup-*.exe
+              dist/Mode-Floorplan-Setup-*.exe
+              dist/Mode-Floorplan-Setup-*.exe.blockmap
+              dist/latest.yml
           - os: ubuntu-latest
             args: --linux
             files: |
-              dist/Floorplan-*.AppImage
-              dist/Floorplan-*.deb
+              dist/Mode-Floorplan-*.AppImage
+              dist/Mode-Floorplan-*.deb
+              dist/latest-linux.yml
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +39,7 @@ jobs:
       - run: npx electron-builder ${{ matrix.args }} --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: floorplan-${{ matrix.os }}
+          name: mode-floorplan-${{ matrix.os }}
           path: ${{ matrix.files }}
           if-no-files-found: error
 
@@ -50,8 +53,19 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - name: Publish to private FloorplanV2 release
+        uses: softprops/action-gh-release@v2
         with:
-          name: Floorplan ${{ github.ref_name }}
+          name: Mode Floorplan ${{ github.ref_name }}
+          body_path: .github/RELEASE_NOTES.md
+          files: artifacts/*
+      - name: Mirror to public Mode-Floorplan-releases
+        if: ${{ secrets.RELEASES_REPO_TOKEN != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: AxiumDND/Mode-Floorplan-releases
+          token: ${{ secrets.RELEASES_REPO_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: Mode Floorplan ${{ github.ref_name }}
           body_path: .github/RELEASE_NOTES.md
           files: artifacts/*

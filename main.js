@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, safeStorage } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const winston = require('winston');
@@ -20,6 +20,7 @@ const {
     copyFloorImage,
 } = require('./src/Scripts/mainFunctions');
 const { createElectronSecrets } = require('./src/Scripts/electronSecrets');
+const { createAutoUpdater } = require('./src/Scripts/autoUpdate');
 
 protocol.registerSchemesAsPrivileged([
     {
@@ -81,6 +82,7 @@ function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1100,
         height: 750,
+        title: 'Mode Floorplan',
         webPreferences: {
             preload: path.join(__dirname, 'src', 'Scripts', 'preload.js'),
             nodeIntegration: false,
@@ -89,10 +91,34 @@ function createWindow() {
     });
 
     mainWindow.loadFile(path.join(__dirname, 'index.html'));
+    mainWindow.on('page-title-updated', (event) => {
+        event.preventDefault();
+        mainWindow.setTitle('Mode Floorplan');
+    });
     mainWindow.on('closed', () => {
         mainWindow = null;
     });
     winston.info('Main window created and loaded');
+}
+
+function startAutoUpdateCheck() {
+    let autoUpdater;
+    try {
+        ({ autoUpdater } = require('electron-updater'));
+    } catch (error) {
+        winston.error(`auto-update load: ${error.message}`);
+        return;
+    }
+
+    const { checkOnLaunch } = createAutoUpdater({
+        autoUpdater,
+        dialog,
+        app,
+        isPackaged: app.isPackaged,
+        logger: winston,
+    });
+
+    checkOnLaunch().catch((error) => winston.error(`auto-update: ${error.message}`));
 }
 
 function handle(channel, fn) {
@@ -150,6 +176,7 @@ app.whenReady().then(() => {
     registerIpc();
     createWindow();
     connectFromSettings().catch((error) => winston.error(`connect: ${error.message}`));
+    startAutoUpdateCheck();
 });
 
 app.on('window-all-closed', () => {

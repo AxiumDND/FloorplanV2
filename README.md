@@ -1,6 +1,8 @@
-# FloorplanV2
+# Mode Floorplan
 
-Floorplan for placing lights on floor images and sending commands to an eDin+ system over HTTP or raw TCP (port 26).
+Mode Floorplan places lights on floor images and sends commands to an eDin+ system over HTTP or raw TCP (port 26).
+
+Packaged builds check for updates on launch against the public releases feed. Setup notes: [`docs/auto-updates.md`](docs/auto-updates.md).
 
 ## Run
 
