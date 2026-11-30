@@ -54,9 +54,10 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  transform: scale(1.12);
-  filter: blur(28px) saturate(1.05);
-  opacity: 0.5;
+  transform: scale(1.14);
+  /* Brighten a touch so white plans still read as soft structure after blur. */
+  filter: blur(22px) saturate(1.08) brightness(0.92);
+  opacity: 0.85;
 }
 
 /* Soft scrim so chrome/icons stay readable over the blur. */
@@ -65,8 +66,8 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(120% 80% at 50% 45%, transparent 35%, rgba(8, 12, 18, 0.55) 100%),
-    rgba(8, 12, 18, 0.28);
+    radial-gradient(120% 85% at 50% 45%, transparent 40%, rgba(8, 12, 18, 0.45) 100%),
+    rgba(8, 12, 18, 0.18);
 }
 
 /* Sized to the contained floor image; lights/scenes/pages live here so % coords stay on-plan. */
