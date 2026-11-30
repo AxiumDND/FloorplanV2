@@ -14,21 +14,29 @@
   <link rel="stylesheet" href="src/styles/page-buttons.css">
 </head>
 <body>
+  <div id="chrome-controls">
+    <button id="open-settings-btn" type="button" title="Settings" aria-label="Open settings">
+      <img src="assets/cog.png" alt="" id="open-settings-btn-img" />
+    </button>
+    <button id="header-minimise-btn" type="button" title="Hide header" aria-label="Hide header">
+      <img src="assets/minimize.png" alt="" id="header-minimise-btn-img" />
+    </button>
+  </div>
+
+  <div id="demo-banner" class="demo-banner" hidden role="status">
+    <span class="demo-banner-label">Demo</span>
+    <span class="demo-banner-text">Showing demo floors and example lights. Open a project or use Save As to keep your own layout.</span>
+  </div>
+
   <!-- Header content -->
   <div id="header-bar" class="header-bar-visible">
     <div id="floor-buttons-container"></div>
     <span id="connection-indicator" class="connection-indicator state-disconnected" title="Not connected"></span>
-    <button id="open-settings-btn">
-      <img src="assets/cog.png" alt="Settings" id="open-settings-btn-img" />
-    </button>
   </div>
 
   <!-- Main body content -->
   <div id="main-body">
-    <button id="header-minimise-btn">
-      <img src="assets/minimize.png" alt="Minimize" id="header-minimise-btn-img" />
-    </button>
-    <button id="footer-edit-btn">
+    <button id="footer-edit-btn" type="button">
       <img src="assets/edit.png" alt="Edit" id="footer-edit-btn-img" />
     </button>
     <div id="floor-panes-container">
@@ -51,39 +59,75 @@
     <button id="lockButton" class="footer-bar-btn" type="button">Unlock</button>
   </div>
 
-  <!-- Settings page -->
-  <div id="settings-page" class="hidden">
-    <button id="close-settings-btn">
-      <img src="assets/close.png" alt="Close" id="close-settings-btn-img" />
-    </button>
-    <h3>Settings</h3>
-    Connection type:
-    <select id="connection-type">
-      <option value="http" selected>HTTP (default)</option>
-      <option value="tcp">TCP (port 26)</option>
-    </select>
-    IP Address: <input type="text" id="ip-address" />
-    Username: <input type="text" id="username" autocomplete="off" />
-    Password: <input type="password" id="password" autocomplete="off" />
-    <label class="password-clear"><input type="checkbox" id="clear-password" /> Remove saved password</label>
-    <div id="password-storage-note" class="password-storage-note" role="alert" hidden></div>
-    <div id="connection-status-text" class="connection-status-text" role="status"></div>
-    Number of Floors: 
-    <select id="number-of-Floors">
-      <option value="1">1</option>
-      <option value="2">2</option>
-      <option value="3">3</option>
-      <option value="4">4</option>
-      <option value="5">5</option>
-      <option value="6">6</option>
-    </select>
-    <!-- Container for dynamically generated floor name inputs -->
-    <div id="floor-names-container"></div>
-    <!-- Save button -->
-    <button id="save-floor-names-btn">Save Floor Names</button>
-    <button id="saveSettingsButton">Save Settings and Connect</button>
-  </div>
-  
+  <!-- Settings panel (slides in from the left) -->
+  <div id="settings-backdrop" class="settings-backdrop" hidden></div>
+  <aside id="settings-page" class="settings-panel" aria-hidden="true">
+    <div class="settings-panel-header">
+      <div>
+        <p class="settings-eyebrow">Mode Floorplan</p>
+        <h2>Settings</h2>
+      </div>
+      <button id="close-settings-btn" type="button" title="Close settings" aria-label="Close settings">
+        <img src="assets/close.png" alt="" id="close-settings-btn-img" />
+      </button>
+    </div>
+
+    <div class="settings-panel-body">
+      <section class="settings-section">
+        <h3>Project</h3>
+        <p id="project-status" class="project-status">Demo mode</p>
+        <div class="settings-button-row">
+          <button type="button" id="open-project-btn" class="settings-action-btn">Open…</button>
+          <button type="button" id="save-project-btn" class="settings-action-btn">Save</button>
+          <button type="button" id="save-project-as-btn" class="settings-action-btn">Save As…</button>
+        </div>
+        <div class="settings-button-row">
+          <button type="button" id="show-demo-btn" class="settings-action-btn settings-action-btn-secondary">Show demo data</button>
+          <button type="button" id="check-updates-btn" class="settings-action-btn settings-action-btn-secondary">Check for updates</button>
+        </div>
+        <p id="update-status" class="update-status" role="status"></p>
+      </section>
+
+      <section class="settings-section">
+        <h3>Connection</h3>
+        <label class="settings-field" for="connection-type">Connection type</label>
+        <select id="connection-type">
+          <option value="http" selected>HTTP (default)</option>
+          <option value="tcp">TCP (port 26)</option>
+        </select>
+
+        <label class="settings-field" for="ip-address">IP Address</label>
+        <input type="text" id="ip-address" />
+
+        <label class="settings-field" for="username">Username</label>
+        <input type="text" id="username" autocomplete="off" />
+
+        <label class="settings-field" for="password">Password</label>
+        <input type="password" id="password" autocomplete="off" />
+
+        <label class="password-clear"><input type="checkbox" id="clear-password" /> Remove saved password</label>
+        <div id="password-storage-note" class="password-storage-note" role="alert" hidden></div>
+        <div id="connection-status-text" class="connection-status-text" role="status"></div>
+        <button type="button" id="saveSettingsButton" class="settings-primary-btn">Save Settings and Connect</button>
+      </section>
+
+      <section class="settings-section">
+        <h3>Floors</h3>
+        <label class="settings-field" for="number-of-Floors">Number of floors</label>
+        <select id="number-of-Floors">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+        </select>
+        <div id="floor-names-container"></div>
+        <button type="button" id="save-floor-names-btn" class="settings-primary-btn">Save Floor Names</button>
+      </section>
+    </div>
+  </aside>
+
   <!-- Light Edit Menu -->
   <div id="lighteditmenu" class="edit-menu hidden">
     <label for="edit-light-name">Name:</label>

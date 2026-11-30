@@ -3,12 +3,20 @@ const path = require('path');
 
 const { createGatewayConnection } = require('./gatewayConnection');
 const { createSettingsStore, SECRET_ERROR } = require('./settingsStore');
+const {
+    clearFloorImages,
+    ensureProjectExtension,
+    packProject,
+    unpackProject,
+} = require('./projectPackage');
 
 let dataDir = null;
+let demoAssetsDir = null;
 let secrets = null;
 let settingsStore = null;
 let storeError = null;
 let connectionProblem = null;
+let currentProjectPath = null;
 let onGatewayMessage = () => {};
 let onConnectionStatus = () => {};
 
@@ -27,6 +35,11 @@ function setDataDir(dir) {
     settingsStore = null;
     storeError = null;
     connectionProblem = null;
+    currentProjectPath = null;
+}
+
+function setDemoAssetsDir(dir) {
+    demoAssetsDir = dir;
 }
 
 function setGatewayMessageHandler(handler) {
@@ -54,6 +67,13 @@ function setSecretStore(store) {
     storeError = null;
 }
 
+function createStoreHandle() {
+    if (!dataDir) {
+        throw new Error('Data directory is not set');
+    }
+    return createSettingsStore({ dir: dataDir, secrets: secrets || unavailableSecrets });
+}
+
 function getStore() {
     if (!dataDir) {
         throw new Error('Data directory is not set');
@@ -62,7 +82,7 @@ function getStore() {
         throw storeError;
     }
     if (!settingsStore) {
-        const created = createSettingsStore({ dir: dataDir, secrets: secrets || unavailableSecrets });
+        const created = createStoreHandle();
         try {
             created.load();
         } catch (error) {
@@ -74,12 +94,38 @@ function getStore() {
     return settingsStore;
 }
 
+function adoptStore(store) {
+    settingsStore = store;
+    storeError = null;
+    return store;
+}
+
+function projectMeta() {
+    const isDemo = currentProjectPath === null;
+    return {
+        isDemo,
+        projectPath: currentProjectPath,
+        projectName: isDemo ? null : path.basename(currentProjectPath, path.extname(currentProjectPath)),
+    };
+}
+
+function sessionView() {
+    return {
+        ...getStore().view(),
+        project: projectMeta(),
+    };
+}
+
 function ensureSettings() {
-    return getStore().view();
+    return sessionView();
 }
 
 function getSettings() {
-    return getStore().view();
+    return sessionView();
+}
+
+function getProjectInfo() {
+    return projectMeta();
 }
 
 async function connectFromSettings() {
@@ -111,11 +157,12 @@ function getConnectionStatus() {
 async function saveGeneralSettings(ip, username, password, connectionType, clearPassword) {
     getStore().saveGeneral(ip, username, password, connectionType, clearPassword);
     await connectFromSettings();
-    return getStore().view();
+    return sessionView();
 }
 
 async function saveFloorSettings(numFloors, floorNames) {
     getStore().saveFloors(numFloors, floorNames);
+    return sessionView();
 }
 
 async function saveLight(light) {
@@ -144,20 +191,20 @@ function copyFloorImage(floorNumber, sourcePath) {
     return destination;
 }
 
-// Copy bundled demo plans into the data dir when a floor image is missing.
-// Used on first launch so Ground / First floor tabs have overlay backgrounds.
-function seedDemoFloorImages(demoDir) {
-    if (!dataDir || !demoDir || !fs.existsSync(demoDir)) {
+// Copy bundled demo plans into the data dir. When force is true, overwrite existing files.
+function seedDemoFloorImages(demoDir, { force = false } = {}) {
+    const sourceDir = demoDir || demoAssetsDir;
+    if (!dataDir || !sourceDir || !fs.existsSync(sourceDir)) {
         return [];
     }
     const copied = [];
     for (const floor of [1, 2]) {
         const fileName = `floor-${floor}-image.png`;
         const destination = path.join(dataDir, fileName);
-        if (fs.existsSync(destination)) {
+        if (!force && fs.existsSync(destination)) {
             continue;
         }
-        const source = path.join(demoDir, fileName);
+        const source = path.join(sourceDir, fileName);
         if (!fs.existsSync(source)) {
             continue;
         }
@@ -174,13 +221,55 @@ function isFreshDataDir() {
     return !fs.existsSync(path.join(dataDir, 'settings.json')) && !fs.existsSync(path.join(dataDir, 'settings.csv'));
 }
 
+async function loadDemo() {
+    if (!dataDir) {
+        throw new Error('Data directory is not set');
+    }
+    currentProjectPath = null;
+    clearFloorImages(dataDir);
+    adoptStore(createStoreHandle()).resetToDefault();
+    seedDemoFloorImages(demoAssetsDir, { force: true });
+    await connectFromSettings();
+    return sessionView();
+}
+
+async function openProject(filePath) {
+    if (!dataDir) {
+        throw new Error('Data directory is not set');
+    }
+    const { settings } = unpackProject(filePath, dataDir);
+    adoptStore(createStoreHandle()).replaceState(settings);
+    currentProjectPath = ensureProjectExtension(filePath);
+    await connectFromSettings();
+    return sessionView();
+}
+
+async function saveProject(destinationPath) {
+    if (!dataDir) {
+        throw new Error('Data directory is not set');
+    }
+    const target = destinationPath ? ensureProjectExtension(destinationPath) : currentProjectPath;
+    if (!target) {
+        throw new Error('Choose Save As to create a project file first');
+    }
+    const savedPath = packProject({
+        settings: getStore().snapshot(),
+        imagesDir: dataDir,
+        destinationPath: target,
+    });
+    currentProjectPath = savedPath;
+    return sessionView();
+}
+
 module.exports = {
     setDataDir,
+    setDemoAssetsDir,
     setSecretStore,
     setGatewayMessageHandler,
     setConnectionStatusHandler,
     ensureSettings,
     getSettings,
+    getProjectInfo,
     connectFromSettings,
     getConnectionStatus,
     sendCommand,
@@ -192,4 +281,7 @@ module.exports = {
     copyFloorImage,
     seedDemoFloorImages,
     isFreshDataDir,
+    loadDemo,
+    openProject,
+    saveProject,
 };

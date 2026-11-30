@@ -3,6 +3,7 @@ import { addSceneButtonToCurrentFloor } from './sceneManagement.js';
 import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagement.js';
 import { showConnectionStatus } from './connectionStatus.js';
 import { populateSettingsForm } from './settingsManagement.js';
+import { applySessionView } from './sessionView.js';
 import { getCurrentFloor, renderFloors, setFloorBackground, updateFloorNameInputs } from './floorManagement.js';
 
 let isLocked = true;
@@ -31,11 +32,21 @@ export function addEventListeners() {
     });
 
     document.getElementById('open-settings-btn').addEventListener('click', () => {
-        document.getElementById('settings-page').classList.remove('hidden');
+        setSettingsOpen(true);
     });
 
     document.getElementById('close-settings-btn').addEventListener('click', () => {
-        document.getElementById('settings-page').classList.add('hidden');
+        setSettingsOpen(false);
+    });
+
+    document.getElementById('settings-backdrop').addEventListener('click', () => {
+        setSettingsOpen(false);
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isSettingsOpen()) {
+            setSettingsOpen(false);
+        }
     });
 
     document.getElementById('saveSettingsButton').addEventListener('click', async () => {
@@ -81,6 +92,9 @@ export function addEventListeners() {
         }
         renderFloors(numFloors, floorNames);
         refreshPageButtons();
+        if (result.data) {
+            populateSettingsForm(result.data);
+        }
     });
 
     document.getElementById('load-image-btn').addEventListener('click', () => {
@@ -106,6 +120,82 @@ export function addEventListeners() {
     document.getElementById('lockButton').addEventListener('click', () => {
         setLightsLocked(!isLocked);
     });
+
+    document.getElementById('open-project-btn').addEventListener('click', async () => {
+        const result = await window.myAPI.openProject();
+        await handleProjectResult(result, 'open project');
+    });
+
+    document.getElementById('save-project-btn').addEventListener('click', async () => {
+        const result = await window.myAPI.saveProject();
+        await handleProjectResult(result, 'save project');
+    });
+
+    document.getElementById('save-project-as-btn').addEventListener('click', async () => {
+        const result = await window.myAPI.saveProjectAs();
+        await handleProjectResult(result, 'save project');
+    });
+
+    document.getElementById('show-demo-btn').addEventListener('click', async () => {
+        const result = await window.myAPI.loadDemo();
+        await handleProjectResult(result, 'load demo data');
+    });
+
+    document.getElementById('check-updates-btn').addEventListener('click', async () => {
+        const status = document.getElementById('update-status');
+        if (status) {
+            status.textContent = 'Checking for updates…';
+        }
+        const result = await window.myAPI.checkForUpdates();
+        if (!result.success) {
+            if (status) {
+                status.textContent = result.error || 'Update check failed';
+            }
+            return;
+        }
+        if (status) {
+            if (result.data && result.data.skipped && result.data.reason === 'not-packaged') {
+                status.textContent = 'Update checks run in packaged builds only.';
+            } else if (result.data && result.data.error) {
+                status.textContent = result.data.error;
+            } else {
+                status.textContent = 'Update check finished.';
+            }
+        }
+    });
+}
+
+async function handleProjectResult(result, action) {
+    if (!result.success) {
+        console.error(`Failed to ${action}:`, result.error);
+        showConnectionStatus({ state: 'error', message: result.error || `Failed to ${action}` });
+        return;
+    }
+    if (!result.data || result.data.cancelled) {
+        return;
+    }
+    applySessionView(result.data);
+    const status = await window.myAPI.getConnectionStatus();
+    if (status.success) {
+        showConnectionStatus(status.data);
+    }
+}
+
+function setSettingsOpen(open) {
+    const panel = document.getElementById('settings-page');
+    const backdrop = document.getElementById('settings-backdrop');
+    if (!panel || !backdrop) {
+        return;
+    }
+    panel.classList.toggle('is-open', open);
+    backdrop.classList.toggle('is-open', open);
+    backdrop.hidden = !open;
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+}
+
+function isSettingsOpen() {
+    const panel = document.getElementById('settings-page');
+    return Boolean(panel && panel.classList.contains('is-open'));
 }
 
 function setLightsLocked(locked) {

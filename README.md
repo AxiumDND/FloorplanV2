@@ -2,7 +2,7 @@
 
 Mode Floorplan places lights on floor images and sends commands to an eDin+ system over HTTP or raw TCP (port 26).
 
-Packaged builds check for updates on launch against the public releases feed. Setup notes: [`docs/auto-updates.md`](docs/auto-updates.md).
+Packaged builds check for updates on launch (and from Settings → **Check for updates**) against the public releases feed. Setup notes: [`docs/auto-updates.md`](docs/auto-updates.md).
 
 ## Run
 
@@ -11,37 +11,46 @@ npm install
 npm start
 ```
 
-The first launch creates `userData/settings.json` with two demo floors (Ground floor and First floor), one example light on each, and copies the bundled demo plans from `assets/demo/` into `userData/floor-1-image.png` and `userData/floor-2-image.png`. Floor images and the live settings stay on the machine and are not committed. Existing data directories are left unchanged.
+Every launch starts in **demo mode**: two demo floors (Ground floor and First floor), example lights, and the bundled plans from `assets/demo/`. A demo banner shows until you open a project. The last project path is not remembered.
+
+## Projects (`.modefloorplan`)
+
+Open the **Settings** gear (top-left, next to minimize). The panel slides in from the left.
+
+- **Open…** / **Save** / **Save As…** work with `.modefloorplan` files (a zip package of `settings.json` plus `floor-N-image.png` images). Electron dialogs filter to that extension.
+- Packaged projects omit machine-bound passwords; re-enter a password after opening on another machine if needed.
+- **Show demo data** reloads the bundled demo even if a project was open.
+- Working edits during a session still use `userData/settings.json` and floor images; commit them to a project file with Save / Save As.
 
 ## Connecting to the system
 
-Open **Settings** (cog icon) and set:
+In the Settings panel under **Connection**:
 
 - **Connection type**: **HTTP** (default) or **TCP**. HTTP POSTs to `http://<ip>/gateway?` (needs the NPU web server, on by default). TCP opens a raw session on port 26 (needs **Enable gateway control** under the NPU's Network services). HTTP does not deliver events; TCP does.
 - **IP Address** of the NPU.
 - **Username** and **Password**: the eDIN+ user account. Leave both empty to connect as the Public guest. They cannot contain commas or semicolons.
 
-Click **Save Settings and Connect**. The app also connects on start-up with the saved settings. The dot next to the cog is green when connected, amber while connecting and red on a connection or login failure. The Settings page shows the detail, including which user the system accepted.
+Click **Save Settings and Connect**. The app also connects when demo or a project loads. The header status dot is green when connected, amber while connecting and red on a connection or login failure. The Settings panel shows the detail, including which user the system accepted.
 
 Login uses the gateway `$USER,<user-name>,<password>;` command and checks the `!USERERR` reply. Over HTTP it is sent at the start of every request (HTTP keeps no session); over TCP it is sent once after `!GATRDY;`. A wrong username or password stops the connection rather than falling back to Public.
 
 ## Settings and password storage
 
-Settings are stored in `userData/settings.json` (connection, floors, lights, scene buttons, page buttons). Every change is written to a temporary file in the same folder, flushed, then renamed over `settings.json`, so a crash or power cut leaves the previous complete file. Floor images stay beside it as `floor-N-image.png`.
+The live working copy lives in `userData/settings.json` (connection, floors, lights, scene buttons, page buttons). Every change is written to a temporary file in the same folder, flushed, then renamed over `settings.json`, so a crash or power cut leaves the previous complete file. Floor images stay beside it as `floor-N-image.png`. Durable projects are the `.modefloorplan` files you Save.
 
-The password is never written in clear text and never sent to the app window. It is encrypted with Electron `safeStorage` (Windows DPAPI, macOS Keychain, or the Linux keyring) and only the encrypted value is stored in `settings.json`. The Settings page shows only whether a password is saved: leave the field blank to keep it, enter a new one to replace it, or tick **Remove saved password**. Changing the username without entering a password clears the saved one.
+The password is never written in clear text and never sent to the app window. It is encrypted with Electron `safeStorage` (Windows DPAPI, macOS Keychain, or the Linux keyring) and only the encrypted value is stored in `settings.json`. Settings shows only whether a password is saved: leave the field blank to keep it, enter a new one to replace it, or tick **Remove saved password**. Changing the username without entering a password clears the saved one.
 
-If `safeStorage` is unavailable (on Linux, no keyring, or only the plain-text fallback), the Settings page says so, the password field is disabled and saving a password is refused. Nothing is written to disk. Connecting without a username and password still works.
+If `safeStorage` is unavailable (on Linux, no keyring, or only the plain-text fallback), Settings says so, the password field is disabled and saving a password is refused. Nothing is written to disk. Connecting without a username and password still works.
 
-An older `settings.csv` is migrated on first launch: floors, lights, scene buttons, page buttons and connection details are copied, the password is moved into `safeStorage`, the password is blanked in the old file and it is renamed to `settings.csv.migrated` (a backup of everything else). If `safeStorage` is unavailable at that moment, everything except the password is migrated, the connection reports why it cannot sign in, and the old file is left untouched until the keyring is available on a later launch, when the password is moved and the old file is blanked. If you do not need that password, save the connection again with the password removed and the old file is blanked.
+An older `settings.csv` is migrated when present: floors, lights, scene buttons, page buttons and connection details are copied, the password is moved into `safeStorage`, the password is blanked in the old file and it is renamed to `settings.csv.migrated` (a backup of everything else). If `safeStorage` is unavailable at that moment, everything except the password is migrated, the connection reports why it cannot sign in, and the old file is left untouched until the keyring is available on a later launch, when the password is moved and the old file is blanked. If you do not need that password, save the connection again with the password removed and the old file is blanked.
 
-Run the connection tests with `npm test`.
+Run the tests with `npm test`.
 
 ## Using the app
 
 - Floor buttons switch the plan. Names and the floor count are saved from Settings.
 - **Load image** stores a PNG for the current floor as `userData/floor-N-image.png`.
-- Demo house plans ship in `assets/demo/floor-1-image.png` (ground) and `assets/demo/floor-2-image.png` (first). They are copied into `userData` only on first launch when no settings exist yet; you can also load them manually with **Load image**.
+- Demo house plans ship in `assets/demo/floor-1-image.png` (ground) and `assets/demo/floor-2-image.png` (first). They load on every launch in demo mode and again when you choose **Show demo data**; you can also load your own PNGs with **Load image**.
 - Lights start locked. **Unlock** allows dragging. A drag saves the new position.
 - **Add Light** creates a light on the current floor and saves it.
 - Double-click a light to edit its name, module, channel, and device ID.

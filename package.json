@@ -15,6 +15,7 @@
     "electron-builder": "^24.13.3"
   },
   "dependencies": {
+    "adm-zip": "^0.6.1",
     "electron-updater": "^6.8.11",
     "winston": "3.8"
   },
@@ -41,6 +42,14 @@
         "releaseType": "release"
       }
     ],
+    "fileAssociations": [
+      {
+        "ext": "modefloorplan",
+        "name": "Mode Floorplan Project",
+        "description": "Mode Floorplan project package",
+        "role": "Editor"
+      }
+    ],
     "win": {
       "target": "nsis",
       "artifactName": "Mode-Floorplan-Setup-${version}.${ext}"
@@ -59,7 +68,10 @@
       "artifactName": "Mode-Floorplan-${version}.${ext}",
       "desktop": {
         "Name": "Mode Floorplan"
-      }
+      },
+      "mimeTypes": [
+        "application/x-modefloorplan"
+      ]
     }
   }
 }

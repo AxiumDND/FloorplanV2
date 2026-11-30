@@ -12,7 +12,12 @@ import {
 
 let editingButton = null;
 
+export function clearSceneButtons() {
+    document.querySelectorAll('.floor-pane .scene-button').forEach((element) => element.remove());
+}
+
 export function initializeSceneButtons(settingsData) {
+    clearSceneButtons();
     loadSceneButtonData(settingsData).forEach((button) => {
         const pane = document.getElementById(`floor-pane-${button.floor}`);
         if (!pane) {

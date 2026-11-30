@@ -370,9 +370,45 @@ function createSettingsStore({ dir, secrets }) {
         commit({ ...state, [key]: list });
     }
 
+    function replaceState(raw) {
+        commit(normalizeState(raw));
+        return view();
+    }
+
+    function resetToDefault() {
+        commit(defaultState());
+        return view();
+    }
+
+    function snapshot() {
+        if (!state) {
+            throw new Error('Settings are not loaded');
+        }
+        return {
+            version: state.version,
+            connection: {
+                type: state.connection.type,
+                host: state.connection.host,
+                username: state.connection.username,
+                password: state.connection.password,
+            },
+            legacyPasswordPending: state.legacyPasswordPending === true,
+            floors: {
+                count: state.floors.count,
+                names: state.floors.names.slice(),
+            },
+            lights: state.lights.map((item) => ({ ...item })),
+            scenes: state.scenes.map((item) => ({ ...item })),
+            pages: state.pages.map((item) => ({ ...item })),
+        };
+    }
+
     return {
         load,
         view,
+        snapshot,
+        replaceState,
+        resetToDefault,
         getConnectionSettings,
         saveGeneral,
         saveFloors,

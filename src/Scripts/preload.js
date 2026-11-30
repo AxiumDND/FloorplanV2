@@ -13,6 +13,11 @@ contextBridge.exposeInMainWorld('myAPI', {
     copyFloorImage: (floorNumber, sourcePath) => ipcRenderer.invoke('copyFloorImage', floorNumber, sourcePath),
     pathForFile: (file) => webUtils.getPathForFile(file),
     sendCommand: (command) => ipcRenderer.invoke('sendCommand', command),
+    loadDemo: () => ipcRenderer.invoke('loadDemo'),
+    openProject: () => ipcRenderer.invoke('openProject'),
+    saveProject: () => ipcRenderer.invoke('saveProject'),
+    saveProjectAs: () => ipcRenderer.invoke('saveProjectAs'),
+    checkForUpdates: () => ipcRenderer.invoke('checkForUpdates'),
     onConnectionStatus: (callback) => {
         const listener = (_event, status) => callback(status);
         ipcRenderer.on('connection-status', listener);
