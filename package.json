@@ -1,7 +1,7 @@
 {
-  "name": "floorplan",
+  "name": "mode-floorplan",
   "version": "1.2.0",
-  "description": "Floorplan for placing lights on floor images and controlling an eDin+ system.",
+  "description": "Mode Floorplan for placing lights on floor images and controlling an eDin+ system.",
   "main": "main.js",
   "scripts": {
     "start": "node ./node_modules/electron/cli.js .",
@@ -15,11 +15,12 @@
     "electron-builder": "^24.13.3"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "winston": "3.8"
   },
   "build": {
-    "appId": "com.modelighting.floorplan",
-    "productName": "Floorplan",
+    "appId": "com.modelighting.mode-floorplan",
+    "productName": "Mode Floorplan",
     "directories": {
       "buildResources": "assets"
     },
@@ -32,9 +33,21 @@
       "!**/*.log",
       "!**/*.zip"
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AxiumDND",
+        "repo": "Mode-Floorplan-releases",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "target": "nsis",
-      "artifactName": "Floorplan-Setup-${version}.${ext}"
+      "artifactName": "Mode-Floorplan-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "shortcutName": "Mode Floorplan",
+      "uninstallDisplayName": "Mode Floorplan"
     },
     "linux": {
       "target": [
@@ -43,7 +56,10 @@
       ],
       "category": "Utility",
       "maintainer": "AxiumDND <noreply@github.com>",
-      "artifactName": "Floorplan-${version}.${ext}"
+      "artifactName": "Mode-Floorplan-${version}.${ext}",
+      "desktop": {
+        "Name": "Mode Floorplan"
+      }
     }
   }
 }
