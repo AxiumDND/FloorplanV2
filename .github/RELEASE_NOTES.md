@@ -1,12 +1,14 @@
-## Mode Floorplan 1.4.0
+## Mode Floorplan 1.5.0
 
-- **Two-level demo house**: first launch seeds Ground floor and First floor with aligned architectural plan images and one example light on each floor.
-- **Bundled demo assets**: `assets/demo/floor-1-image.png` and `assets/demo/floor-2-image.png` copy into the app data folder when no prior settings exist; existing installs are unchanged.
-- **Manual load**: keep your settings and use **Load image**, or copy the demo PNGs into `floor-1-image.png` / `floor-2-image.png` yourself.
+- **Settings slide-in panel**: gear top-left next to minimize; half-width panel slides in from the left with a modern layout.
+- **Project files**: Open / Save / Save As for `.modefloorplan` packages (settings JSON + floor images). The last project path is not remembered across launches.
+- **Demo mode**: every launch starts with demo floors and example lights plus a clear banner; **Show demo data** reloads the demo even if a project was open.
+- **Check for updates** in Settings uses the same electron-updater path as launch.
+- Connection type, IP, username, and password live in the Settings panel.
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.4.0.exe`
-- Linux: `Mode-Floorplan-1.4.0.AppImage`, `Mode-Floorplan-1.4.0.deb`
+- Windows: `Mode-Floorplan-Setup-1.5.0.exe`
+- Linux: `Mode-Floorplan-1.5.0.AppImage`, `Mode-Floorplan-1.5.0.deb`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
