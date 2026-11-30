@@ -33,9 +33,10 @@ jobs:
       - name: Ensure public repo has an initial commit
         run: |
           set -euo pipefail
-          EMPTY=$(gh api "repos/${PUBLIC_REPO}" --jq .size)
-          # GitHub reports size 0 for empty repos
-          if [ "$EMPTY" = "0" ]; then
+          # .size can lag at 0 after the first commit; check README instead.
+          if gh api "repos/${PUBLIC_REPO}/contents/README.md" >/dev/null 2>&1; then
+            echo "${PUBLIC_REPO} already has README.md — skipping init"
+          else
             CONTENT=$(printf '%s\n' \
               '# Mode Floorplan releases' \
               '' \
@@ -47,8 +48,6 @@ jobs:
               -f content="$CONTENT" \
               -f branch=main
             echo "Initialized ${PUBLIC_REPO}"
-          else
-            echo "${PUBLIC_REPO} already has content (size=${EMPTY})"
           fi
 
       - name: Delete leftover draft or untagged releases
