@@ -9,6 +9,7 @@ const {
     packProject,
     unpackProject,
 } = require('./projectPackage');
+const npuDebugLog = require('./npuDebugLog');
 
 let dataDir = null;
 let demoAssetsDir = null;
@@ -21,6 +22,7 @@ let currentProjectPath = null;
 let sessionKind = 'demo';
 let onGatewayMessage = () => {};
 let onConnectionStatus = () => {};
+let onNpuTraffic = () => {};
 
 const connection = createGatewayConnection({
     onMessage: (message) => onGatewayMessage(message),
@@ -28,6 +30,10 @@ const connection = createGatewayConnection({
         // Credentials never go to the log; only the state and target are written.
         console.info(`Connection ${status.state} (${status.type} ${status.host})${status.message ? `: ${status.message}` : ''}`);
         onConnectionStatus(status);
+    },
+    onTraffic: (entry) => {
+        const stored = npuDebugLog.append(entry);
+        onNpuTraffic(stored);
     },
     log: (line) => console.info(line),
 });
@@ -51,6 +57,19 @@ function setGatewayMessageHandler(handler) {
 
 function setConnectionStatusHandler(handler) {
     onConnectionStatus = handler;
+}
+
+function setNpuTrafficHandler(handler) {
+    onNpuTraffic = handler;
+}
+
+function getNpuDebugLog() {
+    return npuDebugLog.getEntries();
+}
+
+function clearNpuDebugLog() {
+    npuDebugLog.clear();
+    return npuDebugLog.getEntries();
 }
 
 const unavailableSecrets = {
@@ -304,6 +323,9 @@ module.exports = {
     setSecretStore,
     setGatewayMessageHandler,
     setConnectionStatusHandler,
+    setNpuTrafficHandler,
+    getNpuDebugLog,
+    clearNpuDebugLog,
     ensureSettings,
     getSettings,
     getProjectInfo,

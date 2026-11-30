@@ -8,6 +8,9 @@ const {
     setSecretStore,
     setGatewayMessageHandler,
     setConnectionStatusHandler,
+    setNpuTrafficHandler,
+    getNpuDebugLog,
+    clearNpuDebugLog,
     getSettings,
     connectFromSettings,
     getConnectionStatus,
@@ -45,6 +48,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow = null;
+let debugWindow = null;
 let dataDir = null;
 let autoUpdaterApi = null;
 
@@ -107,8 +111,62 @@ function createWindow() {
     });
     mainWindow.on('closed', () => {
         mainWindow = null;
+        if (debugWindow && !debugWindow.isDestroyed()) {
+            debugWindow.close();
+        }
     });
     winston.info('Main window created and loaded');
+}
+
+function openDebugWindow() {
+    if (debugWindow) {
+        if (!debugWindow.isDestroyed()) {
+            try {
+                if (debugWindow.isMinimized()) {
+                    debugWindow.restore();
+                }
+                debugWindow.show();
+                debugWindow.focus();
+                return { opened: true, focused: true };
+            } catch (error) {
+                winston.warn(`NPU debug window focus failed, recreating: ${error.message}`);
+            }
+        }
+        debugWindow = null;
+    }
+
+    debugWindow = new BrowserWindow({
+        width: 780,
+        height: 560,
+        minWidth: 480,
+        minHeight: 320,
+        title: 'Mode Floorplan — NPU Debug',
+        backgroundColor: '#12161c',
+        webPreferences: {
+            preload: path.join(__dirname, 'src', 'Scripts', 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true,
+        },
+    });
+
+    debugWindow.loadFile(path.join(__dirname, 'debug.html'));
+    debugWindow.on('page-title-updated', (event) => {
+        event.preventDefault();
+        if (debugWindow && !debugWindow.isDestroyed()) {
+            debugWindow.setTitle('Mode Floorplan — NPU Debug');
+        }
+    });
+    debugWindow.on('closed', () => {
+        debugWindow = null;
+    });
+    winston.info('NPU debug window opened');
+    return { opened: true, focused: false };
+}
+
+function sendDebugEntry(entry) {
+    if (debugWindow && !debugWindow.isDestroyed()) {
+        debugWindow.webContents.send('npu-debug-entry', entry);
+    }
 }
 
 function startAutoUpdateCheck() {
@@ -222,6 +280,9 @@ function registerIpc() {
         }
         return autoUpdaterApi.checkForUpdates({ notifyWhenCurrent: true });
     });
+    handle('openNpuDebug', () => openDebugWindow());
+    handle('getNpuDebugLog', () => getNpuDebugLog());
+    handle('clearNpuDebugLog', () => clearNpuDebugLog());
 }
 
 app.whenReady().then(async () => {
@@ -247,6 +308,9 @@ app.whenReady().then(async () => {
         if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('connection-status', status);
         }
+    });
+    setNpuTrafficHandler((entry) => {
+        sendDebugEntry(entry);
     });
     registerIpc();
     createWindow();
