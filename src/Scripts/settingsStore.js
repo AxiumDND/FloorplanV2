@@ -142,13 +142,17 @@ function normalizeFloors(raw) {
 }
 
 function defaultState() {
+    const names = defaultFloorNames();
+    names[0] = 'Ground floor';
+    names[1] = 'First floor';
     return {
         version: SCHEMA_VERSION,
         connection: { type: 'http', host: '', username: '', password: null },
         legacyPasswordPending: false,
-        floors: { count: 1, names: defaultFloorNames() },
+        floors: { count: 2, names },
         lights: [
-            { id: 1, floor: 1, x: 50, y: 50, name: 'Example light', module: '001', channel: '001', deviceId: '001' },
+            { id: 1, floor: 1, x: 28, y: 55, name: 'Living room', module: '001', channel: '001', deviceId: '001' },
+            { id: 2, floor: 2, x: 28, y: 45, name: 'Master bedroom', module: '001', channel: '002', deviceId: '001' },
         ],
         scenes: [],
         pages: [],

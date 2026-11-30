@@ -18,9 +18,15 @@ const {
     saveSceneButton,
     savePageButton,
     copyFloorImage,
+    seedDemoFloorImages,
+    isFreshDataDir,
 } = require('./src/Scripts/mainFunctions');
 const { createElectronSecrets } = require('./src/Scripts/electronSecrets');
 const { createAutoUpdater } = require('./src/Scripts/autoUpdate');
+
+function getDemoAssetsDir() {
+    return path.join(__dirname, 'assets', 'demo');
+}
 
 protocol.registerSchemesAsPrivileged([
     {
@@ -157,8 +163,15 @@ app.whenReady().then(() => {
     fs.mkdirSync(dataDir, { recursive: true });
     setSecretStore(createElectronSecrets(safeStorage));
     configureLogging();
+    const firstRun = isFreshDataDir();
     try {
         ensureSettings();
+        if (firstRun) {
+            const seeded = seedDemoFloorImages(getDemoAssetsDir());
+            if (seeded.length) {
+                winston.info(`Seeded demo floor images: ${seeded.map((file) => path.basename(file)).join(', ')}`);
+            }
+        }
     } catch (error) {
         winston.error(`settings: ${error.message}`);
     }

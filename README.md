@@ -11,7 +11,7 @@ npm install
 npm start
 ```
 
-The first launch creates `userData/settings.json` with one example floor and light when no settings exist. Floor images and the live settings stay on the machine and are not committed.
+The first launch creates `userData/settings.json` with two demo floors (Ground floor and First floor), one example light on each, and copies the bundled demo plans from `assets/demo/` into `userData/floor-1-image.png` and `userData/floor-2-image.png`. Floor images and the live settings stay on the machine and are not committed. Existing data directories are left unchanged.
 
 ## Connecting to the system
 
@@ -41,6 +41,7 @@ Run the connection tests with `npm test`.
 
 - Floor buttons switch the plan. Names and the floor count are saved from Settings.
 - **Load image** stores a PNG for the current floor as `userData/floor-N-image.png`.
+- Demo house plans ship in `assets/demo/floor-1-image.png` (ground) and `assets/demo/floor-2-image.png` (first). They are copied into `userData` only on first launch when no settings exist yet; you can also load them manually with **Load image**.
 - Lights start locked. **Unlock** allows dragging. A drag saves the new position.
 - **Add Light** creates a light on the current floor and saves it.
 - Double-click a light to edit its name, module, channel, and device ID.

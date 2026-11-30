@@ -58,8 +58,11 @@ const allFiles = (dir) => fs.readdirSync(dir).sort();
 
 test('a first launch writes a default settings.json', withDir((dir) => {
     const view = createSettingsStore({ dir, secrets: fakeSecrets() }).load();
-    assert.strictEqual(view.floors.count, 1);
-    assert.strictEqual(view.lights.length, 1);
+    assert.strictEqual(view.floors.count, 2);
+    assert.deepStrictEqual(view.floors.names, ['Ground floor', 'First floor']);
+    assert.strictEqual(view.lights.length, 2);
+    assert.strictEqual(view.lights[0].floor, 1);
+    assert.strictEqual(view.lights[1].floor, 2);
     assert.deepStrictEqual(allFiles(dir), ['settings.json']);
     assert.strictEqual(readJson(dir).version, 1);
 }));
@@ -98,7 +101,7 @@ test('a failed write keeps the previous file and the in-memory settings', withDi
         fs.renameSync = original;
     }
     assert.strictEqual(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'), before);
-    assert.strictEqual(store.view().floors.count, 1);
+    assert.strictEqual(store.view().floors.count, 2);
     assert.deepStrictEqual(allFiles(dir), ['settings.json']);
 }));
 
@@ -232,6 +235,7 @@ test('floor, light, scene and page changes persist', withDir((dir) => {
     assert.deepStrictEqual(reloaded.floors, { count: 3, names: ['One', 'Floor 2', 'Three'] });
     assert.deepStrictEqual(reloaded.lights, [
         { id: 1, floor: 2, x: 10, y: 20, name: 'Moved', module: '9', channel: '8', deviceId: '7' },
+        { id: 2, floor: 2, x: 28, y: 45, name: 'Master bedroom', module: '001', channel: '002', deviceId: '001' },
     ]);
     assert.strictEqual(reloaded.scenes.length, 1);
     assert.strictEqual(reloaded.pages.length, 1);
@@ -283,4 +287,20 @@ test('connecting with a saved password that cannot be unlocked reports why', wit
         main.setConnectionStatusHandler(() => {});
         main.setSecretStore(null);
     }
+}));
+
+test('first-run demo floor images copy from assets/demo when missing', withDir((dir) => {
+    const demoDir = path.join(__dirname, '..', 'assets', 'demo');
+    assert.ok(fs.existsSync(path.join(demoDir, 'floor-1-image.png')));
+    assert.ok(fs.existsSync(path.join(demoDir, 'floor-2-image.png')));
+
+    main.setDataDir(dir);
+    assert.strictEqual(main.isFreshDataDir(), true);
+    const copied = main.seedDemoFloorImages(demoDir);
+    assert.strictEqual(copied.length, 2);
+    assert.ok(fs.existsSync(path.join(dir, 'floor-1-image.png')));
+    assert.ok(fs.existsSync(path.join(dir, 'floor-2-image.png')));
+
+    const again = main.seedDemoFloorImages(demoDir);
+    assert.deepStrictEqual(again, []);
 }));
