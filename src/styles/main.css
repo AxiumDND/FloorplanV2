@@ -39,6 +39,34 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   display: none;
   overflow: hidden;
   position: relative;
+  background: #0e1218;
+}
+
+/*
+ * Same plan image, cover-stretched and blurred, fills letterbox margins behind the
+ * sharp contained stage. Scale past 100% so blur fringes stay off-screen.
+ */
+.floor-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: scale(1.12);
+  filter: blur(28px) saturate(1.05);
+  opacity: 0.5;
+}
+
+/* Soft scrim so chrome/icons stay readable over the blur. */
+.floor-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 50% 45%, transparent 35%, rgba(8, 12, 18, 0.55) 100%),
+    rgba(8, 12, 18, 0.28);
 }
 
 /* Sized to the contained floor image; lights/scenes/pages live here so % coords stay on-plan. */
@@ -46,7 +74,9 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 1;
   box-sizing: border-box;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 
 /* Show the first floor pane by default */
