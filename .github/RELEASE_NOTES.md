@@ -1,15 +1,12 @@
-## Mode Floorplan 1.2.0
+## Mode Floorplan 1.3.0
 
-- **Connection**: connect to the eDIN+ system over HTTP (default) or TCP (port 26), with user login.
-- **Channel lights**: floorplan lights now represent eDIN+ lighting channels.
-- **Scene buttons**: place buttons that recall eDIN+ scenes.
-- **Page buttons**: place buttons that open another page on the panel.
-- **Gateway docs**: eDIN+ Gateway Interface Vol 1-3 reference docs added under `docs/`.
-- **Settings**: atomic JSON settings with an encrypted password via Electron `safeStorage`.
+- **Mode Floorplan naming**: product, window title, installers, and desktop shortcuts are now Mode Floorplan (`Mode-Floorplan-Setup-*.exe`, `Mode-Floorplan-*.AppImage` / `.deb`).
+- **Check on launch**: packaged builds check for updates against the public feed `AxiumDND/Mode-Floorplan-releases` and offer Download and install or Later.
+- **Public release mirror**: tagging a release builds Windows/Linux artifacts, attaches them to the private `FloorplanV2` tag release, and mirrors the same files (including updater metadata) to `Mode-Floorplan-releases` when `RELEASES_REPO_TOKEN` is set.
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.2.0.exe`
-- Linux: `Mode-Floorplan-1.2.0.AppImage`, `Mode-Floorplan-1.2.0.deb`
+- Windows: `Mode-Floorplan-Setup-1.3.0.exe`
+- Linux: `Mode-Floorplan-1.3.0.AppImage`, `Mode-Floorplan-1.3.0.deb`
 
-Auto-updates (from later builds) read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
+Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
