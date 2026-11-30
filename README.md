@@ -54,7 +54,8 @@ Run the tests with `npm test`.
 - Demo house plans ship in `assets/demo/floor-1-image.png` (ground) and `assets/demo/floor-2-image.png` (first). They load on every launch in demo mode and again when you choose **Show demo data**; you can also load your own PNGs with **Load image**.
 - Lights start locked. **Unlock** allows dragging (lights, scene buttons, and floor page buttons keep the grab under the cursor). A drag saves the new position.
 - **Add Light** creates a light on the current floor and saves it (when unlocked, the editor opens so you can name it and choose an icon).
-- While unlocked, each light shows a pencil badge (double-click also works) to edit its name, icon, circuit type (normal dimming or colour RGB/RGBW), **Address** (three-digit MBus `001`–`511`), **Device ID** (select of lighting device codes), and **Channel**.
+- While unlocked, each light shows a white pencil badge (double-click also works) to edit its name, icon, circuit type (normal dimming or colour RGB/RGBW), **Address** (three-digit MBus `001`–`511`), **Device ID** (select of lighting device codes), and **Channel**.
+- Scene buttons likewise show an unlock pencil: choose an **Area** then a **Scene** from the NPU catalog (demo mode uses a fake catalog with Day / Evening / Night / Off in each area).
 - Light icons are grey when off; normal dimmers turn yellow and brighten with level; colour circuits show the live RGB/RGBW colour.
 - Every light is one lighting channel on the eDIN+ system: **Address** = MBus address (1-511), **Device ID** = module device code, **Channel** = channel number. A light with a missing or out-of-range value shows grey with a dashed edge ("No channel assigned") and sends nothing.
 - Hovering a light sends `?CHANLEVELX,<address>,<device ID>,<channel>;`. The `!CHANLEVELX` reply (also `!CHANLEVEL` and the `!CHANFADE` event) sets the light's brightness; `!CHANSTOP` re-queries it and a non-zero `!CHANERR` outlines the light in red. Replies arrive as a `tcp-message` event on `document` (for both HTTP and TCP).
@@ -69,7 +70,7 @@ Run the tests with `npm test`.
 A scene button triggers one eDIN+ scene.
 
 - **Add**: click the pencil icon (bottom edit bar) then **Add Scene Button**. A blue "New Scene" button appears on the current floor, grey with a dashed edge because it has no scene yet.
-- **Edit**: click **Unlock**, drag the button into place, then double-click it to set its **Name** and **Scene number** (1-99999, the `<scn-num>` shown in the eDIN+ configuration) and click **Save**. Dragging and edits are saved to `userData/settings.json`.
+- **Edit**: click **Unlock**, drag the button into place, then use the pencil badge (or double-click) to set its **Name**, **Area**, and **Scene** from the catalog and click **Save**. Dragging and edits are saved to `userData/settings.json`.
 - **Trigger**: click **Lock**, then click the button. It sends `$SCNRECALL,<scene>;` (documented in `docs/gateway-interface.md` 6.1.1) through the existing connection, followed by `?SCN,<scene>;` so the button shows the real state: yellow when the scene is active.
 - Hovering a button also queries `?SCN,<scene>;`. Replies (`!SCN`, and the `!SCNSTATE` event) arrive as `tcp-message`. Over TCP the app sends `$EVTSCN,1;` after connecting so the button follows scenes recalled from elsewhere; HTTP carries no events.
 - A scene that does not exist on the system is acknowledged but does nothing (gateway behaviour), so the button stays inactive. The scene logic is in `src/Modules/sceneButton.js`.
