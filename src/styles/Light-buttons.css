@@ -29,6 +29,41 @@
   cursor: move;
 }
 
+/* Per-lamp edit control — only while the plan is unlocked. */
+.light-edit-btn {
+  display: none;
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.18));
+  border-radius: 7px;
+  background: rgba(18, 22, 28, 0.92);
+  cursor: pointer;
+  z-index: 30;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+}
+
+.light:not(.locked) .light-edit-btn {
+  display: flex;
+}
+
+.light-edit-btn img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.light-edit-btn:hover {
+  background: rgba(61, 184, 232, 0.28);
+  border-color: var(--settings-accent, #3db8e8);
+}
+
 .light.on {
   background: color-mix(in srgb, var(--light-fill) calc(42% + var(--level) * 40%), rgba(18, 22, 28, 0.55));
   box-shadow: 0 0 calc(6px + var(--level) * 14px) color-mix(in srgb, var(--light-glow) 70%, transparent);

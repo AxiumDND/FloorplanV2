@@ -373,6 +373,10 @@
   padding-top: 16px;
 }
 
+.editor-panel {
+  color-scheme: dark;
+}
+
 .editor-panel input[type="text"],
 .editor-panel input[type="password"],
 .editor-panel select {
@@ -386,6 +390,11 @@
   background: var(--settings-field-bg);
   color: var(--settings-text);
   font: inherit;
+}
+
+.editor-panel select option {
+  background-color: #1a212b;
+  color: #e8eef6;
 }
 
 .editor-panel input:focus,

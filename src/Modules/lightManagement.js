@@ -21,6 +21,12 @@ import {
     percentToLevel,
     reportMatchesLight,
 } from './lightChannel.js';
+import {
+    DEVICE_CODES,
+    formatAddress,
+    formatDeviceOption,
+    isKnownDeviceCode,
+} from './deviceCodes.js';
 
 let editingLight = null;
 let selectedIcon = 'general';
@@ -82,15 +88,37 @@ export async function addLightToCurrentFloor() {
 
 export function bindLightEditor() {
     ensureIconPicker();
+    ensureDeviceIdOptions();
+
+    const addressInput = document.getElementById('edit-light-module');
+    addressInput.addEventListener('blur', () => {
+        const padded = formatAddress(addressInput.value);
+        if (padded) {
+            addressInput.value = padded;
+        }
+    });
 
     document.getElementById('save-light-button').addEventListener('click', async () => {
         if (!editingLight) {
             return;
         }
 
+        const address = formatAddress(document.getElementById('edit-light-module').value);
+        const deviceId = document.getElementById('edit-light-device-id').value.trim();
+        if (document.getElementById('edit-light-module').value.trim() && !address) {
+            window.alert('Address must be a three-digit number from 001 to 511.');
+            addressInput.focus();
+            return;
+        }
+        if (deviceId && !isKnownDeviceCode(deviceId)) {
+            window.alert('Choose a Device ID from the list.');
+            document.getElementById('edit-light-device-id').focus();
+            return;
+        }
+
         editingLight.dataset.name = fieldValue('edit-light-name', 'New Light');
-        editingLight.dataset.module = fieldValue('edit-light-module', '0');
-        editingLight.dataset.deviceId = fieldValue('edit-light-device-id', '0');
+        editingLight.dataset.module = address || '0';
+        editingLight.dataset.deviceId = deviceId || '0';
         editingLight.dataset.channel = fieldValue('edit-light-channel', '0');
         editingLight.dataset.circuit = normalizeCircuit(document.getElementById('edit-light-circuit').value);
         if (isColourCircuit(editingLight.dataset.circuit)) {
@@ -309,6 +337,7 @@ function createLightElement(light) {
     const glyph = document.createElement('span');
     glyph.className = 'light-glyph';
     lightElement.appendChild(glyph);
+    lightElement.appendChild(buildLightEditButton(lightElement));
     lightElement.appendChild(buildLightMenu(lightElement));
     refreshChannelDisplay(lightElement);
     if (light.isOn) {
@@ -331,9 +360,35 @@ function setLightIcon(light, icon) {
     renderLightGlyph(light);
 }
 
+function buildLightEditButton(light) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'light-edit-btn';
+    button.title = 'Edit light';
+    button.setAttribute('aria-label', 'Edit light');
+    button.innerHTML = '<img src="assets/edit.png" alt="" />';
+    button.addEventListener('mousedown', (event) => {
+        // Do not start a drag when pressing the edit control.
+        event.stopPropagation();
+    });
+    button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!light.classList.contains('locked')) {
+            openLightEditor(light);
+        }
+    });
+    return button;
+}
+
 function attachLightInteractions(light) {
     light.addEventListener('mousedown', (event) => {
-        if (event.button !== 0 || light.classList.contains('locked') || event.target.closest('.LightHoverMenu')) {
+        if (
+            event.button !== 0
+            || light.classList.contains('locked')
+            || event.target.closest('.LightHoverMenu')
+            || event.target.closest('.light-edit-btn')
+        ) {
             return;
         }
 
@@ -393,10 +448,10 @@ function attachLightInteractions(light) {
         }, MENU_HIDE_DELAY_MS));
     });
 
-    // Name / channel editing matches scenes and pages: only while the plan is unlocked.
+    // Fallback: double-click still opens the editor while unlocked.
     light.addEventListener('dblclick', (event) => {
         event.stopPropagation();
-        if (event.target.closest('.LightHoverMenu')) {
+        if (event.target.closest('.LightHoverMenu') || event.target.closest('.light-edit-btn')) {
             return;
         }
         if (!light.classList.contains('locked')) {
@@ -407,9 +462,16 @@ function attachLightInteractions(light) {
 
 function openLightEditor(light) {
     editingLight = light;
+    ensureDeviceIdOptions();
     document.getElementById('edit-light-name').value = light.dataset.name || '';
-    document.getElementById('edit-light-module').value = light.dataset.module || '';
-    document.getElementById('edit-light-device-id').value = light.dataset.deviceId || '';
+    document.getElementById('edit-light-module').value = formatAddress(light.dataset.module) || light.dataset.module || '';
+    const deviceSelect = document.getElementById('edit-light-device-id');
+    const deviceId = String(light.dataset.deviceId || '').trim();
+    if (deviceId && isKnownDeviceCode(deviceId)) {
+        deviceSelect.value = String(Number(deviceId));
+    } else {
+        deviceSelect.value = '';
+    }
     document.getElementById('edit-light-channel').value = light.dataset.channel || '';
     document.getElementById('edit-light-circuit').value = normalizeCircuit(light.dataset.circuit);
     selectedIcon = normalizeLightIcon(light.dataset.icon || guessIconFromName(light.dataset.name));
@@ -417,6 +479,26 @@ function openLightEditor(light) {
     syncIconPickerSelection();
     openEditor('lighteditmenu');
     document.getElementById('edit-light-name').focus();
+}
+
+function ensureDeviceIdOptions() {
+    const select = document.getElementById('edit-light-device-id');
+    if (!select || select.dataset.ready === 'true') {
+        return;
+    }
+    select.innerHTML = '';
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'Select device…';
+    select.appendChild(none);
+    DEVICE_CODES.forEach((item) => {
+        const option = document.createElement('option');
+        option.value = String(item.code);
+        option.textContent = formatDeviceOption(item);
+        option.title = item.label;
+        select.appendChild(option);
+    });
+    select.dataset.ready = 'true';
 }
 
 function closeLightEditor() {
@@ -467,7 +549,7 @@ function lightRecord(light) {
         x: parseFloat(light.style.left),
         y: parseFloat(light.style.top),
         name: light.dataset.name,
-        module: light.dataset.module,
+        module: formatAddress(light.dataset.module) || light.dataset.module || '0',
         channel: light.dataset.channel,
         deviceId: light.dataset.deviceId,
         icon: normalizeLightIcon(light.dataset.icon),
