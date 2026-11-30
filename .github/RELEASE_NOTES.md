@@ -1,12 +1,12 @@
-## Mode Floorplan 1.3.0
+## Mode Floorplan 1.4.0
 
-- **Mode Floorplan naming**: product, window title, installers, and desktop shortcuts are now Mode Floorplan (`Mode-Floorplan-Setup-*.exe`, `Mode-Floorplan-*.AppImage` / `.deb`).
-- **Check on launch**: packaged builds check for updates against the public feed `AxiumDND/Mode-Floorplan-releases` and offer Download and install or Later.
-- **Public release mirror**: tagging a release builds Windows/Linux artifacts, attaches them to the private `FloorplanV2` tag release, and mirrors the same files (including updater metadata) to `Mode-Floorplan-releases` when `RELEASES_REPO_TOKEN` is set.
+- **Two-level demo house**: first launch seeds Ground floor and First floor with aligned architectural plan images and one example light on each floor.
+- **Bundled demo assets**: `assets/demo/floor-1-image.png` and `assets/demo/floor-2-image.png` copy into the app data folder when no prior settings exist; existing installs are unchanged.
+- **Manual load**: keep your settings and use **Load image**, or copy the demo PNGs into `floor-1-image.png` / `floor-2-image.png` yourself.
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.3.0.exe`
-- Linux: `Mode-Floorplan-1.3.0.AppImage`, `Mode-Floorplan-1.3.0.deb`
+- Windows: `Mode-Floorplan-Setup-1.4.0.exe`
+- Linux: `Mode-Floorplan-1.4.0.AppImage`, `Mode-Floorplan-1.4.0.deb`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
