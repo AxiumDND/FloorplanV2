@@ -54,3 +54,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.scene-button .plan-edit-btn {
+  top: -8px;
+  right: -8px;
+}

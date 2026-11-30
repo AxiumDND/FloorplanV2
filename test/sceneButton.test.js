@@ -55,8 +55,8 @@ test('scene buttons are read from the settings view', async () => {
         ],
     };
     assert.deepStrictEqual(loadSceneButtonData(settings), [
-        { id: 1, floor: 2, left: '20.5000%', top: '10.0000%', name: 'Evening', scene: '12' },
-        { id: 2, floor: 1, left: '30.0000%', top: '40.0000%', name: 'Off', scene: '3' },
+        { id: 1, floor: 2, left: '20.5000%', top: '10.0000%', name: 'Evening', scene: '12', area: '0' },
+        { id: 2, floor: 1, left: '30.0000%', top: '40.0000%', name: 'Off', scene: '3', area: '0' },
     ]);
     assert.strictEqual(loadLightData(settings).length, 1);
     assert.deepStrictEqual(loadSceneButtonData({ lights: settings.lights }), []);
@@ -86,8 +86,8 @@ test('saving a scene button adds then replaces its record without touching light
 
         const saved = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
         assert.deepStrictEqual(saved.scenes, [
-            { id: 1, floor: 1, x: 25, y: 15, name: 'Late night', scene: '13' },
-            { id: 2, floor: 1, x: 30, y: 40, name: 'Off', scene: '3' },
+            { id: 1, floor: 1, x: 25, y: 15, name: 'Late night', scene: '13', area: '0' },
+            { id: 2, floor: 1, x: 30, y: 40, name: 'Off', scene: '3', area: '0' },
         ]);
         assert.deepStrictEqual(saved.lights, lightsBefore);
     } finally {

@@ -29,8 +29,8 @@
   cursor: move;
 }
 
-/* Per-lamp edit control — only while the plan is unlocked. */
-.light-edit-btn {
+/* Per-item edit control on the plan — only while unlocked. */
+.plan-edit-btn {
   display: none;
   position: absolute;
   top: -10px;
@@ -48,18 +48,21 @@
   justify-content: center;
 }
 
-.light:not(.locked) .light-edit-btn {
+.light:not(.locked) .plan-edit-btn,
+.scene-button:not(.locked) .plan-edit-btn {
   display: flex;
 }
 
-.light-edit-btn img {
+.plan-edit-btn img {
   width: 100%;
   height: 100%;
   display: block;
   pointer-events: none;
+  /* edit.png is dark grey on transparent — force white on the dark badge. */
+  filter: brightness(0) invert(1);
 }
 
-.light-edit-btn:hover {
+.plan-edit-btn:hover {
   background: rgba(61, 184, 232, 0.28);
   border-color: var(--settings-accent, #3db8e8);
 }

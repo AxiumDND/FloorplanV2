@@ -115,7 +115,16 @@ function normalizeScene(button) {
     if (!/^\d+$/.test(scene)) {
         throw new Error('Scene number must be a whole number');
     }
-    return { ...base, name: cleanText(button.name, 'New Scene'), scene };
+    const areaRaw = cleanText(button.area, '0');
+    if (!/^\d+$/.test(areaRaw)) {
+        throw new Error('Scene area must be a whole number');
+    }
+    return {
+        ...base,
+        name: cleanText(button.name, 'New Scene'),
+        scene,
+        area: String(Number(areaRaw)),
+    };
 }
 
 function normalizePage(button) {
@@ -231,12 +240,12 @@ function defaultState() {
             { id: 20, floor: 2, x: 68, y: 48, name: 'Landing wall wash', module: '002', channel: '010', deviceId: '12', icon: 'wall-wash' },
         ],
         scenes: [
-            // Hall / landing stacks near stairs, clear of room name labels.
-            { id: 1, floor: 1, x: 63, y: 48, name: 'Evening', scene: '1' },
-            { id: 2, floor: 1, x: 63, y: 64, name: 'All Off', scene: '2' },
-            { id: 3, floor: 1, x: 63, y: 56, name: 'Bright', scene: '3' },
-            { id: 4, floor: 2, x: 50, y: 54, name: 'Night', scene: '4' },
-            { id: 5, floor: 2, x: 50, y: 62, name: 'All Off', scene: '2' },
+            // Hall / landing stacks — area 4 = Hall, area 10 = Landing (fake NPU catalog).
+            { id: 1, floor: 1, x: 63, y: 48, name: 'Evening', area: '4', scene: '42' },
+            { id: 2, floor: 1, x: 63, y: 64, name: 'Off', area: '4', scene: '44' },
+            { id: 3, floor: 1, x: 63, y: 56, name: 'Day', area: '4', scene: '41' },
+            { id: 4, floor: 2, x: 50, y: 54, name: 'Night', area: '10', scene: '103' },
+            { id: 5, floor: 2, x: 50, y: 62, name: 'Off', area: '10', scene: '104' },
         ],
         pages: [
             // Bottom of stairs / lower landing — stays on-plan via floor-stage.

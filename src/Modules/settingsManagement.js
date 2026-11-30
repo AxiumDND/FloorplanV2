@@ -32,6 +32,7 @@ export function loadSceneButtonData(settings) {
         top: position(button.y),
         name: button.name,
         scene: button.scene,
+        area: button.area || '0',
     }));
 }
 

@@ -10,6 +10,7 @@ import {
     sceneNumber,
     stateQuery,
 } from './sceneButton.js';
+import { findArea, findScene, listAreas, listScenesForArea } from './npuCatalog.js';
 
 let editingButton = null;
 
@@ -45,6 +46,7 @@ export async function addSceneButtonToCurrentFloor() {
         top: '35%',
         name: 'New Scene',
         scene: '0',
+        area: '0',
     });
     const unlocked = document.body.dataset.lightsLocked === 'false';
     element.classList.toggle('locked', !unlocked);
@@ -57,18 +59,41 @@ export async function addSceneButtonToCurrentFloor() {
 }
 
 export function bindSceneEditor() {
+    ensureAreaOptions();
+
+    document.getElementById('edit-scene-area').addEventListener('change', () => {
+        populateSceneOptions(document.getElementById('edit-scene-area').value, '');
+        syncSceneNumberHint();
+    });
+
+    document.getElementById('edit-scene-pick').addEventListener('change', () => {
+        const pick = document.getElementById('edit-scene-pick');
+        const selected = pick.options[pick.selectedIndex];
+        if (selected && selected.dataset.name) {
+            document.getElementById('edit-scene-name').value = selected.dataset.name;
+        }
+        syncSceneNumberHint();
+    });
+
     document.getElementById('save-scene-button').addEventListener('click', async () => {
         if (!editingButton) {
             return;
         }
 
-        const scene = document.getElementById('edit-scene-number').value.trim();
+        const area = document.getElementById('edit-scene-area').value.trim();
+        const scene = document.getElementById('edit-scene-pick').value.trim()
+            || document.getElementById('edit-scene-number').value.trim();
+        if (!area || area === '0') {
+            document.getElementById('edit-scene-error').textContent = 'Choose an area from the NPU catalog.';
+            return;
+        }
         if (scene !== '0' && sceneNumber({ scene }) === null) {
-            document.getElementById('edit-scene-error').textContent = 'Scene number must be a whole number from 1 to 99999.';
+            document.getElementById('edit-scene-error').textContent = 'Choose a scene that exists in the selected area.';
             return;
         }
 
         editingButton.dataset.name = fieldValue('edit-scene-name', 'New Scene');
+        editingButton.dataset.area = area;
         editingButton.dataset.scene = scene || '0';
         resetSceneState(editingButton);
 
@@ -131,11 +156,23 @@ function refreshSceneDisplay(button) {
     const assigned = sceneNumber(button.dataset) !== null;
     button.classList.toggle('unassigned', !assigned);
     button.querySelector('.scene-button-name').textContent = button.dataset.name;
-    const parts = [button.dataset.name, describeScene(button.dataset)];
+    const parts = [button.dataset.name, describeSceneButton(button.dataset)];
     if (assigned) {
         parts.push(button.classList.contains('active') ? 'Active' : 'Inactive');
     }
     button.title = parts.join(' - ');
+}
+
+function describeSceneButton(data) {
+    const scene = sceneNumber(data);
+    const area = findArea(data.area);
+    if (scene === null) {
+        return 'No scene assigned';
+    }
+    if (area) {
+        return `${area.name} · Scene ${scene}`;
+    }
+    return describeScene(data);
 }
 
 function createSceneElement(button) {
@@ -147,17 +184,43 @@ function createSceneElement(button) {
     element.dataset.floor = String(button.floor);
     element.dataset.name = button.name;
     element.dataset.scene = button.scene;
+    element.dataset.area = String(button.area || '0');
 
     const label = document.createElement('span');
     label.className = 'scene-button-name';
     element.appendChild(label);
+    element.appendChild(buildSceneEditButton(element));
     refreshSceneDisplay(element);
     return element;
 }
 
+function buildSceneEditButton(button) {
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'plan-edit-btn scene-edit-btn';
+    edit.title = 'Edit scene';
+    edit.setAttribute('aria-label', 'Edit scene');
+    edit.innerHTML = '<img src="assets/edit.png" alt="" />';
+    edit.addEventListener('mousedown', (event) => {
+        event.stopPropagation();
+    });
+    edit.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!button.classList.contains('locked')) {
+            openSceneEditor(button);
+        }
+    });
+    return edit;
+}
+
 function attachSceneInteractions(button) {
     button.addEventListener('mousedown', (event) => {
-        if (event.button !== 0 || button.classList.contains('locked')) {
+        if (
+            event.button !== 0
+            || button.classList.contains('locked')
+            || event.target.closest('.plan-edit-btn')
+        ) {
             return;
         }
 
@@ -186,7 +249,10 @@ function attachSceneInteractions(button) {
     });
 
     // A locked plan is for using the buttons; unlock to move or edit them.
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
+        if (event.target.closest('.plan-edit-btn')) {
+            return;
+        }
         if (button.classList.contains('locked')) {
             activateScene(button);
         }
@@ -198,6 +264,9 @@ function attachSceneInteractions(button) {
 
     button.addEventListener('dblclick', (event) => {
         event.stopPropagation();
+        if (event.target.closest('.plan-edit-btn')) {
+            return;
+        }
         if (!button.classList.contains('locked')) {
             openSceneEditor(button);
         }
@@ -206,9 +275,17 @@ function attachSceneInteractions(button) {
 
 function openSceneEditor(button) {
     editingButton = button;
+    ensureAreaOptions();
+
+    const known = findScene(button.dataset.scene);
+    const areaValue = button.dataset.area && button.dataset.area !== '0'
+        ? button.dataset.area
+        : (known ? String(known.area) : '');
+    document.getElementById('edit-scene-area').value = areaValue;
+    populateSceneOptions(areaValue, button.dataset.scene);
     document.getElementById('edit-scene-name').value = button.dataset.name || '';
-    document.getElementById('edit-scene-number').value = button.dataset.scene || '';
     document.getElementById('edit-scene-error').textContent = '';
+    syncSceneNumberHint();
     openEditor('sceneeditmenu');
     document.getElementById('edit-scene-name').focus();
 }
@@ -216,6 +293,62 @@ function openSceneEditor(button) {
 function closeSceneEditor() {
     closeEditor('sceneeditmenu');
     editingButton = null;
+}
+
+function ensureAreaOptions() {
+    const select = document.getElementById('edit-scene-area');
+    if (!select || select.dataset.ready === 'true') {
+        return;
+    }
+    select.innerHTML = '';
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'Select area…';
+    select.appendChild(none);
+    listAreas().forEach((area) => {
+        const option = document.createElement('option');
+        option.value = String(area.number);
+        option.textContent = area.name;
+        select.appendChild(option);
+    });
+    select.dataset.ready = 'true';
+}
+
+function populateSceneOptions(areaValue, selectedScene) {
+    const select = document.getElementById('edit-scene-pick');
+    select.innerHTML = '';
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = areaValue ? 'Select scene…' : 'Choose an area first';
+    select.appendChild(none);
+
+    listScenesForArea(areaValue).forEach((scene) => {
+        const option = document.createElement('option');
+        option.value = String(scene.number);
+        option.textContent = scene.name;
+        option.dataset.name = scene.name;
+        select.appendChild(option);
+    });
+
+    if (selectedScene && [...select.options].some((option) => option.value === String(Number(selectedScene)))) {
+        select.value = String(Number(selectedScene));
+    } else {
+        select.value = '';
+    }
+    document.getElementById('edit-scene-number').value = select.value || '0';
+}
+
+function syncSceneNumberHint() {
+    const scene = document.getElementById('edit-scene-pick').value;
+    document.getElementById('edit-scene-number').value = scene || '0';
+    const hint = document.getElementById('edit-scene-number-hint');
+    const area = findArea(document.getElementById('edit-scene-area').value);
+    if (!scene) {
+        hint.textContent = 'Scene number: —';
+        return;
+    }
+    const areaLabel = area ? area.name : 'Area';
+    hint.textContent = `Scene number: ${String(Number(scene)).padStart(5, '0')} (${areaLabel})`;
 }
 
 function sceneRecord(button) {
@@ -226,6 +359,7 @@ function sceneRecord(button) {
         y: parseFloat(button.style.top),
         name: button.dataset.name,
         scene: button.dataset.scene,
+        area: button.dataset.area || '0',
     };
 }
 
