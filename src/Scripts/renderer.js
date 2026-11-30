@@ -1,9 +1,8 @@
-import { initializeFloors } from '../Modules/floorManagement.js';
-import { initializeLights, bindLightEditor, bindChannelFeedback } from '../Modules/lightManagement.js';
-import { initializeSceneButtons, bindSceneEditor, bindSceneFeedback } from '../Modules/sceneManagement.js';
-import { initializePageButtons, bindPageEditor } from '../Modules/pageManagement.js';
+import { bindLightEditor, bindChannelFeedback } from '../Modules/lightManagement.js';
+import { bindSceneEditor, bindSceneFeedback } from '../Modules/sceneManagement.js';
+import { bindPageEditor } from '../Modules/pageManagement.js';
 import { addEventListeners } from '../Modules/eventListeners.js';
-import { populateSettingsForm } from '../Modules/settingsManagement.js';
+import { applySessionView } from '../Modules/sessionView.js';
 import { showConnectionStatus } from '../Modules/connectionStatus.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -13,12 +12,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             throw new Error(result.error || 'Settings data is empty.');
         }
 
-        const settingsData = result.data;
-        initializeFloors(settingsData);
-        initializeLights(settingsData);
-        initializeSceneButtons(settingsData);
-        initializePageButtons(settingsData);
-        populateSettingsForm(settingsData);
+        applySessionView(result.data);
         addEventListeners();
         bindLightEditor();
         bindChannelFeedback();

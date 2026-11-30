@@ -100,5 +100,27 @@ export function populateSettingsForm(settings) {
     }
     if (numFloorsSelect) numFloorsSelect.value = String(numFloors);
 
+    updateProjectChrome(settings);
+
     return { ipAddress, userName, hasPassword, connectionType, numFloors, secureStorage };
+}
+
+export function updateProjectChrome(settings) {
+    const project = (settings && settings.project) || { isDemo: true, projectPath: null, projectName: null };
+    const isDemo = project.isDemo !== false && !project.projectPath;
+
+    const banner = document.getElementById('demo-banner');
+    if (banner) {
+        banner.hidden = !isDemo;
+    }
+
+    const status = document.getElementById('project-status');
+    if (status) {
+        status.textContent = isDemo
+            ? 'Demo mode — no project file open'
+            : `Project: ${project.projectName || 'Untitled'}`;
+        status.title = project.projectPath || '';
+    }
+
+    document.body.dataset.demoMode = isDemo ? 'true' : 'false';
 }

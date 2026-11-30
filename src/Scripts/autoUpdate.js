@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Check-on-launch updates via electron-updater against a public GitHub Releases feed.
- * Only runs when the app is packaged; skipped in development.
+ * Updates via electron-updater against a public GitHub Releases feed.
+ * Used on launch and from the Settings panel. Only runs when the app is packaged.
  */
 
 function createAutoUpdater({
@@ -12,11 +12,14 @@ function createAutoUpdater({
     logger = console,
     isPackaged = false,
 }) {
-    async function checkOnLaunch() {
-        if (!isPackaged) {
-            logger.info('auto-update: skipped (not packaged)');
-            return { skipped: true, reason: 'not-packaged' };
+    let listenersBound = false;
+    let checking = false;
+
+    function bindListeners() {
+        if (listenersBound) {
+            return;
         }
+        listenersBound = true;
 
         autoUpdater.autoDownload = false;
         autoUpdater.autoInstallOnAppQuit = true;
@@ -71,17 +74,70 @@ function createAutoUpdater({
                 autoUpdater.quitAndInstall(false, true);
             }
         });
+    }
+
+    async function checkForUpdates({ notifyWhenCurrent = false } = {}) {
+        if (!isPackaged) {
+            logger.info('auto-update: skipped (not packaged)');
+            if (notifyWhenCurrent) {
+                await dialog.showMessageBox({
+                    type: 'info',
+                    title: 'Mode Floorplan update',
+                    message: 'Update checks run in packaged builds only.',
+                    detail: 'Install a released build of Mode Floorplan to check for updates.',
+                    buttons: ['OK'],
+                });
+            }
+            return { skipped: true, reason: 'not-packaged' };
+        }
+
+        if (checking) {
+            return { skipped: true, reason: 'already-checking' };
+        }
+
+        bindListeners();
+        checking = true;
 
         try {
             const result = await autoUpdater.checkForUpdates();
-            return { skipped: false, updateInfo: result && result.updateInfo };
+            const updateInfo = result && result.updateInfo;
+            const latest = updateInfo && updateInfo.version;
+            const current = app && typeof app.getVersion === 'function' ? app.getVersion() : null;
+            const isCurrent = !latest || (current && latest === current);
+
+            if (notifyWhenCurrent && isCurrent) {
+                await dialog.showMessageBox({
+                    type: 'info',
+                    title: 'Mode Floorplan update',
+                    message: 'Mode Floorplan is up to date.',
+                    detail: current ? `This build is ${current}.` : undefined,
+                    buttons: ['OK'],
+                });
+            }
+
+            return { skipped: false, updateInfo };
         } catch (error) {
             logger.error(`auto-update check: ${error.message}`);
+            if (notifyWhenCurrent) {
+                await dialog.showMessageBox({
+                    type: 'error',
+                    title: 'Mode Floorplan update',
+                    message: 'Could not check for updates.',
+                    detail: error.message,
+                    buttons: ['OK'],
+                });
+            }
             return { skipped: false, error: error.message };
+        } finally {
+            checking = false;
         }
     }
 
-    return { checkOnLaunch };
+    function checkOnLaunch() {
+        return checkForUpdates({ notifyWhenCurrent: false });
+    }
+
+    return { checkOnLaunch, checkForUpdates };
 }
 
 module.exports = { createAutoUpdater };

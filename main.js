@@ -4,10 +4,10 @@ const fs = require('fs');
 const winston = require('winston');
 const {
     setDataDir,
+    setDemoAssetsDir,
     setSecretStore,
     setGatewayMessageHandler,
     setConnectionStatusHandler,
-    ensureSettings,
     getSettings,
     connectFromSettings,
     getConnectionStatus,
@@ -18,11 +18,13 @@ const {
     saveSceneButton,
     savePageButton,
     copyFloorImage,
-    seedDemoFloorImages,
-    isFreshDataDir,
+    loadDemo,
+    openProject,
+    saveProject,
 } = require('./src/Scripts/mainFunctions');
 const { createElectronSecrets } = require('./src/Scripts/electronSecrets');
 const { createAutoUpdater } = require('./src/Scripts/autoUpdate');
+const { projectFilters, ensureProjectExtension } = require('./src/Scripts/projectPackage');
 
 function getDemoAssetsDir() {
     return path.join(__dirname, 'assets', 'demo');
@@ -43,6 +45,7 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow = null;
 let dataDir = null;
+let autoUpdaterApi = null;
 
 function getDataDir() {
     if (app.isPackaged) {
@@ -116,7 +119,7 @@ function startAutoUpdateCheck() {
         return;
     }
 
-    const { checkOnLaunch } = createAutoUpdater({
+    autoUpdaterApi = createAutoUpdater({
         autoUpdater,
         dialog,
         app,
@@ -124,7 +127,7 @@ function startAutoUpdateCheck() {
         logger: winston,
     });
 
-    checkOnLaunch().catch((error) => winston.error(`auto-update: ${error.message}`));
+    autoUpdaterApi.checkOnLaunch().catch((error) => winston.error(`auto-update: ${error.message}`));
 }
 
 function handle(channel, fn) {
@@ -137,6 +140,30 @@ function handle(channel, fn) {
             return { success: false, error: error.message };
         }
     });
+}
+
+async function chooseOpenProjectPath() {
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'Open Mode Floorplan project',
+        properties: ['openFile'],
+        filters: projectFilters(),
+    });
+    if (result.canceled || !result.filePaths || !result.filePaths[0]) {
+        return null;
+    }
+    return result.filePaths[0];
+}
+
+async function chooseSaveProjectPath() {
+    const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'Save Mode Floorplan project',
+        filters: projectFilters(),
+        defaultPath: 'project.modefloorplan',
+    });
+    if (result.canceled || !result.filePath) {
+        return null;
+    }
+    return ensureProjectExtension(result.filePath);
 }
 
 function registerIpc() {
@@ -155,23 +182,56 @@ function registerIpc() {
         sendCommand(command);
         return command;
     });
+    handle('loadDemo', () => loadDemo());
+    handle('openProject', async () => {
+        const filePath = await chooseOpenProjectPath();
+        if (!filePath) {
+            return { cancelled: true, ...getSettings() };
+        }
+        return openProject(filePath);
+    });
+    handle('saveProject', async () => {
+        try {
+            return await saveProject();
+        } catch (error) {
+            if (!/Save As/i.test(error.message)) {
+                throw error;
+            }
+            const filePath = await chooseSaveProjectPath();
+            if (!filePath) {
+                return { cancelled: true, ...getSettings() };
+            }
+            return saveProject(filePath);
+        }
+    });
+    handle('saveProjectAs', async () => {
+        const filePath = await chooseSaveProjectPath();
+        if (!filePath) {
+            return { cancelled: true, ...getSettings() };
+        }
+        return saveProject(filePath);
+    });
+    handle('checkForUpdates', async () => {
+        if (!autoUpdaterApi) {
+            startAutoUpdateCheck();
+        }
+        if (!autoUpdaterApi) {
+            throw new Error('Update checker is not available');
+        }
+        return autoUpdaterApi.checkForUpdates({ notifyWhenCurrent: true });
+    });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
     dataDir = getDataDir();
     setDataDir(dataDir);
+    setDemoAssetsDir(getDemoAssetsDir());
     fs.mkdirSync(dataDir, { recursive: true });
     setSecretStore(createElectronSecrets(safeStorage));
     configureLogging();
-    const firstRun = isFreshDataDir();
     try {
-        ensureSettings();
-        if (firstRun) {
-            const seeded = seedDemoFloorImages(getDemoAssetsDir());
-            if (seeded.length) {
-                winston.info(`Seeded demo floor images: ${seeded.map((file) => path.basename(file)).join(', ')}`);
-            }
-        }
+        await loadDemo();
+        winston.info('Started in demo mode');
     } catch (error) {
         winston.error(`settings: ${error.message}`);
     }
@@ -188,7 +248,6 @@ app.whenReady().then(() => {
     });
     registerIpc();
     createWindow();
-    connectFromSettings().catch((error) => winston.error(`connect: ${error.message}`));
     startAutoUpdateCheck();
 });
 

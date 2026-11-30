@@ -14,7 +14,12 @@ import {
 
 let editingLight = null;
 
+export function clearLights() {
+    document.querySelectorAll('.floor-pane .light').forEach((element) => element.remove());
+}
+
 export function initializeLights(settingsData) {
+    clearLights();
     loadLightData(settingsData).forEach((light) => {
         const pane = document.getElementById(`floor-pane-${light.floor}`);
         if (!pane) {

@@ -4,7 +4,12 @@ import { describeTarget, targetPage } from './pageButton.js';
 
 let editingButton = null;
 
+export function clearPageButtons() {
+    document.querySelectorAll('.floor-pane .page-button').forEach((element) => element.remove());
+}
+
 export function initializePageButtons(settingsData) {
+    clearPageButtons();
     loadPageButtonData(settingsData).forEach((button) => {
         const pane = document.getElementById(`floor-pane-${button.floor}`);
         if (!pane) {

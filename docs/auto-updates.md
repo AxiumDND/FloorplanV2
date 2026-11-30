@@ -18,8 +18,8 @@ Mode Floorplan checks for updates on launch (packaged builds only) using `electr
 
 ## What the app reads
 
-On launch, packaged builds fetch `latest.yml` / `latest-linux.yml` from the public repo’s latest GitHub Release and offer Download and install or Later.
+On launch, packaged builds fetch `latest.yml` / `latest-linux.yml` from the public repo’s latest GitHub Release and offer Download and install or Later. The same check runs from **Settings → Check for updates** (and tells you when you are already current).
 
 ## Local development
 
-Unpackaged `npm start` skips the update check.
+Unpackaged `npm start` skips the update check; the Settings button explains that packaged builds are required.
