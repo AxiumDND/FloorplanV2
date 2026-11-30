@@ -61,6 +61,26 @@ jobs:
           name: Mode Floorplan ${{ github.ref_name }}
           body_path: .github/RELEASE_NOTES.md
           files: artifacts/*
+      - name: Ensure public releases repo is not empty
+        if: env.RELEASES_REPO_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ env.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          PUBLIC_REPO=AxiumDND/Mode-Floorplan-releases
+          EMPTY=$(gh api "repos/${PUBLIC_REPO}" --jq .size)
+          if [ "$EMPTY" = "0" ]; then
+            CONTENT=$(printf '%s\n' \
+              '# Mode Floorplan releases' \
+              '' \
+              'Public installers and electron-updater metadata for Mode Floorplan.' \
+              'Source remains private in AxiumDND/FloorplanV2.' \
+              | base64 -w0)
+            gh api --method PUT "repos/${PUBLIC_REPO}/contents/README.md" \
+              -f message='Initial commit: public Mode Floorplan release feed' \
+              -f content="$CONTENT" \
+              -f branch=main
+          fi
       - name: Mirror to public Mode-Floorplan-releases
         if: env.RELEASES_REPO_TOKEN != ''
         uses: softprops/action-gh-release@v2

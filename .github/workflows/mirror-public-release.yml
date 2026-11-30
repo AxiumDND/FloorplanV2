@@ -1,0 +1,76 @@
+name: Mirror public release
+
+# Initializes AxiumDND/Mode-Floorplan-releases if empty, then copies a
+# FloorplanV2 GitHub Release (and its assets) to that public feed.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to mirror (for example v1.3.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    env:
+      RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+      GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+      TAG: ${{ inputs.tag }}
+      PUBLIC_REPO: AxiumDND/Mode-Floorplan-releases
+      PRIVATE_REPO: AxiumDND/FloorplanV2
+    steps:
+      - name: Require RELEASES_REPO_TOKEN
+        run: |
+          if [ -z "$RELEASES_REPO_TOKEN" ]; then
+            echo "RELEASES_REPO_TOKEN secret is missing"
+            exit 1
+          fi
+
+      - name: Ensure public repo has an initial commit
+        run: |
+          set -euo pipefail
+          EMPTY=$(gh api "repos/${PUBLIC_REPO}" --jq .size)
+          # GitHub reports size 0 for empty repos
+          if [ "$EMPTY" = "0" ]; then
+            CONTENT=$(printf '%s\n' \
+              '# Mode Floorplan releases' \
+              '' \
+              'Public installers and electron-updater metadata for Mode Floorplan.' \
+              'Source remains private in AxiumDND/FloorplanV2.' \
+              | base64 -w0)
+            gh api --method PUT "repos/${PUBLIC_REPO}/contents/README.md" \
+              -f message='Initial commit: public Mode Floorplan release feed' \
+              -f content="$CONTENT" \
+              -f branch=main
+            echo "Initialized ${PUBLIC_REPO}"
+          else
+            echo "${PUBLIC_REPO} already has content (size=${EMPTY})"
+          fi
+
+      - name: Download private release assets
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh release download "$TAG" --repo "$PRIVATE_REPO" --dir artifacts
+          ls -la artifacts
+
+      - name: Publish public release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          NOTES=$(mktemp)
+          gh release view "$TAG" --repo "$PRIVATE_REPO" --json body --jq .body > "$NOTES"
+          if gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --repo "$PUBLIC_REPO" --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --repo "$PUBLIC_REPO" \
+              --title "Mode Floorplan ${TAG}" \
+              --notes-file "$NOTES"
+          fi
+          gh release view "$TAG" --repo "$PUBLIC_REPO" --json url,assets --jq '{url, assets:[.assets[].name]}'
