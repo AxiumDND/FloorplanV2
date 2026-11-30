@@ -51,6 +51,22 @@ jobs:
             echo "${PUBLIC_REPO} already has content (size=${EMPTY})"
           fi
 
+      - name: Delete leftover draft or untagged releases
+        run: |
+          set -euo pipefail
+          # Draft/untagged releases are invisible on /releases/tag/<tag>; remove them
+          # so a later create can publish a real tagged release.
+          mapfile -t DRAFT_IDS < <(gh api "repos/${PUBLIC_REPO}/releases?per_page=100" \
+            --jq '.[] | select(.draft == true or (.tag_name | test("^untagged-")) or .tag_name == "") | .id')
+          if [ "${#DRAFT_IDS[@]}" -eq 0 ]; then
+            echo "No draft/untagged releases to delete"
+          else
+            for id in "${DRAFT_IDS[@]}"; do
+              echo "Deleting draft/untagged release id=${id}"
+              gh api --method DELETE "repos/${PUBLIC_REPO}/releases/${id}"
+            done
+          fi
+
       - name: Download private release assets
         run: |
           set -euo pipefail
@@ -65,12 +81,36 @@ jobs:
           set -euo pipefail
           NOTES=$(mktemp)
           gh release view "$TAG" --repo "$PRIVATE_REPO" --json body --jq .body > "$NOTES"
+
+          # Ensure a git tag exists on main so the release is not left untagged/draft.
+          MAIN_SHA=$(gh api "repos/${PUBLIC_REPO}/git/ref/heads/main" --jq .object.sha)
+          if gh api "repos/${PUBLIC_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} already exists on ${PUBLIC_REPO}"
+          else
+            echo "Creating tag ${TAG} -> ${MAIN_SHA}"
+            gh api --method POST "repos/${PUBLIC_REPO}/git/refs" \
+              -f ref="refs/tags/${TAG}" \
+              -f sha="${MAIN_SHA}"
+          fi
+
           if gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" artifacts/* --repo "$PUBLIC_REPO" --clobber
           else
             gh release create "$TAG" artifacts/* \
               --repo "$PUBLIC_REPO" \
+              --target main \
               --title "Mode Floorplan ${TAG}" \
               --notes-file "$NOTES"
           fi
-          gh release view "$TAG" --repo "$PUBLIC_REPO" --json url,assets --jq '{url, assets:[.assets[].name]}'
+
+          VIEW=$(gh release view "$TAG" --repo "$PUBLIC_REPO" --json url,isDraft,tagName,assets \
+            --jq '{url, isDraft, tagName, assets:[.assets[].name]}')
+          echo "$VIEW"
+          echo "$VIEW" | jq -e '.isDraft == false and .tagName == env.TAG' >/dev/null
+          case "$(echo "$VIEW" | jq -r .url)" in
+            */"${TAG}") ;;
+            *)
+              echo "Public release URL is not tagged ${TAG}: $(echo "$VIEW" | jq -r .url)" >&2
+              exit 1
+              ;;
+          esac
