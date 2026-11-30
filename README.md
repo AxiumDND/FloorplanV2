@@ -11,12 +11,13 @@ npm install
 npm start
 ```
 
-Every launch starts in **demo mode**: two demo floors (Ground floor and First floor), example lights, and the bundled plans from `assets/demo/`. A demo banner shows until you open a project. The last project path is not remembered.
+Every launch starts in **demo mode**: two demo floors (Ground floor and First floor), a couple of lights per room, example scene and floor buttons, and the bundled plans from `assets/demo/`. A compact **Demo mode** badge shows until you open a project. The last project path is not remembered.
 
 ## Projects (`.modefloorplan`)
 
-Open the **Settings** gear (top-left, next to minimize). The panel slides in from the left.
+Open the **Settings** gear (top-left, next to minimize). The panel slides in from the left. The Edit tools panel (pencil) slides in the same way.
 
+- **New** starts a blank untitled project (clears the open path and working overlays/images).
 - **Open…** / **Save** / **Save As…** work with `.modefloorplan` files (a zip package of `settings.json` plus `floor-N-image.png` images). Electron dialogs filter to that extension.
 - Packaged projects omit machine-bound passwords; re-enter a password after opening on another machine if needed.
 - **Show demo data** reloads the bundled demo even if a project was open.
@@ -52,8 +53,9 @@ Run the tests with `npm test`.
 - **Load image** stores a PNG for the current floor as `userData/floor-N-image.png`.
 - Demo house plans ship in `assets/demo/floor-1-image.png` (ground) and `assets/demo/floor-2-image.png` (first). They load on every launch in demo mode and again when you choose **Show demo data**; you can also load your own PNGs with **Load image**.
 - Lights start locked. **Unlock** allows dragging. A drag saves the new position.
-- **Add Light** creates a light on the current floor and saves it.
-- Double-click a light to edit its name, module, channel, and device ID.
+- **Add Light** creates a light on the current floor and saves it (when unlocked, the editor opens so you can name it and choose an icon).
+- Double-click a light (while unlocked) to edit its name, icon, circuit type (normal dimming or colour RGB/RGBW), module, channel, and device ID.
+- Light icons are grey when off; normal dimmers turn yellow and brighten with level; colour circuits show the live RGB/RGBW colour.
 - Every light is one lighting channel on the eDIN+ system: **Module** = MBus address (1-511), **Device ID** = module device code (1-255), **Channel** = channel number. A light with a missing or out-of-range value shows grey with a dashed edge ("No channel assigned") and sends nothing.
 - Hovering a light sends `?CHANLEVELX,<module>,<device ID>,<channel>;`. The `!CHANLEVELX` reply (also `!CHANLEVEL` and the `!CHANFADE` event) sets the light's brightness; `!CHANSTOP` re-queries it and a non-zero `!CHANERR` outlines the light in red. Replies arrive as a `tcp-message` event on `document` (for both HTTP and TCP).
 - While the plan is locked, the hover panel has an on/off switch and a 0-100% slider. Releasing them sends `$CHANFADE,<module>,<device ID>,<channel>,<level 0-255>,500;`. Switching on restores the last non-zero level (255 if none).
