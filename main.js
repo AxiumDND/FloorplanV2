@@ -178,12 +178,25 @@ function startAutoUpdateCheck() {
         return;
     }
 
+    // Packaged builds always check (app-update.yml → Mode-Floorplan-releases).
+    // MODE_FLOORPLAN_FORCE_UPDATE=1 enables the same check unpackaged for local verification.
+    const forceUpdate = process.env.MODE_FLOORPLAN_FORCE_UPDATE === '1';
+    if (forceUpdate) {
+        autoUpdater.forceDevUpdateConfig = true;
+        autoUpdater.setFeedURL({
+            provider: 'github',
+            owner: 'AxiumDND',
+            repo: 'Mode-Floorplan-releases',
+        });
+    }
+
     autoUpdaterApi = createAutoUpdater({
         autoUpdater,
         dialog,
         app,
-        isPackaged: app.isPackaged,
+        isPackaged: app.isPackaged || forceUpdate,
         logger: winston,
+        getParentWindow: () => mainWindow,
     });
 
     autoUpdaterApi.checkOnLaunch().catch((error) => winston.error(`auto-update: ${error.message}`));

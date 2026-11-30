@@ -11,9 +11,18 @@ function createAutoUpdater({
     app,
     logger = console,
     isPackaged = false,
+    getParentWindow = () => null,
 }) {
     let listenersBound = false;
     let checking = false;
+
+    function showBox(options) {
+        const parent = typeof getParentWindow === 'function' ? getParentWindow() : null;
+        if (parent && !parent.isDestroyed()) {
+            return dialog.showMessageBox(parent, options);
+        }
+        return dialog.showMessageBox(options);
+    }
 
     function bindListeners() {
         if (listenersBound) {
@@ -23,6 +32,9 @@ function createAutoUpdater({
 
         autoUpdater.autoDownload = false;
         autoUpdater.autoInstallOnAppQuit = true;
+        if (logger && typeof autoUpdater === 'object') {
+            autoUpdater.logger = logger;
+        }
 
         autoUpdater.on('error', (error) => {
             logger.error(`auto-update: ${error.message}`);
@@ -30,7 +42,8 @@ function createAutoUpdater({
 
         autoUpdater.on('update-available', async (info) => {
             const version = info && info.version ? info.version : 'a newer version';
-            const { response } = await dialog.showMessageBox({
+            logger.info(`auto-update: update available (${version})`);
+            const { response } = await showBox({
                 type: 'info',
                 title: 'Mode Floorplan update',
                 message: `Mode Floorplan ${version} is available.`,
@@ -48,7 +61,7 @@ function createAutoUpdater({
                 await autoUpdater.downloadUpdate();
             } catch (error) {
                 logger.error(`auto-update download: ${error.message}`);
-                await dialog.showMessageBox({
+                await showBox({
                     type: 'error',
                     title: 'Mode Floorplan update',
                     message: 'Could not download the update.',
@@ -60,7 +73,7 @@ function createAutoUpdater({
 
         autoUpdater.on('update-downloaded', async (info) => {
             const version = info && info.version ? info.version : 'the new version';
-            const { response } = await dialog.showMessageBox({
+            const { response } = await showBox({
                 type: 'info',
                 title: 'Mode Floorplan update',
                 message: `Mode Floorplan ${version} is ready to install.`,
@@ -80,7 +93,7 @@ function createAutoUpdater({
         if (!isPackaged) {
             logger.info('auto-update: skipped (not packaged)');
             if (notifyWhenCurrent) {
-                await dialog.showMessageBox({
+                await showBox({
                     type: 'info',
                     title: 'Mode Floorplan update',
                     message: 'Update checks run in packaged builds only.',
@@ -106,7 +119,7 @@ function createAutoUpdater({
             const isCurrent = !latest || (current && latest === current);
 
             if (notifyWhenCurrent && isCurrent) {
-                await dialog.showMessageBox({
+                await showBox({
                     type: 'info',
                     title: 'Mode Floorplan update',
                     message: 'Mode Floorplan is up to date.',
@@ -119,7 +132,7 @@ function createAutoUpdater({
         } catch (error) {
             logger.error(`auto-update check: ${error.message}`);
             if (notifyWhenCurrent) {
-                await dialog.showMessageBox({
+                await showBox({
                     type: 'error',
                     title: 'Mode Floorplan update',
                     message: 'Could not check for updates.',
