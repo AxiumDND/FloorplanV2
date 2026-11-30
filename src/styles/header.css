@@ -82,11 +82,12 @@
   display: block;
 }
 
-.header-bar-hidden {
+/* Must beat #header-bar { display: flex } — class-only rules lost the hide after chrome restyle. */
+#header-bar.header-bar-hidden {
   display: none;
 }
 
-.header-bar-visible {
+#header-bar.header-bar-visible {
   display: flex;
 }
 

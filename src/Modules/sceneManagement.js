@@ -1,5 +1,5 @@
 import { loadSceneButtonData } from './settingsManagement.js';
-import { getCurrentFloor } from './floorManagement.js';
+import { getCurrentFloor, getFloorStage } from './floorManagement.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import {
     ENABLE_SCENE_EVENTS,
@@ -20,20 +20,20 @@ export function clearSceneButtons() {
 export function initializeSceneButtons(settingsData) {
     clearSceneButtons();
     loadSceneButtonData(settingsData).forEach((button) => {
-        const pane = document.getElementById(`floor-pane-${button.floor}`);
-        if (!pane) {
+        const stage = getFloorStage(button.floor);
+        if (!stage) {
             return;
         }
         const element = createSceneElement(button);
-        pane.appendChild(element);
+        stage.appendChild(element);
         attachSceneInteractions(element);
     });
 }
 
 export async function addSceneButtonToCurrentFloor() {
     const floor = getCurrentFloor();
-    const pane = document.getElementById(`floor-pane-${floor}`);
-    if (!pane) {
+    const stage = getFloorStage(floor);
+    if (!stage) {
         console.error('Current floor pane not found.');
         return;
     }
@@ -48,7 +48,7 @@ export async function addSceneButtonToCurrentFloor() {
     });
     const unlocked = document.body.dataset.lightsLocked === 'false';
     element.classList.toggle('locked', !unlocked);
-    pane.appendChild(element);
+    stage.appendChild(element);
     attachSceneInteractions(element);
     await persistScene(element);
     if (unlocked) {

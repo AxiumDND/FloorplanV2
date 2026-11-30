@@ -37,8 +37,16 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   width: 100%;
   height: 100%;
   display: none;
-  overflow: auto;
+  overflow: hidden;
   position: relative;
+}
+
+/* Sized to the contained floor image; lights/scenes/pages live here so % coords stay on-plan. */
+.floor-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
 }
 
 /* Show the first floor pane by default */

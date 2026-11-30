@@ -19,6 +19,12 @@
   box-sizing: border-box;
 }
 
+/* Bring the hovered lamp (and its menu) above sibling lights on the plan. */
+.light:hover,
+.light:focus-within {
+  z-index: 1200;
+}
+
 .light:not(.locked) {
   cursor: move;
 }
@@ -69,7 +75,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.light:hover .LightHoverMenu {
+.light:hover .LightHoverMenu,
+.light:focus-within .LightHoverMenu {
   display: block;
 }
 
@@ -92,6 +99,18 @@
   color: var(--settings-text, #e8eef6);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(8px);
+  /* Keep the menu open briefly when the pointer leaves, so a slow move still reaches it. */
+  transition: opacity 0.05s ease 0.12s;
+}
+
+/* Invisible bridge across the 10px gap so moving into the menu does not dismiss it. */
+.LightHoverMenu::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -14px;
+  height: 14px;
 }
 
 .light-menu-eyebrow {
