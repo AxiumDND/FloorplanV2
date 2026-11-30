@@ -54,20 +54,14 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  transform: scale(1.14);
-  /* Brighten a touch so white plans still read as soft structure after blur. */
-  filter: blur(22px) saturate(1.08) brightness(0.92);
-  opacity: 0.85;
-}
-
-/* Soft scrim so chrome/icons stay readable over the blur. */
-.floor-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 85% at 50% 45%, transparent 40%, rgba(8, 12, 18, 0.45) 100%),
-    rgba(8, 12, 18, 0.18);
+  transform: scale(1.22);
+  /*
+   * Cover-blur fills letterbox outside the sharp plan. Blur averages ink
+   * into grey on white drawings, so lift brightness hard and drop contrast
+   * a little so the seam matches the plan paper instead of reading as a cutout.
+   */
+  filter: blur(32px) saturate(0.95) contrast(0.88) brightness(1.45);
+  opacity: 1;
 }
 
 /* Sized to the contained floor image; lights/scenes/pages live here so % coords stay on-plan. */
@@ -77,7 +71,8 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   left: 0;
   z-index: 1;
   box-sizing: border-box;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  /* Soft edge only — a heavy shadow makes the contained plan look cut out. */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 
 /* Show the first floor pane by default */
