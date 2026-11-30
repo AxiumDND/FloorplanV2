@@ -76,9 +76,13 @@ export function setFloorBackground(floorNumber) {
         return;
     }
 
+    const backdrop = ensureFloorBackdrop(floorPane);
     const stage = ensureFloorStage(floorPane);
     const url = floorImageUrl(floorNumber);
     floorPane.style.backgroundImage = 'none';
+
+    // Soft full-bleed copy fills letterbox margins; sharp plan stays on the stage.
+    backdrop.style.backgroundImage = `url('${url}')`;
     stage.style.backgroundImage = `url('${url}')`;
     stage.style.backgroundSize = '100% 100%';
     stage.style.backgroundPosition = 'center';
@@ -93,11 +97,23 @@ export function setFloorBackground(floorNumber) {
     probe.onerror = () => {
         delete stage.dataset.naturalWidth;
         delete stage.dataset.naturalHeight;
+        backdrop.style.backgroundImage = 'none';
         layoutFloorStage(floorPane);
     };
     probe.src = url;
 
     observeFloorPane(floorPane);
+}
+
+function ensureFloorBackdrop(floorPane) {
+    let backdrop = floorPane.querySelector(':scope > .floor-backdrop');
+    if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.className = 'floor-backdrop';
+        backdrop.setAttribute('aria-hidden', 'true');
+        floorPane.insertBefore(backdrop, floorPane.firstChild);
+    }
+    return backdrop;
 }
 
 function ensureFloorStage(floorPane) {

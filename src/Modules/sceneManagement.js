@@ -162,13 +162,20 @@ function attachSceneInteractions(button) {
         }
 
         event.preventDefault();
-        const shiftX = event.clientX - button.getBoundingClientRect().left;
-        const shiftY = event.clientY - button.getBoundingClientRect().top;
+        // Match light drag: client coords + parent origin so the grab point stays under the cursor.
+        const parent = button.parentElement;
+        const rect = button.getBoundingClientRect();
+        const parentRect = parent.getBoundingClientRect();
+        const shiftX = event.clientX - rect.left;
+        const shiftY = event.clientY - rect.top;
 
         function onMouseMove(moveEvent) {
-            const parent = button.parentElement;
-            button.style.left = `${((moveEvent.pageX - shiftX) / parent.clientWidth) * 100}%`;
-            button.style.top = `${((moveEvent.pageY - shiftY) / parent.clientHeight) * 100}%`;
+            const width = parent.clientWidth || parentRect.width;
+            const height = parent.clientHeight || parentRect.height;
+            const left = ((moveEvent.clientX - shiftX - parentRect.left) / width) * 100;
+            const top = ((moveEvent.clientY - shiftY - parentRect.top) / height) * 100;
+            button.style.left = `${Math.min(100, Math.max(0, left))}%`;
+            button.style.top = `${Math.min(100, Math.max(0, top))}%`;
         }
 
         document.addEventListener('mousemove', onMouseMove);

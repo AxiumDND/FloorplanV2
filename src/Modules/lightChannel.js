@@ -45,7 +45,7 @@ export function describeChannel(light) {
     if (!address) {
         return 'No channel assigned';
     }
-    return `Module ${address.addr} / Device ${address.devcode} / Channel ${address.chan}`;
+    return `Address ${String(address.addr).padStart(3, '0')} / Device ${address.devcode} / Channel ${address.chan}`;
 }
 
 export function levelQuery(light) {

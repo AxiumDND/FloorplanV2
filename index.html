@@ -172,12 +172,12 @@
         <option value="dim">Normal dimming</option>
         <option value="rgb">Colour (RGB / RGBW)</option>
       </select>
-      <label class="settings-field" for="edit-light-module">Module</label>
-      <input type="text" id="edit-light-module" />
+      <label class="settings-field" for="edit-light-module">Address</label>
+      <input type="text" id="edit-light-module" inputmode="numeric" maxlength="3" placeholder="001" pattern="[0-9]{3}" title="Three-digit MBus address (001–511)" />
       <label class="settings-field" for="edit-light-device-id">Device ID</label>
-      <input type="text" id="edit-light-device-id" />
+      <select id="edit-light-device-id"></select>
       <label class="settings-field" for="edit-light-channel">Channel</label>
-      <input type="text" id="edit-light-channel" />
+      <input type="text" id="edit-light-channel" inputmode="numeric" />
       <button type="button" id="save-light-button" class="settings-primary-btn">Save</button>
     </div>
   </aside>
