@@ -24,6 +24,8 @@ import {
 
 let editingLight = null;
 let selectedIcon = 'general';
+const menuHideTimers = new WeakMap();
+const MENU_HIDE_DELAY_MS = 220;
 
 export function clearLights() {
     document.querySelectorAll('.floor-pane .light').forEach((element) => element.remove());
@@ -220,7 +222,14 @@ function refreshChannelDisplay(light) {
     const assigned = channelAddress(light.dataset) !== null;
     light.classList.toggle('unassigned', !assigned);
     light.classList.toggle('channel', assigned);
-    light.title = lightTitle(light);
+    const tip = lightTitle(light);
+    if (light.classList.contains('menu-open')) {
+        // Keep the native tooltip off while the panel is open so it does not cover controls.
+        light.dataset.restoreTitle = tip;
+        light.removeAttribute('title');
+    } else {
+        light.title = tip;
+    }
     renderLightGlyph(light);
     applyLightAppearance(light);
 
@@ -249,17 +258,19 @@ function buildLightMenu(light) {
     const menu = document.createElement('div');
     menu.className = 'LightHoverMenu';
     menu.innerHTML = `
-        <p class="light-menu-eyebrow">Channel</p>
-        <strong class="light-menu-name"></strong>
-        <div class="light-menu-channel"></div>
-        <div class="light-menu-controls">
-            <label class="switch" title="Power">
-                <input type="checkbox" class="light-power-toggle" />
-                <span class="slider"></span>
-            </label>
-            <span class="light-level-value">0%</span>
+        <div class="LightHoverMenu-panel">
+            <p class="light-menu-eyebrow">Channel</p>
+            <strong class="light-menu-name"></strong>
+            <div class="light-menu-channel"></div>
+            <div class="light-menu-controls">
+                <label class="switch" title="Power">
+                    <input type="checkbox" class="light-power-toggle" />
+                    <span class="slider"></span>
+                </label>
+                <span class="light-level-value">0%</span>
+            </div>
+            <input type="range" class="light-level-slider" min="0" max="100" step="1" value="0" />
         </div>
-        <input type="range" class="light-level-slider" min="0" max="100" step="1" value="0" />
     `;
 
     const slider = menu.querySelector('.light-level-slider');
@@ -350,7 +361,36 @@ function attachLightInteractions(light) {
     });
 
     light.addEventListener('mouseenter', () => {
+        const pending = menuHideTimers.get(light);
+        if (pending) {
+            clearTimeout(pending);
+            menuHideTimers.delete(light);
+        }
+        light.classList.add('menu-open');
+        light.dataset.restoreTitle = light.title || lightTitle(light);
+        light.removeAttribute('title');
         queryLightLevel(light);
+    });
+
+    // Delayed leave so a diagonal move into the wide menu does not dismiss it instantly.
+    light.addEventListener('mouseleave', () => {
+        const pending = menuHideTimers.get(light);
+        if (pending) {
+            clearTimeout(pending);
+        }
+        menuHideTimers.set(light, setTimeout(() => {
+            light.classList.remove('menu-open');
+            menuHideTimers.delete(light);
+            // Inputs keep :focus-within after a click; blur so the menu can hide.
+            const active = document.activeElement;
+            if (active && light.contains(active) && typeof active.blur === 'function') {
+                active.blur();
+            }
+            if (light.dataset.restoreTitle !== undefined) {
+                light.title = light.dataset.restoreTitle;
+                delete light.dataset.restoreTitle;
+            }
+        }, MENU_HIDE_DELAY_MS));
     });
 
     // Name / channel editing matches scenes and pages: only while the plan is unlocked.

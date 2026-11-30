@@ -75,42 +75,45 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Shown while hovered, focused, or held open by JS (delayed leave). */
 .light:hover .LightHoverMenu,
-.light:focus-within .LightHoverMenu {
+.light:focus-within .LightHoverMenu,
+.light.menu-open .LightHoverMenu {
   display: block;
 }
 
-/* Light Hover Menu — settings-panel language */
+/*
+ * Wrapper sits flush under the lamp (top: 100%). Transparent padding-top is the
+ * visual gap AND the hover bridge — a detached gap + ::before on a display:none
+ * menu cannot receive the pointer, so the menu was closing before you reached it.
+ */
 .LightHoverMenu {
   display: none;
   position: absolute;
-  top: calc(100% + 10px);
+  top: 100%;
   left: 50%;
   transform: translateX(-50%);
   width: 220px;
-  padding: 14px;
+  padding: 10px 0 0;
+  margin: 0;
   z-index: 1001;
   box-sizing: border-box;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--settings-text, #e8eef6);
+}
+
+.LightHoverMenu-panel {
+  padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
   background:
     radial-gradient(500px 180px at 0% 0%, rgba(61, 184, 232, 0.14), transparent 55%),
     linear-gradient(180deg, var(--settings-panel, #1a212b) 0%, var(--settings-bg, #12161c) 100%);
-  color: var(--settings-text, #e8eef6);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(8px);
-  /* Keep the menu open briefly when the pointer leaves, so a slow move still reaches it. */
-  transition: opacity 0.05s ease 0.12s;
-}
-
-/* Invisible bridge across the 10px gap so moving into the menu does not dismiss it. */
-.LightHoverMenu::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -14px;
-  height: 14px;
+  box-sizing: border-box;
 }
 
 .light-menu-eyebrow {
