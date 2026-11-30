@@ -52,13 +52,14 @@ Run the tests with `npm test`.
 - Floor buttons switch the plan. Names and the floor count are saved from Settings.
 - **Load image** stores a PNG for the current floor as `userData/floor-N-image.png`.
 - Demo house plans ship in `assets/demo/floor-1-image.png` (ground) and `assets/demo/floor-2-image.png` (first). They load on every launch in demo mode and again when you choose **Show demo data**; you can also load your own PNGs with **Load image**.
-- Lights start locked. **Unlock** allows dragging. A drag saves the new position.
+- Lights start locked. **Unlock** allows dragging (lights, scene buttons, and floor page buttons keep the grab under the cursor). A drag saves the new position.
 - **Add Light** creates a light on the current floor and saves it (when unlocked, the editor opens so you can name it and choose an icon).
-- Double-click a light (while unlocked) to edit its name, icon, circuit type (normal dimming or colour RGB/RGBW), module, channel, and device ID.
+- While unlocked, each light shows a pencil badge (double-click also works) to edit its name, icon, circuit type (normal dimming or colour RGB/RGBW), **Address** (three-digit MBus `001`–`511`), **Device ID** (select of lighting device codes), and **Channel**.
 - Light icons are grey when off; normal dimmers turn yellow and brighten with level; colour circuits show the live RGB/RGBW colour.
-- Every light is one lighting channel on the eDIN+ system: **Module** = MBus address (1-511), **Device ID** = module device code (1-255), **Channel** = channel number. A light with a missing or out-of-range value shows grey with a dashed edge ("No channel assigned") and sends nothing.
-- Hovering a light sends `?CHANLEVELX,<module>,<device ID>,<channel>;`. The `!CHANLEVELX` reply (also `!CHANLEVEL` and the `!CHANFADE` event) sets the light's brightness; `!CHANSTOP` re-queries it and a non-zero `!CHANERR` outlines the light in red. Replies arrive as a `tcp-message` event on `document` (for both HTTP and TCP).
-- While the plan is locked, the hover panel has an on/off switch and a 0-100% slider (it stays usable when you move the pointer into it, and stacks above other lamps). Releasing them sends `$CHANFADE,<module>,<device ID>,<channel>,<level 0-255>,500;`. Switching on restores the last non-zero level (255 if none).
+- Every light is one lighting channel on the eDIN+ system: **Address** = MBus address (1-511), **Device ID** = module device code, **Channel** = channel number. A light with a missing or out-of-range value shows grey with a dashed edge ("No channel assigned") and sends nothing.
+- Hovering a light sends `?CHANLEVELX,<address>,<device ID>,<channel>;`. The `!CHANLEVELX` reply (also `!CHANLEVEL` and the `!CHANFADE` event) sets the light's brightness; `!CHANSTOP` re-queries it and a non-zero `!CHANERR` outlines the light in red. Replies arrive as a `tcp-message` event on `document` (for both HTTP and TCP).
+- While the plan is locked, the hover panel has an on/off switch and a 0-100% slider (it stays usable when you move the pointer into it, and stacks above other lamps). Releasing them sends `$CHANFADE,<address>,<device ID>,<channel>,<level 0-255>,500;`. Switching on restores the last non-zero level (255 if none).
+- When a floor image does not fill the window, a blurred cover-stretched copy fills the letterbox margins behind the sharp plan.
 - The top floor-switcher bar hides when you click minimize (settings/minimize chrome stay available).
 - Over TCP the app also sends `$EVTOUT,1;` after connecting so output events (`!CHANFADE`, `!CHANSTOP`) keep lights in step with other controllers. HTTP carries no events.
 - Only documented gateway commands are used (`docs/gateway-interface.md` Channel API, vol 2 events and live levels). The channel logic is in `src/Modules/lightChannel.js`.
