@@ -1,74 +1,79 @@
 /**
- * Styles for the footer bar.
+ * Edit tools panel — left slide-in matching Settings motion/feel.
  */
 
-/* Select the footer bar element */
-#footer-bar {
-  position: fixed; /* Position the footer bar as fixed */
-  background-color: rgba(128, 128, 128, 0.5); /* Set the background color with transparency */
-  backdrop-filter: blur(10px); /* Apply a blur effect to the layers below */
-  bottom: 0; /* Position the footer bar at the bottom of the page */
-  width: 100%; /* Set the width to 100% */
-  z-index: 500; /* Ensure it is above other content */
-  justify-content: center; /* Center the content horizontally */
-  padding: 10px; /* Add padding to the footer bar */
-  align-items: center; /* Center the content vertically */
-  height: 40px; /* Set the height of the footer bar */
-  flex-direction: row; /* Add this line to make the buttons align horizontally */
-  justify-content: center; /* Add this line to center the buttons horizontally */
-}
-
-/* Select the buttons inside the footer bar */
-.footer-bar-btn {
-  background-color: #007bff; /* Set the background color of the buttons */
-  color: white; /* Set the text color of the buttons */
-  border: none; /* Remove the border of the buttons */
-  padding: 10px; /* Add padding to the buttons */
-  cursor: pointer; /* Set the cursor to a pointer */
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); /* Add a drop shadow */
-  border: 1px solid #007bff; /* Add a stroke */
-}
-
-/* Hide the footer bar */
-.footer-bar-hidden {
-  display: none; /* Hide the footer bar by setting the display to none */
-}
-
-/* Show the footer bar */
-.footer-bar-visible {
-  display: flex; /* Show the footer bar by setting the display to flex */
-}
-
-/* Select the edit button inside the footer bar */
 #footer-edit-btn {
-  position: fixed; /* Position the edit button as fixed */
-  bottom: 10px; /* Position the edit button at the bottom */
-  left: 10px; /* Position the edit button at the left */
-  z-index: 999; /* Ensure it is above other content */
-  background-color: rgba(255, 255, 255, 0.2); /* Set the background color with transparency */
-  padding: 5px; /* Add padding to the edit button */
-  border-radius: 5px; /* Add border radius to the edit button */
-  cursor: pointer; /* Set the cursor to a pointer */
-  width: 30px; /* Set the width of the edit button */
-  height: 30px; /* Set the height of the edit button */
+  position: fixed;
+  bottom: 10px;
+  left: 10px;
+  z-index: 999;
 }
 
-/* Select the buttons inside the footer bar */
-#footer-bar button {
-  background-color: rgba(255, 255, 255, 0.2); /* Set the background color with transparency */
-  color: white; /* Set the text color of the buttons */
-  border: none; /* Remove the border of the buttons */
-  padding: 10px 20px; /* Add padding to the buttons */
-  margin: 0 10px; /* Add some margin for spacing */
-  border-radius: 5px; /* Add border radius to the buttons */
-  cursor: pointer; /* Set the cursor to a pointer */
-  transition: background-color 0.3s; /* Add a transition effect to the background color */
+#footer-bar.edit-panel {
+  position: fixed;
+  z-index: 2000;
+  top: 0;
+  left: 0;
+  width: min(420px, 50vw);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  background:
+    radial-gradient(1200px 500px at 0% 0%, rgba(61, 184, 232, 0.14), transparent 55%),
+    linear-gradient(180deg, var(--settings-panel, #1a212b) 0%, var(--settings-bg, #12161c) 100%);
+  color: var(--settings-text, #e8eef6);
+  border-right: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  box-shadow: var(--settings-shadow, 8px 0 40px rgba(0, 0, 0, 0.45));
+  transform: translateX(-105%);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
 }
 
-/* Select the image inside the edit button */
-#footer-edit-btn img {
-  width: 20px; /* Set the width of the image */
-  height: 20px; /* Set the height of the image */
-  margin-right: 5px; /* Add some space between icon and text */
-  vertical-align: middle; /* Center the icon with the text */
+#footer-bar.edit-panel.is-open {
+  transform: translateX(0);
+}
+
+#footer-bar.edit-panel[aria-hidden="true"] {
+  pointer-events: none;
+}
+
+#close-edit-btn {
+  position: static;
+  z-index: auto;
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+#close-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+#close-edit-btn img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Legacy class names kept so older toggles do not break */
+.footer-bar-hidden,
+.footer-bar-visible {
+  /* slide panel uses is-open instead */
+}
+
+@media (max-width: 720px) {
+  #footer-bar.edit-panel {
+    width: min(100vw, 100%);
+  }
 }

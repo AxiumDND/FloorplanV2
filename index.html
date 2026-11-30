@@ -15,18 +15,15 @@
 </head>
 <body>
   <div id="chrome-controls">
-    <button id="open-settings-btn" type="button" title="Settings" aria-label="Open settings">
+    <button id="open-settings-btn" class="chrome-btn" type="button" title="Settings" aria-label="Open settings">
       <img src="assets/cog.png" alt="" id="open-settings-btn-img" />
     </button>
-    <button id="header-minimise-btn" type="button" title="Hide header" aria-label="Hide header">
+    <button id="header-minimise-btn" class="chrome-btn" type="button" title="Hide header" aria-label="Hide header">
       <img src="assets/minimize.png" alt="" id="header-minimise-btn-img" />
     </button>
   </div>
 
-  <div id="demo-banner" class="demo-banner" hidden role="status">
-    <span class="demo-banner-label">Demo</span>
-    <span class="demo-banner-text">Showing demo floors and example lights. Open a project or use Save As to keep your own layout.</span>
-  </div>
+  <div id="demo-banner" class="demo-banner" hidden role="status">Demo mode</div>
 
   <!-- Header content -->
   <div id="header-bar" class="header-bar-visible">
@@ -36,8 +33,8 @@
 
   <!-- Main body content -->
   <div id="main-body">
-    <button id="footer-edit-btn" type="button">
-      <img src="assets/edit.png" alt="Edit" id="footer-edit-btn-img" />
+    <button id="footer-edit-btn" class="chrome-btn" type="button" title="Edit plan" aria-label="Open edit menu">
+      <img src="assets/edit.png" alt="" id="footer-edit-btn-img" />
     </button>
     <div id="floor-panes-container">
       <div class="floor-pane" id="floor-pane-1"></div>
@@ -49,15 +46,38 @@
     </div>
   </div>
 
-  <!-- Footer content -->
   <input type="file" id="image-loader" accept="image/png" style="display: none;" />
-  <div id="footer-bar" class="footer-bar-hidden">
-    <button class="footer-bar-btn" id="load-image-btn" type="button">Load image</button>
-    <button class="footer-bar-btn" id="add-light-btn" type="button">Add Light</button>
-    <button class="footer-bar-btn" id="add-scene-btn" type="button">Add Scene Button</button>
-    <button class="footer-bar-btn" id="add-page-btn" type="button">Add Page Button</button>
-    <button id="lockButton" class="footer-bar-btn" type="button">Unlock</button>
-  </div>
+
+  <!-- Edit tools panel (slides in from the left, same language as Settings) -->
+  <div id="edit-backdrop" class="settings-backdrop" hidden></div>
+  <aside id="footer-bar" class="edit-panel" aria-hidden="true">
+    <div class="settings-panel-header">
+      <div>
+        <p class="settings-eyebrow">Mode Floorplan</p>
+        <h2>Edit</h2>
+      </div>
+      <button id="close-edit-btn" type="button" title="Close edit menu" aria-label="Close edit menu">
+        <img src="assets/close.png" alt="" id="close-edit-btn-img" />
+      </button>
+    </div>
+    <div class="settings-panel-body">
+      <section class="settings-section">
+        <h3>Plan</h3>
+        <div class="settings-button-row">
+          <button class="settings-action-btn" id="load-image-btn" type="button">Load image</button>
+          <button id="lockButton" class="settings-action-btn" type="button">Unlock</button>
+        </div>
+      </section>
+      <section class="settings-section">
+        <h3>Add to floor</h3>
+        <div class="settings-button-row">
+          <button class="settings-action-btn" id="add-light-btn" type="button">Add Light</button>
+          <button class="settings-action-btn" id="add-scene-btn" type="button">Add Scene</button>
+          <button class="settings-action-btn" id="add-page-btn" type="button">Add Page</button>
+        </div>
+      </section>
+    </div>
+  </aside>
 
   <!-- Settings panel (slides in from the left) -->
   <div id="settings-backdrop" class="settings-backdrop" hidden></div>
@@ -77,6 +97,7 @@
         <h3>Project</h3>
         <p id="project-status" class="project-status">Demo mode</p>
         <div class="settings-button-row">
+          <button type="button" id="new-project-btn" class="settings-action-btn">New</button>
           <button type="button" id="open-project-btn" class="settings-action-btn">Open…</button>
           <button type="button" id="save-project-btn" class="settings-action-btn">Save</button>
           <button type="button" id="save-project-as-btn" class="settings-action-btn">Save As…</button>
@@ -128,38 +149,78 @@
     </div>
   </aside>
 
-  <!-- Light Edit Menu -->
-  <div id="lighteditmenu" class="edit-menu hidden">
-    <label for="edit-light-name">Name:</label>
-    <input type="text" id="edit-light-name" />
-    <label for="edit-light-module">Module:</label>
-    <input type="text" id="edit-light-module" />
-    <label for="edit-light-device-id">Device ID:</label>
-    <input type="text" id="edit-light-device-id" />
-    <label for="edit-light-channel">Channel:</label>
-    <input type="text" id="edit-light-channel" />
-    <button id="save-light-button">Save</button>
-  </div>
+  <!-- Property editors (slide in from the right) -->
+  <div id="editor-backdrop" class="settings-backdrop" hidden></div>
 
-  <!-- Scene Button Edit Menu -->
-  <div id="sceneeditmenu" class="edit-menu hidden">
-    <label for="edit-scene-name">Name:</label>
-    <input type="text" id="edit-scene-name" />
-    <label for="edit-scene-number">Scene number:</label>
-    <input type="text" id="edit-scene-number" inputmode="numeric" />
-    <div id="edit-scene-error" class="edit-menu-error" role="alert"></div>
-    <button id="save-scene-button">Save</button>
-  </div>
+  <aside id="lighteditmenu" class="editor-panel" aria-hidden="true">
+    <div class="settings-panel-header">
+      <div>
+        <p class="settings-eyebrow">Light</p>
+        <h2>Edit light</h2>
+      </div>
+      <button type="button" class="close-editor-btn" data-editor="lighteditmenu" title="Close" aria-label="Close light editor">
+        <img src="assets/close.png" alt="" />
+      </button>
+    </div>
+    <div class="settings-panel-body">
+      <label class="settings-field" for="edit-light-name">Name</label>
+      <input type="text" id="edit-light-name" />
+      <p class="settings-field">Icon</p>
+      <div id="edit-light-icon-picker" class="icon-picker" role="radiogroup" aria-label="Light icon"></div>
+      <label class="settings-field" for="edit-light-circuit">Circuit</label>
+      <select id="edit-light-circuit">
+        <option value="dim">Normal dimming</option>
+        <option value="rgb">Colour (RGB / RGBW)</option>
+      </select>
+      <label class="settings-field" for="edit-light-module">Module</label>
+      <input type="text" id="edit-light-module" />
+      <label class="settings-field" for="edit-light-device-id">Device ID</label>
+      <input type="text" id="edit-light-device-id" />
+      <label class="settings-field" for="edit-light-channel">Channel</label>
+      <input type="text" id="edit-light-channel" />
+      <button type="button" id="save-light-button" class="settings-primary-btn">Save</button>
+    </div>
+  </aside>
 
-  <!-- Page Button Edit Menu -->
-  <div id="pageeditmenu" class="edit-menu hidden">
-    <label for="edit-page-name">Name:</label>
-    <input type="text" id="edit-page-name" />
-    <label for="edit-page-target">Opens page:</label>
-    <select id="edit-page-target"></select>
-    <div id="edit-page-error" class="edit-menu-error" role="alert"></div>
-    <button id="save-page-button">Save</button>
-  </div>
+  <aside id="sceneeditmenu" class="editor-panel" aria-hidden="true">
+    <div class="settings-panel-header">
+      <div>
+        <p class="settings-eyebrow">Scene</p>
+        <h2>Edit scene</h2>
+      </div>
+      <button type="button" class="close-editor-btn" data-editor="sceneeditmenu" title="Close" aria-label="Close scene editor">
+        <img src="assets/close.png" alt="" />
+      </button>
+    </div>
+    <div class="settings-panel-body">
+      <label class="settings-field" for="edit-scene-name">Name</label>
+      <input type="text" id="edit-scene-name" />
+      <label class="settings-field" for="edit-scene-number">Scene number</label>
+      <input type="text" id="edit-scene-number" inputmode="numeric" />
+      <div id="edit-scene-error" class="edit-menu-error" role="alert"></div>
+      <button type="button" id="save-scene-button" class="settings-primary-btn">Save</button>
+    </div>
+  </aside>
+
+  <aside id="pageeditmenu" class="editor-panel" aria-hidden="true">
+    <div class="settings-panel-header">
+      <div>
+        <p class="settings-eyebrow">Page</p>
+        <h2>Edit page button</h2>
+      </div>
+      <button type="button" class="close-editor-btn" data-editor="pageeditmenu" title="Close" aria-label="Close page editor">
+        <img src="assets/close.png" alt="" />
+      </button>
+    </div>
+    <div class="settings-panel-body">
+      <label class="settings-field" for="edit-page-name">Name</label>
+      <input type="text" id="edit-page-name" />
+      <label class="settings-field" for="edit-page-target">Opens page</label>
+      <select id="edit-page-target"></select>
+      <div id="edit-page-error" class="edit-menu-error" role="alert"></div>
+      <button type="button" id="save-page-button" class="settings-primary-btn">Save</button>
+    </div>
+  </aside>
 
   <script type="module" src="src/Scripts/renderer.js"></script>
 </body>

@@ -5,6 +5,14 @@ import { showConnectionStatus } from './connectionStatus.js';
 import { populateSettingsForm } from './settingsManagement.js';
 import { applySessionView } from './sessionView.js';
 import { getCurrentFloor, renderFloors, setFloorBackground, updateFloorNameInputs } from './floorManagement.js';
+import {
+    setSettingsOpen,
+    isSettingsOpen,
+    setEditOpen,
+    isEditOpen,
+    closeAllEditors,
+    closeEditor,
+} from './panelControls.js';
 
 let isLocked = true;
 
@@ -28,7 +36,15 @@ export function addEventListeners() {
     });
 
     document.getElementById('footer-edit-btn').addEventListener('click', () => {
-        toggleClassPair('footer-bar', 'footer-bar-hidden', 'footer-bar-visible');
+        setEditOpen(!isEditOpen());
+    });
+
+    document.getElementById('close-edit-btn').addEventListener('click', () => {
+        setEditOpen(false);
+    });
+
+    document.getElementById('edit-backdrop').addEventListener('click', () => {
+        setEditOpen(false);
     });
 
     document.getElementById('open-settings-btn').addEventListener('click', () => {
@@ -43,10 +59,29 @@ export function addEventListeners() {
         setSettingsOpen(false);
     });
 
+    document.getElementById('editor-backdrop').addEventListener('click', () => {
+        closeAllEditors();
+    });
+
+    document.querySelectorAll('.close-editor-btn').forEach((button) => {
+        button.addEventListener('click', () => {
+            closeEditor(button.dataset.editor);
+        });
+    });
+
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && isSettingsOpen()) {
-            setSettingsOpen(false);
+        if (event.key !== 'Escape') {
+            return;
         }
+        if (isSettingsOpen()) {
+            setSettingsOpen(false);
+            return;
+        }
+        if (isEditOpen()) {
+            setEditOpen(false);
+            return;
+        }
+        closeAllEditors();
     });
 
     document.getElementById('saveSettingsButton').addEventListener('click', async () => {
@@ -121,6 +156,11 @@ export function addEventListeners() {
         setLightsLocked(!isLocked);
     });
 
+    document.getElementById('new-project-btn').addEventListener('click', async () => {
+        const result = await window.myAPI.newProject();
+        await handleProjectResult(result, 'create new project');
+    });
+
     document.getElementById('open-project-btn').addEventListener('click', async () => {
         const result = await window.myAPI.openProject();
         await handleProjectResult(result, 'open project');
@@ -179,23 +219,6 @@ async function handleProjectResult(result, action) {
     if (status.success) {
         showConnectionStatus(status.data);
     }
-}
-
-function setSettingsOpen(open) {
-    const panel = document.getElementById('settings-page');
-    const backdrop = document.getElementById('settings-backdrop');
-    if (!panel || !backdrop) {
-        return;
-    }
-    panel.classList.toggle('is-open', open);
-    backdrop.classList.toggle('is-open', open);
-    backdrop.hidden = !open;
-    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
-}
-
-function isSettingsOpen() {
-    const panel = document.getElementById('settings-page');
-    return Boolean(panel && panel.classList.contains('is-open'));
 }
 
 function setLightsLocked(locked) {

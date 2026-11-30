@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('myAPI', {
     pathForFile: (file) => webUtils.getPathForFile(file),
     sendCommand: (command) => ipcRenderer.invoke('sendCommand', command),
     loadDemo: () => ipcRenderer.invoke('loadDemo'),
+    newProject: () => ipcRenderer.invoke('newProject'),
     openProject: () => ipcRenderer.invoke('openProject'),
     saveProject: () => ipcRenderer.invoke('saveProject'),
     saveProjectAs: () => ipcRenderer.invoke('saveProjectAs'),

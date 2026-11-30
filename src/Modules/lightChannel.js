@@ -53,6 +53,50 @@ export function levelQuery(light) {
     return address ? `?CHANLEVELX,${address.addr},${address.devcode},${address.chan};` : null;
 }
 
+// Colour-only status query for RGB / RGBW channels (docs 7.5.3).
+export function colourQuery(light) {
+    const address = channelAddress(light);
+    return address ? `?CHANRGB,${address.addr},${address.devcode},${address.chan};` : null;
+}
+
+export function normalizeCircuit(value) {
+    const text = String(value || '').trim().toLowerCase();
+    return text === 'rgb' || text === 'rgbw' || text === 'colour' || text === 'color' ? 'rgb' : 'dim';
+}
+
+// Accepts #RRGGBB or #WWRRGGBB (white + RGB). Returns { hex, r, g, b, w } or null.
+export function parseWrgb(value) {
+    const text = String(value || '').trim();
+    const match = text.match(/^#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/);
+    if (!match) {
+        return null;
+    }
+    const digits = match[1].toUpperCase();
+    const hasWhite = digits.length === 8;
+    const w = hasWhite ? Number.parseInt(digits.slice(0, 2), 16) : 0;
+    const rgb = hasWhite ? digits.slice(2) : digits;
+    const r = Number.parseInt(rgb.slice(0, 2), 16);
+    const g = Number.parseInt(rgb.slice(2, 4), 16);
+    const b = Number.parseInt(rgb.slice(4, 6), 16);
+    return { hex: `#${digits}`, r, g, b, w };
+}
+
+// Preview colour for the plan icon: blend optional white channel into RGB, then scale by level.
+export function displayColour(wrgb, level = MAX_LEVEL) {
+    const colour = typeof wrgb === 'string' ? parseWrgb(wrgb) : wrgb;
+    if (!colour) {
+        return null;
+    }
+    const mix = colour.w / MAX_LEVEL;
+    const scale = clampLevel(level) / MAX_LEVEL;
+    const channel = (value) => Math.round((value + (MAX_LEVEL - value) * mix) * scale);
+    const r = channel(colour.r);
+    const g = channel(colour.g);
+    const b = channel(colour.b);
+    const toHex = (n) => n.toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
 export function clampLevel(level) {
     const number = Math.round(Number(level));
     if (!Number.isFinite(number)) {
@@ -92,7 +136,7 @@ function numbers(parts) {
 }
 
 // Turns a gateway message into a channel report, or null for anything that is not about a channel.
-// Reports: { type: 'level', level }, { type: 'stopped' } or { type: 'status', status } plus addr/devcode/chan.
+// Reports: level / stopped / status / colour, plus addr/devcode/chan.
 export function parseChannelMessage(message) {
     const text = String(message || '').trim();
     if (!text.startsWith('!')) {
@@ -124,6 +168,18 @@ export function parseChannelMessage(message) {
         }
         const [addr, devcode, chan, status] = values;
         return { type: 'status', addr, devcode, chan, status };
+    }
+    if (name === 'CHANRGBCOLR' || name === 'CHANRGBPLAY' || name === 'DMXRGBCOLR' || name === 'DMXRGBPLAY') {
+        const values = numbers(rest.slice(0, 3));
+        if (!values || values.length < 3 || rest.length < 5) {
+            return null;
+        }
+        const [addr, devcode, chan] = values;
+        const colour = parseWrgb(rest[4]);
+        if (!colour) {
+            return null;
+        }
+        return { type: 'colour', addr, devcode, chan, colour: colour.hex, playing: name.endsWith('PLAY') };
     }
     return null;
 }

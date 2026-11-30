@@ -1,29 +1,55 @@
-/* Light Button */
+/* Light Button — fill/glow driven by live level (and colour for RGB/RGBW) */
 .light {
   position: absolute;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   --level: 0;
-  background-color: rgba(255, 230, 0, 0.5); /* Semi-transparent button background */
-  border-radius: 50%;
+  --light-fill: #8b95a3;
+  --light-glow: transparent;
+  background: color-mix(in srgb, var(--light-fill) 34%, rgba(18, 22, 28, 0.88));
+  border: 1px solid color-mix(in srgb, var(--light-fill) 45%, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
   cursor: pointer;
-  transition: background-color 0.3s;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.2s ease, color 0.25s ease;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--light-fill);
+  box-sizing: border-box;
+}
+
+.light:not(.locked) {
+  cursor: move;
 }
 
 .light.on {
-  background-color: rgba(255, 196, 0, calc(0.5 + var(--level) * 0.5)); /* Brighter as the channel level rises */
-  box-shadow: 0 0 calc(var(--level) * 14px) rgba(255, 196, 0, 0.9);
+  background: color-mix(in srgb, var(--light-fill) calc(42% + var(--level) * 40%), rgba(18, 22, 28, 0.55));
+  box-shadow: 0 0 calc(6px + var(--level) * 14px) color-mix(in srgb, var(--light-glow) 70%, transparent);
+  border-color: color-mix(in srgb, var(--light-fill) 70%, rgba(255, 255, 255, 0.2));
 }
 
 /* Not tied to a valid module / device ID / channel yet */
 .light.unassigned {
-  background-color: rgba(160, 160, 160, 0.5);
-  border: 2px dashed #666;
-  box-sizing: border-box;
+  border-style: dashed;
 }
 
 .light.channel-error {
   outline: 2px solid #d33;
+}
+
+.light-glyph {
+  width: 20px;
+  height: 20px;
+  display: block;
+  pointer-events: none;
+  color: inherit;
+}
+
+.light-glyph svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 /* Level controls only while the plan is locked; unlocked is for placing lights */
@@ -32,86 +58,125 @@
 }
 
 .light-menu-channel {
-  font-size: 12px;
-  margin-bottom: 6px;
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: var(--settings-muted, #9aa8b8);
 }
 
 .light-level-value {
-  display: block;
-  text-align: right;
-  font-size: 12px;
+  font-size: 0.82rem;
+  color: var(--settings-text, #e8eef6);
+  font-variant-numeric: tabular-nums;
 }
 
 .light:hover .LightHoverMenu {
-  display: block; /* Show LightHoverMenu on hover */
+  display: block;
 }
 
-/* Light Hover Menu */
+/* Light Hover Menu — settings-panel language */
 .LightHoverMenu {
   display: none;
   position: absolute;
-  background: rgba(50, 50, 50, 0.8); /* Dark grey background with transparency */
-  border: 1px solid #ccc;
-  box-shadow: 0px 2px 10px rgba(0, 0, 0, 0.2);
-  padding: 10px;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 220px;
+  padding: 14px;
   z-index: 1001;
-  top: 25px;
-  left: -50px;
-  width: 200px;
-  overflow: auto; /* Allow scrolling if content overflows */
-  border-radius: 8px; /* Rounded edges */
-  color: lightgrey; /* Light grey text color */
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  background:
+    radial-gradient(500px 180px at 0% 0%, rgba(61, 184, 232, 0.14), transparent 55%),
+    linear-gradient(180deg, var(--settings-panel, #1a212b) 0%, var(--settings-bg, #12161c) 100%);
+  color: var(--settings-text, #e8eef6);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
 }
 
-.LightHoverMenu button, 
-.LightHoverMenu input {
+.light-menu-eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--settings-accent, #3db8e8);
+}
+
+.light-menu-name {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.light-menu-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.LightHoverMenu .light-level-slider {
   width: 100%;
-  margin: 5px 0;
-  border-radius: 4px; /* Rounded input and button edges */
-  background: white; /* Light background for inputs and buttons */
-  color: black; /* Dark text color for inputs and buttons */
+  margin: 0;
 }
 
-
-/* Edit Menu */
-.edit-menu {
-    position: fixed;
-    background: rgba(50, 50, 50, 0.8); /* Dark grey background with transparency */
-    border: 1px solid #ccc;
-    box-shadow: 0px 2px 10px rgba(0, 0, 0, 0.2);
-    padding: 10px;
-    z-index: 1001;
-    width: 200px;
-    overflow: auto; /* Allow scrolling if content overflows */
-    border-radius: 8px; /* Rounded edges */
-    color: lightgrey; /* Light grey text color */
-}
-
-.edit-menu label {
-    display: block;
-    margin: 5px 0 2px;
-    color: lightgrey; /* Light grey text color for better contrast */
-}
-
-.edit-menu input {
-    width: calc(100% - 12px); /* Adjust to fit within the menu */
-    margin-bottom: 10px;
-    border-radius: 4px; /* Rounded input edges */
-}
-
-.edit-menu button {
-    display: block;
-    width: 100%;
-    margin: 5px 0;
-    border-radius: 4px; /* Rounded button edges */
-}
-
-/* Prevent menus from going out of the page boundaries */
 .LightHoverMenu,
 .lighteditmenu {
-    max-width: calc(100vw - 20px); /* Ensures the menu doesn't exceed viewport width */
-    max-height: calc(100vh - 20px); /* Ensures the menu doesn't exceed viewport height */
-    overflow: auto;
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 20px);
+  overflow: auto;
+}
+
+/* Icon picker in the light edit panel */
+.icon-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.icon-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--settings-text, #e8eef6);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.icon-picker-option svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.icon-picker-option span {
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+
+.icon-picker-option:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.icon-picker-option.is-selected {
+  background: rgba(61, 184, 232, 0.18);
+  border-color: var(--settings-accent, #3db8e8);
+  color: var(--settings-text, #e8eef6);
+}
+
+.icon-picker-option:active {
+  transform: translateY(1px);
 }
 
 /* Toggle Switch */
@@ -120,6 +185,7 @@
   display: inline-block;
   width: 34px;
   height: 20px;
+  flex-shrink: 0;
 }
 
 .switch input {
@@ -135,9 +201,10 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(to right, #ffec00, #ffd700); /* Yellow gradient */
+  background: rgba(255, 255, 255, 0.12);
   transition: 0.4s;
   border-radius: 34px;
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
 }
 
 .slider:before {
@@ -145,51 +212,57 @@
   content: "";
   height: 14px;
   width: 14px;
-  left: 3px;
-  bottom: 3px;
-  background-color: orange; /* Slider button color */
+  left: 2px;
+  bottom: 2px;
+  background-color: #e8eef6;
   transition: 0.4s;
   border-radius: 50%;
 }
 
-/* Rounded slider toggle switch color when checked */
 input:checked + .slider {
-  background-color: #ffd000;
+  background-color: var(--settings-accent, #3db8e8);
+  border-color: transparent;
 }
 
 input:checked + .slider:before {
   transform: translateX(14px);
+  background-color: #041018;
 }
 
 /* Range Slider */
-input[type="range"] {
+.LightHoverMenu input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
   height: 8px;
-  background: linear-gradient(to right, #ffec00 0%, #ddd 100%); /* Yellow gradient and grey */
-  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
   outline: none;
-  opacity: 0.7;
-  transition: opacity 0.2s;
+  opacity: 1;
 }
 
-input[type="range"]::-webkit-slider-thumb {
+.LightHoverMenu input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 20px;
-  height: 20px;
-  background: orange; /* Thumb button color */
+  width: 16px;
+  height: 16px;
+  background: var(--settings-accent, #3db8e8);
   border-radius: 50%;
   cursor: pointer;
+  border: none;
 }
 
-input[type="range"]::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
-  background: orange; /* Thumb button color */
+.LightHoverMenu input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: var(--settings-accent, #3db8e8);
   border-radius: 50%;
   cursor: pointer;
+  border: none;
+}
+
+.LightHoverMenu input[type="range"]:disabled {
+  opacity: 0.45;
 }
 
 /* Nudge Container */

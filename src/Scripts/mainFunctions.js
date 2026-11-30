@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { createGatewayConnection } = require('./gatewayConnection');
-const { createSettingsStore, SECRET_ERROR } = require('./settingsStore');
+const { createSettingsStore, SECRET_ERROR, DEFAULT_CONNECTION } = require('./settingsStore');
 const {
     clearFloorImages,
     ensureProjectExtension,
@@ -17,6 +17,8 @@ let settingsStore = null;
 let storeError = null;
 let connectionProblem = null;
 let currentProjectPath = null;
+// demo = bundled sample; untitled = New (no file); file = Open/Save path set
+let sessionKind = 'demo';
 let onGatewayMessage = () => {};
 let onConnectionStatus = () => {};
 
@@ -36,6 +38,7 @@ function setDataDir(dir) {
     storeError = null;
     connectionProblem = null;
     currentProjectPath = null;
+    sessionKind = 'demo';
 }
 
 function setDemoAssetsDir(dir) {
@@ -101,11 +104,15 @@ function adoptStore(store) {
 }
 
 function projectMeta() {
-    const isDemo = currentProjectPath === null;
+    const isDemo = sessionKind === 'demo';
+    const isUntitled = sessionKind === 'untitled';
     return {
         isDemo,
+        isUntitled,
         projectPath: currentProjectPath,
-        projectName: isDemo ? null : path.basename(currentProjectPath, path.extname(currentProjectPath)),
+        projectName: currentProjectPath
+            ? path.basename(currentProjectPath, path.extname(currentProjectPath))
+            : null,
     };
 }
 
@@ -221,14 +228,42 @@ function isFreshDataDir() {
     return !fs.existsSync(path.join(dataDir, 'settings.json')) && !fs.existsSync(path.join(dataDir, 'settings.csv'));
 }
 
+function applyDefaultConnection(store) {
+    store.saveGeneral(
+        DEFAULT_CONNECTION.host,
+        DEFAULT_CONNECTION.username,
+        DEFAULT_CONNECTION.password,
+        DEFAULT_CONNECTION.type,
+        false
+    );
+}
+
 async function loadDemo() {
     if (!dataDir) {
         throw new Error('Data directory is not set');
     }
     currentProjectPath = null;
+    sessionKind = 'demo';
     clearFloorImages(dataDir);
-    adoptStore(createStoreHandle()).resetToDefault();
+    const store = adoptStore(createStoreHandle());
+    store.resetToDefault();
+    applyDefaultConnection(store);
     seedDemoFloorImages(demoAssetsDir, { force: true });
+    await connectFromSettings();
+    return sessionView();
+}
+
+// Fresh blank project: clear path and working overlays/images (not the bundled demo).
+async function newProject() {
+    if (!dataDir) {
+        throw new Error('Data directory is not set');
+    }
+    currentProjectPath = null;
+    sessionKind = 'untitled';
+    clearFloorImages(dataDir);
+    const store = adoptStore(createStoreHandle());
+    store.resetToBlank();
+    applyDefaultConnection(store);
     await connectFromSettings();
     return sessionView();
 }
@@ -240,6 +275,7 @@ async function openProject(filePath) {
     const { settings } = unpackProject(filePath, dataDir);
     adoptStore(createStoreHandle()).replaceState(settings);
     currentProjectPath = ensureProjectExtension(filePath);
+    sessionKind = 'file';
     await connectFromSettings();
     return sessionView();
 }
@@ -258,6 +294,7 @@ async function saveProject(destinationPath) {
         destinationPath: target,
     });
     currentProjectPath = savedPath;
+    sessionKind = 'file';
     return sessionView();
 }
 
@@ -282,6 +319,7 @@ module.exports = {
     seedDemoFloorImages,
     isFreshDataDir,
     loadDemo,
+    newProject,
     openProject,
     saveProject,
 };

@@ -60,9 +60,13 @@ test('a first launch writes a default settings.json', withDir((dir) => {
     const view = createSettingsStore({ dir, secrets: fakeSecrets() }).load();
     assert.strictEqual(view.floors.count, 2);
     assert.deepStrictEqual(view.floors.names, ['Ground floor', 'First floor']);
-    assert.strictEqual(view.lights.length, 2);
-    assert.strictEqual(view.lights[0].floor, 1);
-    assert.strictEqual(view.lights[1].floor, 2);
+    assert.ok(view.lights.length >= 10);
+    assert.ok(view.lights.some((light) => light.floor === 1));
+    assert.ok(view.lights.some((light) => light.floor === 2));
+    assert.ok(view.scenes.length >= 1);
+    assert.ok(view.pages.length >= 2);
+    assert.equal(view.connection.host, '10.2.5.103');
+    assert.equal(view.connection.username, 'test');
     assert.deepStrictEqual(allFiles(dir), ['settings.json']);
     assert.strictEqual(readJson(dir).version, 1);
 }));
@@ -119,8 +123,8 @@ test('migration keeps floors, lights, scene buttons and page buttons and moves t
 
     assert.deepStrictEqual(view.floors, { count: 2, names: ['Ground', 'Upstairs'] });
     assert.deepStrictEqual(view.lights, [
-        { id: 1, floor: 1, x: 50, y: 50, name: 'Lamp', module: '001', channel: '002', deviceId: '003' },
-        { id: 2, floor: 2, x: 12.5, y: 80, name: 'Hall', module: '004', channel: '005', deviceId: '006' },
+        { id: 1, floor: 1, x: 50, y: 50, name: 'Lamp', module: '001', channel: '002', deviceId: '003', icon: 'general', circuit: 'dim' },
+        { id: 2, floor: 2, x: 12.5, y: 80, name: 'Hall', module: '004', channel: '005', deviceId: '006', icon: 'general', circuit: 'dim' },
     ]);
     assert.deepStrictEqual(view.scenes, [{ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12' }]);
     assert.deepStrictEqual(view.pages, [{ id: 1, floor: 1, x: 10.5, y: 90, name: 'Upstairs', target: '2' }]);
@@ -233,12 +237,13 @@ test('floor, light, scene and page changes persist', withDir((dir) => {
 
     const reloaded = createSettingsStore({ dir, secrets: fakeSecrets() }).load();
     assert.deepStrictEqual(reloaded.floors, { count: 3, names: ['One', 'Floor 2', 'Three'] });
-    assert.deepStrictEqual(reloaded.lights, [
-        { id: 1, floor: 2, x: 10, y: 20, name: 'Moved', module: '9', channel: '8', deviceId: '7' },
-        { id: 2, floor: 2, x: 28, y: 45, name: 'Master bedroom', module: '001', channel: '002', deviceId: '001' },
-    ]);
-    assert.strictEqual(reloaded.scenes.length, 1);
-    assert.strictEqual(reloaded.pages.length, 1);
+    const moved = reloaded.lights.find((light) => light.id === 1);
+    assert.deepStrictEqual(moved, {
+        id: 1, floor: 2, x: 10, y: 20, name: 'Moved', module: '9', channel: '8', deviceId: '7', icon: 'general', circuit: 'dim',
+    });
+    assert.ok(reloaded.lights.length > 1);
+    assert.ok(reloaded.scenes.some((scene) => scene.id === 1 && scene.name === 'S' && scene.scene === '4'));
+    assert.ok(reloaded.pages.some((page) => page.id === 1 && page.name === 'P' && page.target === '2'));
     assert.throws(() => store.saveFloors(7, []), /from 1 to 6/);
 }));
 

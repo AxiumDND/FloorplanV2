@@ -4,23 +4,26 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 60px;
+  min-width: 72px;
   max-width: 160px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   box-sizing: border-box;
-  border-radius: 6px;
-  border: 2px solid #1e8a5a;
-  background-color: rgba(30, 138, 90, 0.55);
-  color: white;
+  border-radius: 8px;
+  border: 1px solid rgba(95, 224, 138, 0.55);
+  background: rgba(18, 22, 28, 0.82);
+  color: var(--settings-text, #e8eef6);
   font-size: 13px;
   text-align: center;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.3s;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  z-index: 20;
+  backdrop-filter: blur(6px);
 }
 
 .page-button.locked:hover {
-  background-color: rgba(30, 138, 90, 0.8);
+  background: rgba(95, 224, 138, 0.2);
+  border-color: var(--settings-ok, #5fe08a);
 }
 
 .page-button.locked:active {
@@ -33,8 +36,8 @@
 
 /* Not pointing at an existing page yet */
 .page-button.unassigned {
-  background-color: rgba(160, 160, 160, 0.5);
-  border: 2px dashed #666;
+  background: rgba(160, 160, 160, 0.35);
+  border: 1px dashed rgba(255, 255, 255, 0.35);
 }
 
 .page-button.unassigned.locked {
@@ -45,10 +48,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.edit-menu select {
-  width: calc(100% - 12px);
-  margin-bottom: 10px;
-  border-radius: 4px;
 }

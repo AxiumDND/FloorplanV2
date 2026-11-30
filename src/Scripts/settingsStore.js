@@ -74,6 +74,29 @@ function checkRecord(label, record) {
     return { id, floor, x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 };
 }
 
+const LIGHT_ICON_IDS = new Set([
+    'downlight',
+    'bulb',
+    'lamp',
+    'led-strip',
+    '5amp',
+    'pendant',
+    'wall-wash',
+    'spotlight',
+    'coffer',
+    'general',
+]);
+
+function normalizeLightIcon(value) {
+    const id = String(value || '').trim().toLowerCase();
+    return LIGHT_ICON_IDS.has(id) ? id : 'general';
+}
+
+function normalizeCircuit(value) {
+    const text = String(value || '').trim().toLowerCase();
+    return text === 'rgb' || text === 'rgbw' || text === 'colour' || text === 'color' ? 'rgb' : 'dim';
+}
+
 function normalizeLight(light) {
     return {
         ...checkRecord('Light', light),
@@ -81,6 +104,8 @@ function normalizeLight(light) {
         module: cleanText(light.module, '0'),
         channel: cleanText(light.channel, '0'),
         deviceId: cleanText(light.deviceId, '0'),
+        icon: normalizeLightIcon(light.icon),
+        circuit: normalizeCircuit(light.circuit),
     };
 }
 
@@ -141,21 +166,79 @@ function normalizeFloors(raw) {
     return { count: Number.isInteger(count) && count >= 1 && count <= MAX_FLOORS ? count : 1, names };
 }
 
+// Temporary lab defaults until projects carry their own connection settings.
+const DEFAULT_CONNECTION = {
+    type: 'http',
+    host: '10.2.5.103',
+    username: 'test',
+    password: 'test',
+};
+
+function emptyConnection() {
+    return {
+        type: DEFAULT_CONNECTION.type,
+        host: DEFAULT_CONNECTION.host,
+        username: DEFAULT_CONNECTION.username,
+        password: null,
+    };
+}
+
+// Blank untitled project: one empty floor, no overlays, no images until the user adds them.
+function blankState() {
+    return {
+        version: SCHEMA_VERSION,
+        connection: emptyConnection(),
+        legacyPasswordPending: false,
+        floors: { count: 1, names: defaultFloorNames() },
+        lights: [],
+        scenes: [],
+        pages: [],
+    };
+}
+
+// Bundled demo house: two floors, a couple of lights per room, example scenes and floor links.
 function defaultState() {
     const names = defaultFloorNames();
     names[0] = 'Ground floor';
     names[1] = 'First floor';
     return {
         version: SCHEMA_VERSION,
-        connection: { type: 'http', host: '', username: '', password: null },
+        connection: emptyConnection(),
         legacyPasswordPending: false,
         floors: { count: 2, names },
         lights: [
-            { id: 1, floor: 1, x: 28, y: 55, name: 'Living room', module: '001', channel: '001', deviceId: '001' },
-            { id: 2, floor: 2, x: 28, y: 45, name: 'Master bedroom', module: '001', channel: '002', deviceId: '001' },
+            { id: 1, floor: 1, x: 18, y: 16, name: 'Kitchen downlights', module: '001', channel: '001', deviceId: '001', icon: 'downlight' },
+            { id: 2, floor: 1, x: 26, y: 26, name: 'Kitchen undercabinet', module: '001', channel: '002', deviceId: '001', icon: 'led-strip', circuit: 'rgb' },
+            { id: 3, floor: 1, x: 48, y: 14, name: 'Dining pendant', module: '001', channel: '003', deviceId: '001', icon: 'pendant' },
+            { id: 4, floor: 1, x: 52, y: 26, name: 'Dining coffer', module: '001', channel: '004', deviceId: '001', icon: 'coffer' },
+            { id: 5, floor: 1, x: 22, y: 55, name: 'Living downlights', module: '001', channel: '005', deviceId: '001', icon: 'downlight' },
+            { id: 6, floor: 1, x: 16, y: 70, name: 'Living wall wash', module: '001', channel: '006', deviceId: '001', icon: 'wall-wash' },
+            { id: 7, floor: 1, x: 48, y: 68, name: 'Hall downlights', module: '001', channel: '007', deviceId: '001', icon: 'downlight' },
+            { id: 8, floor: 1, x: 52, y: 78, name: 'Hall pendant', module: '001', channel: '008', deviceId: '001', icon: 'pendant' },
+            { id: 9, floor: 1, x: 74, y: 14, name: 'Utility downlight', module: '001', channel: '009', deviceId: '001', icon: 'downlight' },
+            { id: 10, floor: 1, x: 78, y: 24, name: 'Utility task light', module: '001', channel: '010', deviceId: '001', icon: 'lamp' },
+            { id: 11, floor: 2, x: 18, y: 18, name: 'Master downlights', module: '002', channel: '001', deviceId: '001', icon: 'downlight' },
+            { id: 12, floor: 2, x: 28, y: 30, name: 'Master bedside', module: '002', channel: '002', deviceId: '001', icon: 'lamp' },
+            { id: 13, floor: 2, x: 46, y: 14, name: 'Bath downlight', module: '002', channel: '003', deviceId: '001', icon: 'downlight' },
+            { id: 14, floor: 2, x: 48, y: 26, name: 'Bath mirror', module: '002', channel: '004', deviceId: '001', icon: 'bulb' },
+            { id: 15, floor: 2, x: 76, y: 16, name: 'Bedroom 2 downlights', module: '002', channel: '005', deviceId: '001', icon: 'downlight' },
+            { id: 16, floor: 2, x: 82, y: 30, name: 'Bedroom 2 wall light', module: '002', channel: '006', deviceId: '001', icon: 'wall-wash' },
+            { id: 17, floor: 2, x: 18, y: 62, name: 'Bedroom 3 downlights', module: '002', channel: '007', deviceId: '001', icon: 'downlight' },
+            { id: 18, floor: 2, x: 26, y: 74, name: 'Bedroom 3 wall light', module: '002', channel: '008', deviceId: '001', icon: 'wall-wash' },
+            { id: 19, floor: 2, x: 50, y: 48, name: 'Landing downlights', module: '002', channel: '009', deviceId: '001', icon: 'downlight' },
+            { id: 20, floor: 2, x: 55, y: 62, name: 'Landing wall wash', module: '002', channel: '010', deviceId: '001', icon: 'wall-wash' },
         ],
-        scenes: [],
-        pages: [],
+        scenes: [
+            { id: 1, floor: 1, x: 62, y: 70, name: 'Evening', scene: '1' },
+            { id: 2, floor: 1, x: 62, y: 78, name: 'All Off', scene: '2' },
+            { id: 3, floor: 1, x: 70, y: 70, name: 'Bright', scene: '3' },
+            { id: 4, floor: 2, x: 62, y: 52, name: 'Night', scene: '4' },
+            { id: 5, floor: 2, x: 62, y: 60, name: 'All Off', scene: '2' },
+        ],
+        pages: [
+            { id: 1, floor: 1, x: 88, y: 42, name: 'First floor', target: '2' },
+            { id: 2, floor: 2, x: 88, y: 42, name: 'Ground floor', target: '1' },
+        ],
     };
 }
 
@@ -380,6 +463,11 @@ function createSettingsStore({ dir, secrets }) {
         return view();
     }
 
+    function resetToBlank() {
+        commit(blankState());
+        return view();
+    }
+
     function snapshot() {
         if (!state) {
             throw new Error('Settings are not loaded');
@@ -409,6 +497,7 @@ function createSettingsStore({ dir, secrets }) {
         snapshot,
         replaceState,
         resetToDefault,
+        resetToBlank,
         getConnectionSettings,
         saveGeneral,
         saveFloors,
@@ -424,8 +513,11 @@ module.exports = {
     SETTINGS_FILE,
     LEGACY_FILE,
     LEGACY_RETIRED_FILE,
+    DEFAULT_CONNECTION,
     createSettingsStore,
     writeFileAtomic,
+    blankState,
+    defaultState,
     normalizeLight,
     normalizeScene,
     normalizePage,

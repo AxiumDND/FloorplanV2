@@ -61,12 +61,32 @@ test('parses documented channel replies and events, ignores everything else', as
     assert.deepStrictEqual(parseChannelMessage('!CHANERR,001,012,002,003;'), {
         type: 'status', addr: 1, devcode: 12, chan: 2, status: 3,
     });
+    assert.deepStrictEqual(parseChannelMessage('!CHANRGBCOLR,001,018,002,000,#FF0000;'), {
+        type: 'colour', addr: 1, devcode: 18, chan: 2, colour: '#FF0000', playing: false,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!CHANRGBPLAY,002,015,003,064,#8054A2;'), {
+        type: 'colour', addr: 2, devcode: 15, chan: 3, colour: '#8054A2', playing: true,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!CHANRGBCOLR,001,018,002,000,#80FF0000;'), {
+        type: 'colour', addr: 1, devcode: 18, chan: 2, colour: '#80FF0000', playing: false,
+    });
     assert.strictEqual(parseChannelMessage('!OK,CHANFADE,001,012,002,030,00003000;'), null);
     assert.strictEqual(parseChannelMessage('!OK,CHANLEVELX,001,012,002;'), null);
     assert.strictEqual(parseChannelMessage('!CHANLEVELX,001,012;'), null);
     assert.strictEqual(parseChannelMessage('!DALILEVEL,001,017,002,254,099,02500;'), null);
     assert.strictEqual(parseChannelMessage('!BAD;'), null);
     assert.strictEqual(parseChannelMessage('nonsense'), null);
+});
+
+test('colour helpers parse wrgb and build a level-scaled display colour', async () => {
+    const { parseWrgb, displayColour, colourQuery, normalizeCircuit } = await load();
+    assert.deepStrictEqual(parseWrgb('#FF0000'), { hex: '#FF0000', r: 255, g: 0, b: 0, w: 0 });
+    assert.deepStrictEqual(parseWrgb('#80FF0000'), { hex: '#80FF0000', r: 255, g: 0, b: 0, w: 128 });
+    assert.strictEqual(displayColour('#FF0000', 255), '#ff0000');
+    assert.strictEqual(displayColour('#FF0000', 0), '#000000');
+    assert.strictEqual(colourQuery({ module: '1', deviceId: '18', channel: '2' }), '?CHANRGB,1,18,2;');
+    assert.strictEqual(normalizeCircuit('RGBW'), 'rgb');
+    assert.strictEqual(normalizeCircuit('dim'), 'dim');
 });
 
 test('reports match lights by numeric channel identity, ignoring zero padding', async () => {

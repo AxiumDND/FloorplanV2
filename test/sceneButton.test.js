@@ -62,11 +62,22 @@ test('scene buttons are read from the settings view', async () => {
     assert.deepStrictEqual(loadSceneButtonData({ lights: settings.lights }), []);
 });
 
+function fakeSecrets() {
+    return {
+        isAvailable: () => true,
+        unavailableReason: () => '',
+        encrypt: (text) => Buffer.from(`enc:${text}`),
+        decrypt: (buffer) => buffer.toString().replace(/^enc:/, ''),
+    };
+}
+
 test('saving a scene button adds then replaces its record without touching lights', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floorplan-'));
     try {
         main.setDataDir(dir);
-        main.ensureSettings();
+        main.setSecretStore(fakeSecrets());
+        main.setConnectionStatusHandler(() => {});
+        await main.newProject();
         const lightsBefore = main.getSettings().lights;
 
         await main.saveSceneButton({ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12' });
@@ -88,6 +99,9 @@ test('invalid scene button records are rejected', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floorplan-'));
     try {
         main.setDataDir(dir);
+        main.setSecretStore(fakeSecrets());
+        main.setConnectionStatusHandler(() => {});
+        await main.newProject();
         const base = { id: 1, floor: 1, x: 1, y: 1, name: 'A', scene: '1' };
         await assert.rejects(main.saveSceneButton({ ...base, scene: '1;$X' }));
         await assert.rejects(main.saveSceneButton({ ...base, scene: 'abc' }));

@@ -17,6 +17,8 @@ export function loadLightData(settings) {
         module: light.module,
         channel: light.channel,
         deviceId: light.deviceId,
+        icon: light.icon || 'general',
+        circuit: light.circuit || 'dim',
         isOn: false,
         level: 100,
     }));
@@ -106,8 +108,14 @@ export function populateSettingsForm(settings) {
 }
 
 export function updateProjectChrome(settings) {
-    const project = (settings && settings.project) || { isDemo: true, projectPath: null, projectName: null };
-    const isDemo = project.isDemo !== false && !project.projectPath;
+    const project = (settings && settings.project) || {
+        isDemo: true,
+        isUntitled: false,
+        projectPath: null,
+        projectName: null,
+    };
+    const isDemo = project.isDemo === true;
+    const isUntitled = project.isUntitled === true || (!isDemo && !project.projectPath);
 
     const banner = document.getElementById('demo-banner');
     if (banner) {
@@ -116,11 +124,16 @@ export function updateProjectChrome(settings) {
 
     const status = document.getElementById('project-status');
     if (status) {
-        status.textContent = isDemo
-            ? 'Demo mode — no project file open'
-            : `Project: ${project.projectName || 'Untitled'}`;
+        if (isDemo) {
+            status.textContent = 'Demo mode — no project file open';
+        } else if (isUntitled) {
+            status.textContent = 'Untitled project — Save As to keep it';
+        } else {
+            status.textContent = `Project: ${project.projectName || 'Untitled'}`;
+        }
         status.title = project.projectPath || '';
     }
 
     document.body.dataset.demoMode = isDemo ? 'true' : 'false';
+    document.body.dataset.untitledProject = isUntitled ? 'true' : 'false';
 }
