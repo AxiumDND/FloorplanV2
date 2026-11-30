@@ -39,7 +39,8 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   display: none;
   overflow: hidden;
   position: relative;
-  background: #0e1218;
+  /* Light fallback so resize/layout before the blur paints doesn't flash dark. */
+  background: #f4f4f4;
 }
 
 /*
