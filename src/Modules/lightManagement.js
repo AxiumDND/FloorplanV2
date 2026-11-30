@@ -363,7 +363,7 @@ function setLightIcon(light, icon) {
 function buildLightEditButton(light) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'light-edit-btn';
+    button.className = 'plan-edit-btn light-edit-btn';
     button.title = 'Edit light';
     button.setAttribute('aria-label', 'Edit light');
     button.innerHTML = '<img src="assets/edit.png" alt="" />';
@@ -387,7 +387,7 @@ function attachLightInteractions(light) {
             event.button !== 0
             || light.classList.contains('locked')
             || event.target.closest('.LightHoverMenu')
-            || event.target.closest('.light-edit-btn')
+            || event.target.closest('.plan-edit-btn')
         ) {
             return;
         }
@@ -451,7 +451,7 @@ function attachLightInteractions(light) {
     // Fallback: double-click still opens the editor while unlocked.
     light.addEventListener('dblclick', (event) => {
         event.stopPropagation();
-        if (event.target.closest('.LightHoverMenu') || event.target.closest('.light-edit-btn')) {
+        if (event.target.closest('.LightHoverMenu') || event.target.closest('.plan-edit-btn')) {
             return;
         }
         if (!light.classList.contains('locked')) {

@@ -195,8 +195,12 @@
     <div class="settings-panel-body">
       <label class="settings-field" for="edit-scene-name">Name</label>
       <input type="text" id="edit-scene-name" />
-      <label class="settings-field" for="edit-scene-number">Scene number</label>
-      <input type="text" id="edit-scene-number" inputmode="numeric" />
+      <label class="settings-field" for="edit-scene-area">Area</label>
+      <select id="edit-scene-area"></select>
+      <label class="settings-field" for="edit-scene-pick">Scene</label>
+      <select id="edit-scene-pick"></select>
+      <p id="edit-scene-number-hint" class="settings-hint">Scene number: —</p>
+      <input type="hidden" id="edit-scene-number" value="0" />
       <div id="edit-scene-error" class="edit-menu-error" role="alert"></div>
       <button type="button" id="save-scene-button" class="settings-primary-btn">Save</button>
     </div>

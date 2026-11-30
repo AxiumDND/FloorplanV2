@@ -427,6 +427,12 @@
   display: block;
 }
 
+.settings-hint {
+  margin: -6px 0 14px;
+  font-size: 0.82rem;
+  color: var(--settings-muted, #9aa8b8);
+}
+
 .edit-menu-error {
   min-height: 1em;
   margin: 0 0 12px;
