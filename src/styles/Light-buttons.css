@@ -1,19 +1,21 @@
-/* Light Button */
+/* Light Button — fill/glow driven by live level (and colour for RGB/RGBW) */
 .light {
   position: absolute;
   width: 34px;
   height: 34px;
   --level: 0;
-  background-color: rgba(255, 230, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  --light-fill: #8b95a3;
+  --light-glow: transparent;
+  background: color-mix(in srgb, var(--light-fill) 34%, rgba(18, 22, 28, 0.88));
+  border: 1px solid color-mix(in srgb, var(--light-fill) 45%, rgba(255, 255, 255, 0.12));
   border-radius: 10px;
   cursor: pointer;
-  transition: background-color 0.3s, box-shadow 0.3s, border-color 0.2s;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.2s ease, color 0.25s ease;
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #041018;
+  color: var(--light-fill);
   box-sizing: border-box;
 }
 
@@ -22,16 +24,14 @@
 }
 
 .light.on {
-  background-color: rgba(255, 196, 0, calc(0.55 + var(--level) * 0.45));
-  box-shadow: 0 0 calc(var(--level) * 14px) rgba(255, 196, 0, 0.9);
-  border-color: rgba(255, 220, 120, 0.65);
+  background: color-mix(in srgb, var(--light-fill) calc(42% + var(--level) * 40%), rgba(18, 22, 28, 0.55));
+  box-shadow: 0 0 calc(6px + var(--level) * 14px) color-mix(in srgb, var(--light-glow) 70%, transparent);
+  border-color: color-mix(in srgb, var(--light-fill) 70%, rgba(255, 255, 255, 0.2));
 }
 
 /* Not tied to a valid module / device ID / channel yet */
 .light.unassigned {
-  background-color: rgba(160, 160, 160, 0.45);
-  border: 1px dashed rgba(255, 255, 255, 0.35);
-  color: #e8eef6;
+  border-style: dashed;
 }
 
 .light.channel-error {
@@ -43,6 +43,7 @@
   height: 20px;
   display: block;
   pointer-events: none;
+  color: inherit;
 }
 
 .light-glyph svg {

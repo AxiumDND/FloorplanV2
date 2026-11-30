@@ -18,6 +18,7 @@ export function loadLightData(settings) {
         channel: light.channel,
         deviceId: light.deviceId,
         icon: light.icon || 'general',
+        circuit: light.circuit || 'dim',
         isOn: false,
         level: 100,
     }));

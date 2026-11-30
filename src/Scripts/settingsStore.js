@@ -92,6 +92,11 @@ function normalizeLightIcon(value) {
     return LIGHT_ICON_IDS.has(id) ? id : 'general';
 }
 
+function normalizeCircuit(value) {
+    const text = String(value || '').trim().toLowerCase();
+    return text === 'rgb' || text === 'rgbw' || text === 'colour' || text === 'color' ? 'rgb' : 'dim';
+}
+
 function normalizeLight(light) {
     return {
         ...checkRecord('Light', light),
@@ -100,6 +105,7 @@ function normalizeLight(light) {
         channel: cleanText(light.channel, '0'),
         deviceId: cleanText(light.deviceId, '0'),
         icon: normalizeLightIcon(light.icon),
+        circuit: normalizeCircuit(light.circuit),
     };
 }
 
@@ -202,7 +208,7 @@ function defaultState() {
         floors: { count: 2, names },
         lights: [
             { id: 1, floor: 1, x: 18, y: 16, name: 'Kitchen downlights', module: '001', channel: '001', deviceId: '001', icon: 'downlight' },
-            { id: 2, floor: 1, x: 26, y: 26, name: 'Kitchen undercabinet', module: '001', channel: '002', deviceId: '001', icon: 'led-strip' },
+            { id: 2, floor: 1, x: 26, y: 26, name: 'Kitchen undercabinet', module: '001', channel: '002', deviceId: '001', icon: 'led-strip', circuit: 'rgb' },
             { id: 3, floor: 1, x: 48, y: 14, name: 'Dining pendant', module: '001', channel: '003', deviceId: '001', icon: 'pendant' },
             { id: 4, floor: 1, x: 52, y: 26, name: 'Dining coffer', module: '001', channel: '004', deviceId: '001', icon: 'coffer' },
             { id: 5, floor: 1, x: 22, y: 55, name: 'Living downlights', module: '001', channel: '005', deviceId: '001', icon: 'downlight' },

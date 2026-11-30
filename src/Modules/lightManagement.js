@@ -7,13 +7,16 @@ import {
     lightIconSvg,
     normalizeLightIcon,
 } from './lightIcons.js';
+import { defaultColourForCircuit, isColourCircuit, lightAppearance } from './lightAppearance.js';
 import {
     ENABLE_OUTPUT_EVENTS,
     channelAddress,
+    colourQuery,
     describeChannel,
     fadeCommand,
     levelQuery,
     levelToPercent,
+    normalizeCircuit,
     parseChannelMessage,
     percentToLevel,
     reportMatchesLight,
@@ -58,6 +61,7 @@ export async function addLightToCurrentFloor() {
         channel: '0',
         deviceId: '0',
         icon: 'general',
+        circuit: 'dim',
         isOn: false,
     });
 
@@ -86,8 +90,18 @@ export function bindLightEditor() {
         editingLight.dataset.module = fieldValue('edit-light-module', '0');
         editingLight.dataset.deviceId = fieldValue('edit-light-device-id', '0');
         editingLight.dataset.channel = fieldValue('edit-light-channel', '0');
+        editingLight.dataset.circuit = normalizeCircuit(document.getElementById('edit-light-circuit').value);
+        if (isColourCircuit(editingLight.dataset.circuit)) {
+            editingLight.dataset.colour = defaultColourForCircuit(
+                editingLight.dataset.circuit,
+                editingLight.dataset.colour
+            );
+        } else {
+            delete editingLight.dataset.colour;
+        }
         setLightIcon(editingLight, selectedIcon);
         resetLightLevel(editingLight);
+        applyLightAppearance(editingLight);
 
         const saved = await persistLight(editingLight);
         if (saved) {
@@ -123,6 +137,8 @@ function applyChannelReport(report) {
         }
         if (report.type === 'level') {
             setLightLevel(light, report.level);
+        } else if (report.type === 'colour') {
+            setLightColour(light, report.colour);
         } else if (report.type === 'status') {
             light.classList.toggle('channel-error', report.status !== 0);
             refreshChannelDisplay(light);
@@ -133,9 +149,15 @@ function applyChannelReport(report) {
 }
 
 function queryLightLevel(light) {
-    const command = levelQuery(light.dataset);
-    if (command) {
-        window.myAPI.sendCommand(command);
+    const level = levelQuery(light.dataset);
+    if (level) {
+        window.myAPI.sendCommand(level);
+    }
+    if (isColourCircuit(light.dataset.circuit)) {
+        const colour = colourQuery(light.dataset);
+        if (colour) {
+            window.myAPI.sendCommand(colour);
+        }
     }
 }
 
@@ -143,7 +165,6 @@ function resetLightLevel(light) {
     delete light.dataset.level;
     delete light.dataset.lastLevel;
     light.classList.remove('on', 'channel-error');
-    light.style.removeProperty('--level');
     const menu = light.querySelector('.LightHoverMenu');
     menu.querySelector('.light-level-slider').value = '0';
     menu.querySelector('.light-level-value').textContent = '0%';
@@ -156,8 +177,6 @@ function setLightLevel(light, level) {
     if (level > 0) {
         light.dataset.lastLevel = String(level);
     }
-    light.classList.toggle('on', level > 0);
-    light.style.setProperty('--level', String(level / 255));
 
     const menu = light.querySelector('.LightHoverMenu');
     if (menu) {
@@ -167,6 +186,25 @@ function setLightLevel(light, level) {
         menu.querySelector('.light-power-toggle').checked = level > 0;
     }
     refreshChannelDisplay(light);
+}
+
+function setLightColour(light, colour) {
+    light.dataset.circuit = 'rgb';
+    light.dataset.colour = colour;
+    refreshChannelDisplay(light);
+}
+
+function applyLightAppearance(light) {
+    const appearance = lightAppearance({
+        circuit: light.dataset.circuit,
+        level: Number(light.dataset.level || 0),
+        colour: light.dataset.colour,
+    });
+    light.classList.toggle('on', appearance.on);
+    light.classList.toggle('colour-circuit', appearance.circuit === 'rgb');
+    light.style.setProperty('--level', String(appearance.level / 255));
+    light.style.setProperty('--light-fill', appearance.fill);
+    light.style.setProperty('--light-glow', appearance.glow);
 }
 
 function sendLightLevel(light, level) {
@@ -184,6 +222,7 @@ function refreshChannelDisplay(light) {
     light.classList.toggle('channel', assigned);
     light.title = lightTitle(light);
     renderLightGlyph(light);
+    applyLightAppearance(light);
 
     const menu = light.querySelector('.LightHoverMenu');
     if (menu) {
@@ -251,6 +290,10 @@ function createLightElement(light) {
     lightElement.dataset.channel = light.channel;
     lightElement.dataset.deviceId = light.deviceId;
     lightElement.dataset.icon = normalizeLightIcon(light.icon || guessIconFromName(light.name));
+    lightElement.dataset.circuit = normalizeCircuit(light.circuit);
+    if (isColourCircuit(lightElement.dataset.circuit)) {
+        lightElement.dataset.colour = defaultColourForCircuit(lightElement.dataset.circuit, light.colour);
+    }
 
     const glyph = document.createElement('span');
     glyph.className = 'light-glyph';
@@ -328,6 +371,7 @@ function openLightEditor(light) {
     document.getElementById('edit-light-module').value = light.dataset.module || '';
     document.getElementById('edit-light-device-id').value = light.dataset.deviceId || '';
     document.getElementById('edit-light-channel').value = light.dataset.channel || '';
+    document.getElementById('edit-light-circuit').value = normalizeCircuit(light.dataset.circuit);
     selectedIcon = normalizeLightIcon(light.dataset.icon || guessIconFromName(light.dataset.name));
     ensureIconPicker();
     syncIconPickerSelection();
@@ -387,6 +431,7 @@ function lightRecord(light) {
         channel: light.dataset.channel,
         deviceId: light.dataset.deviceId,
         icon: normalizeLightIcon(light.dataset.icon),
+        circuit: normalizeCircuit(light.dataset.circuit),
     };
 }
 
