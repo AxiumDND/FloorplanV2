@@ -36,9 +36,16 @@ describe('createAutoUpdater', () => {
                 this.installed = true;
             },
         };
+        const parent = { isDestroyed: () => false };
         const dialog = {
-            async showMessageBox(opts) {
-                this.last = opts;
+            async showMessageBox(maybeParent, opts) {
+                if (opts && opts.message) {
+                    this.parent = maybeParent;
+                    this.last = opts;
+                } else {
+                    this.parent = null;
+                    this.last = maybeParent;
+                }
                 return { response: 1 };
             },
         };
@@ -48,16 +55,19 @@ describe('createAutoUpdater', () => {
             dialog,
             app: { getVersion: () => '1.2.0' },
             isPackaged: true,
+            getParentWindow: () => parent,
             logger: { info() {}, error() {} },
         });
 
         const result = await checkOnLaunch();
         assert.equal(result.skipped, false);
         assert.equal(autoUpdater.autoDownload, false);
+        assert.ok(autoUpdater.logger);
         assert.equal(typeof events['update-available'], 'function');
 
         await events['update-available']({ version: '1.3.0' });
         assert.match(dialog.last.message, /1\.3\.0/);
+        assert.equal(dialog.parent, parent);
         assert.equal(autoUpdater.downloaded, undefined);
     });
 

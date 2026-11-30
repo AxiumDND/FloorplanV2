@@ -55,7 +55,14 @@ function loginCommand(username, password) {
     return `$USER,${username},${password};`;
 }
 
-function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, log = () => {} } = {}) {
+// Passwords appear in `$USER,...;` and sometimes echo back as `!OK,USER,...;`.
+function redactCredentials(text) {
+    return String(text == null ? '' : text)
+        .replace(/\$USER,([^,]*),([^;]*);/gi, '$USER,$1,***;')
+        .replace(/!OK,USER,([^,]*),([^;]*);/gi, '!OK,USER,$1,***;');
+}
+
+function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, onTraffic = () => {}, log = () => {} } = {}) {
     let settings = null;
     let socket = null;
     let httpRequest = null;
@@ -64,6 +71,24 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, lo
     let readyTimer = null;
     let generation = 0;
     let status = { state: 'disconnected', type: 'http', host: '', user: '', message: '' };
+
+    function emitTraffic(direction, text) {
+        onTraffic({
+            direction,
+            transport: settings ? settings.type : 'http',
+            text: redactCredentials(text),
+            at: Date.now(),
+        });
+    }
+
+    function writeTcp(payload) {
+        if (!socket || !socket.writable) {
+            return false;
+        }
+        emitTraffic('tx', payload);
+        socket.write(payload);
+        return true;
+    }
 
     function setStatus(state, extra = {}) {
         status = {
@@ -116,6 +141,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, lo
 
     function httpExchange(body) {
         return new Promise((resolve, reject) => {
+            emitTraffic('tx', body);
             const request = http.request(
                 {
                     host: settings.host,
@@ -135,6 +161,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, lo
                         text += chunk;
                     });
                     response.on('end', () => {
+                        emitTraffic('rx', text);
                         if (response.statusCode !== 200) {
                             reject(new Error(`System answered HTTP ${response.statusCode}.`));
                         } else {
@@ -244,20 +271,19 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, lo
             clearTimeout(readyTimer);
             socket.setTimeout(0);
             if (settings.username) {
-                socket.write(loginCommand(settings.username, settings.password));
+                writeTcp(loginCommand(settings.username, settings.password));
             } else {
                 loggedIn = true;
                 setStatus('connected', { user: 'Public' });
             }
             keepAliveTimer = setInterval(() => {
-                if (socket && socket.writable) {
-                    socket.write('$OK;');
-                }
+                writeTcp('$OK;');
             }, KEEPALIVE_MS);
             keepAliveTimer.unref();
         }
 
         function handleMessage(message) {
+            emitTraffic('rx', message);
             const id = messageParts(message)[0].toUpperCase();
             if (id === 'GATRDY') {
                 onReady();
@@ -374,8 +400,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, lo
             if (status.state !== 'connected' || !socket || !socket.writable) {
                 return false;
             }
-            socket.write(command);
-            return true;
+            return writeTcp(command);
         }
         return sendHttp(command);
     }
@@ -394,5 +419,6 @@ module.exports = {
     HTTP_PORT,
     normalizeConnectionType,
     validateSettings,
+    redactCredentials,
     createGatewayConnection,
 };

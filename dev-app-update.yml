@@ -1,0 +1,5 @@
+owner: AxiumDND
+repo: Mode-Floorplan-releases
+provider: github
+releaseType: release
+updaterCacheDirName: mode-floorplan-updater

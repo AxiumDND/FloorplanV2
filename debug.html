@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:;">
+  <title>Mode Floorplan — NPU Debug</title>
+  <link rel="stylesheet" href="src/styles/debug.css">
+</head>
+<body>
+  <header class="debug-header">
+    <div>
+      <p class="debug-eyebrow">Mode Floorplan</p>
+      <h1>NPU Debug</h1>
+      <p class="debug-subtitle">Live commands and replies on the system connection</p>
+    </div>
+    <div class="debug-header-actions">
+      <label class="debug-filter" for="debug-direction-filter">
+        <span>Show</span>
+        <select id="debug-direction-filter">
+          <option value="all" selected>All</option>
+          <option value="tx">TX only</option>
+          <option value="rx">RX only</option>
+        </select>
+      </label>
+      <label class="debug-toggle">
+        <input type="checkbox" id="debug-autoscroll" checked />
+        <span>Auto-scroll</span>
+      </label>
+      <button type="button" id="debug-clear-btn" class="debug-btn">Clear</button>
+      <button type="button" id="debug-copy-btn" class="debug-btn">Copy</button>
+    </div>
+  </header>
+
+  <div class="debug-meta" id="debug-meta" role="status">Waiting for traffic…</div>
+
+  <main class="debug-log-wrap">
+    <ol id="debug-log" class="debug-log" aria-live="polite" aria-relevant="additions"></ol>
+  </main>
+
+  <script type="module" src="src/Scripts/debugRenderer.js"></script>
+</body>
+</html>

@@ -181,6 +181,13 @@ export function addEventListeners() {
         await handleProjectResult(result, 'load demo data');
     });
 
+    document.getElementById('open-npu-debug-btn').addEventListener('click', async () => {
+        const result = await window.myAPI.openNpuDebug();
+        if (!result.success) {
+            console.error('Failed to open NPU debug window:', result.error);
+        }
+    });
+
     document.getElementById('check-updates-btn').addEventListener('click', async () => {
         const status = document.getElementById('update-status');
         if (status) {

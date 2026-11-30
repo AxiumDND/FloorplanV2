@@ -68,8 +68,10 @@ jobs:
         run: |
           set -euo pipefail
           PUBLIC_REPO=AxiumDND/Mode-Floorplan-releases
-          EMPTY=$(gh api "repos/${PUBLIC_REPO}" --jq .size)
-          if [ "$EMPTY" = "0" ]; then
+          # .size can lag at 0 after the first commit; check README instead.
+          if gh api "repos/${PUBLIC_REPO}/contents/README.md" >/dev/null 2>&1; then
+            echo "${PUBLIC_REPO} already has README.md — skipping init"
+          else
             CONTENT=$(printf '%s\n' \
               '# Mode Floorplan releases' \
               '' \
@@ -80,6 +82,7 @@ jobs:
               -f message='Initial commit: public Mode Floorplan release feed' \
               -f content="$CONTENT" \
               -f branch=main
+            echo "Initialized ${PUBLIC_REPO}"
           fi
       - name: Mirror to public Mode-Floorplan-releases
         if: env.RELEASES_REPO_TOKEN != ''

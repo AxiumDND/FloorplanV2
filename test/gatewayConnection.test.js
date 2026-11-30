@@ -2,7 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert');
 const http = require('http');
 const net = require('net');
-const { createGatewayConnection, validateSettings } = require('../src/Scripts/gatewayConnection');
+const {
+    createGatewayConnection,
+    validateSettings,
+    redactCredentials,
+} = require('../src/Scripts/gatewayConnection');
 
 const USER = 'William';
 const PASS = 'Greensleeves';
@@ -14,9 +18,11 @@ function listen(server) {
 function tracker() {
     const statuses = [];
     const messages = [];
+    const traffic = [];
     const connection = createGatewayConnection({
         onStatus: (status) => statuses.push(status),
         onMessage: (message) => messages.push(message),
+        onTraffic: (entry) => traffic.push(entry),
     });
     const waitFor = async (state) => {
         for (let i = 0; i < 100; i++) {
@@ -27,7 +33,7 @@ function tracker() {
         }
         throw new Error(`Never reached ${state}; saw ${statuses.map((s) => s.state).join(',')}`);
     };
-    return { connection, statuses, messages, waitFor };
+    return { connection, statuses, messages, traffic, waitFor };
 }
 
 // Answers like a gateway: acknowledges every command and checks $USER credentials.
@@ -83,6 +89,18 @@ test('validateSettings rejects bad hosts and credentials the protocol cannot car
     assert.match(validateSettings({ host: '10.0.0.1', username: 'a', password: 'x;y' }), /semicolons/);
     assert.match(validateSettings({ host: '10.0.0.1', username: '', password: 'x' }), /needs a username/);
     assert.strictEqual(validateSettings({ host: '192.168.0.2', username: USER, password: PASS }), null);
+});
+
+test('redactCredentials hides passwords in USER login and echo replies', () => {
+    assert.strictEqual(
+        redactCredentials(`$USER,${USER},${PASS};$OK;`),
+        `$USER,${USER},***;$OK;`
+    );
+    assert.strictEqual(
+        redactCredentials(`!OK,USER,${USER},${PASS};`),
+        `!OK,USER,${USER},***;`
+    );
+    assert.strictEqual(redactCredentials('!USERERR,William,0;'), '!USERERR,William,0;');
 });
 
 test('HTTP: POSTs to /gateway? as text/plain with $USER first, connects as the user', async () => {
@@ -184,6 +202,54 @@ test('TCP: wrong password reports login-failed and closes the session', async ()
     assert.strictEqual(connection.send('$OK;'), false);
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.strictEqual(statuses[statuses.length - 1].state, 'login-failed');
+    connection.disconnect();
+    gateway.server.close();
+    gateway.server.closeAllConnections?.();
+});
+
+test('HTTP: onTraffic logs redacted TX body and RX reply', async () => {
+    const gateway = await httpGateway();
+    const { connection, waitFor, traffic } = tracker();
+    connection.connect({ type: 'http', host: '127.0.0.1', httpPort: gateway.port, username: USER, password: PASS });
+    await waitFor('connected');
+
+    connection.send('?CHANLEVELX,001,001,001;');
+    for (let i = 0; i < 50 && traffic.filter((entry) => entry.direction === 'tx').length < 2; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    const tx = traffic.filter((entry) => entry.direction === 'tx');
+    const rx = traffic.filter((entry) => entry.direction === 'rx');
+    assert.ok(tx.length >= 2);
+    assert.strictEqual(tx[0].transport, 'http');
+    assert.strictEqual(tx[0].text, `$USER,${USER},***;$OK;`);
+    assert.strictEqual(tx[1].text, `$USER,${USER},***;?CHANLEVELX,001,001,001;`);
+    assert.ok(rx.some((entry) => entry.text.includes('!CHANLEVELX') || entry.text.includes('!OK')));
+    assert.ok(traffic.every((entry) => !entry.text.includes(PASS)), 'password never appears in traffic log');
+
+    connection.disconnect();
+    gateway.server.close();
+    gateway.server.closeAllConnections?.();
+});
+
+test('TCP: onTraffic logs redacted TX login and RX gateway messages', async () => {
+    const gateway = await tcpGateway();
+    const { connection, waitFor, traffic } = tracker();
+    connection.connect({ type: 'tcp', host: '127.0.0.1', tcpPort: gateway.port, username: USER, password: PASS });
+    await waitFor('connected');
+
+    connection.send('?CHANLEVELX,001,001,001;');
+    for (let i = 0; i < 50 && !traffic.some((entry) => entry.direction === 'rx' && entry.text.startsWith('!CHANLEVELX')); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    assert.ok(traffic.some((entry) => entry.direction === 'rx' && entry.text === '!GATRDY;'));
+    assert.ok(traffic.some((entry) => entry.direction === 'tx' && entry.text === `$USER,${USER},***;`));
+    assert.ok(traffic.some((entry) => entry.direction === 'tx' && entry.text === '?CHANLEVELX,001,001,001;'));
+    assert.ok(traffic.some((entry) => entry.direction === 'rx' && entry.text.startsWith('!CHANLEVELX')));
+    assert.ok(traffic.every((entry) => entry.transport === 'tcp'));
+    assert.ok(traffic.every((entry) => !entry.text.includes(PASS)), 'password never appears in traffic log');
+
     connection.disconnect();
     gateway.server.close();
     gateway.server.closeAllConnections?.();

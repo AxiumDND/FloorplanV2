@@ -28,6 +28,7 @@
     "files": [
       "main.js",
       "index.html",
+      "debug.html",
       "package.json",
       "src/**/*",
       "assets/**/*",

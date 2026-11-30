@@ -1,0 +1,226 @@
+/* NPU Debug window — same language as the settings slide-in */
+
+:root {
+  --settings-bg: #12161c;
+  --settings-panel: #1a212b;
+  --settings-border: rgba(255, 255, 255, 0.08);
+  --settings-text: #e8eef6;
+  --settings-muted: #9aa8b8;
+  --settings-accent: #3db8e8;
+  --settings-accent-strong: #2aa0ce;
+  --settings-ok: #5fe08a;
+  --settings-warn: #ffd966;
+  --settings-field-bg: rgba(255, 255, 255, 0.04);
+  --debug-tx: #3db8e8;
+  --debug-rx: #5fe08a;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  color: var(--settings-text);
+  background:
+    radial-gradient(900px 420px at 0% 0%, rgba(61, 184, 232, 0.14), transparent 55%),
+    linear-gradient(180deg, var(--settings-panel) 0%, var(--settings-bg) 100%);
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.debug-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px 12px;
+  border-bottom: 1px solid var(--settings-border);
+  flex-shrink: 0;
+}
+
+.debug-eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--settings-accent);
+}
+
+.debug-header h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.debug-subtitle {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+  color: var(--settings-muted);
+}
+
+.debug-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.debug-filter,
+.debug-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--settings-muted);
+}
+
+.debug-filter select {
+  padding: 7px 10px;
+  border: 1px solid var(--settings-border);
+  border-radius: 8px;
+  background: var(--settings-field-bg);
+  color: var(--settings-text);
+  font: inherit;
+}
+
+.debug-toggle input {
+  accent-color: var(--settings-accent);
+}
+
+.debug-btn {
+  border: 1px solid var(--settings-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--settings-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.debug-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.debug-btn:active {
+  transform: translateY(1px);
+}
+
+.debug-meta {
+  padding: 8px 22px;
+  font-size: 0.8rem;
+  color: var(--settings-muted);
+  border-bottom: 1px solid var(--settings-border);
+  flex-shrink: 0;
+}
+
+.debug-log-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px 18px;
+}
+
+.debug-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: "Cascadia Code", "Consolas", "SF Mono", "Menlo", monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.debug-empty {
+  margin: 28px 8px;
+  color: var(--settings-muted);
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  font-size: 0.92rem;
+}
+
+.debug-row {
+  display: grid;
+  grid-template-columns: 78px 42px 48px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  animation: debug-row-in 0.22s ease;
+}
+
+.debug-row:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.debug-row:hover {
+  border-color: var(--settings-border);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.debug-time {
+  color: var(--settings-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.debug-dir {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.debug-row.is-tx .debug-dir {
+  color: var(--debug-tx);
+}
+
+.debug-row.is-rx .debug-dir {
+  color: var(--debug-rx);
+}
+
+.debug-transport {
+  color: var(--settings-muted);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  padding-top: 2px;
+}
+
+.debug-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--settings-text);
+}
+
+@keyframes debug-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .debug-header {
+    flex-direction: column;
+  }
+
+  .debug-header-actions {
+    justify-content: flex-start;
+  }
+
+  .debug-row {
+    grid-template-columns: 70px 36px 40px minmax(0, 1fr);
+    gap: 6px;
+  }
+}

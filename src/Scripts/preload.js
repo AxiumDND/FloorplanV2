@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('myAPI', {
     saveProject: () => ipcRenderer.invoke('saveProject'),
     saveProjectAs: () => ipcRenderer.invoke('saveProjectAs'),
     checkForUpdates: () => ipcRenderer.invoke('checkForUpdates'),
+    openNpuDebug: () => ipcRenderer.invoke('openNpuDebug'),
+    getNpuDebugLog: () => ipcRenderer.invoke('getNpuDebugLog'),
+    clearNpuDebugLog: () => ipcRenderer.invoke('clearNpuDebugLog'),
     onConnectionStatus: (callback) => {
         const listener = (_event, status) => callback(status);
         ipcRenderer.on('connection-status', listener);
@@ -28,5 +31,10 @@ contextBridge.exposeInMainWorld('myAPI', {
         const listener = (_event, message) => callback(message);
         ipcRenderer.on('tcp-message', listener);
         return () => ipcRenderer.removeListener('tcp-message', listener);
+    },
+    onNpuDebugEntry: (callback) => {
+        const listener = (_event, entry) => callback(entry);
+        ipcRenderer.on('npu-debug-entry', listener);
+        return () => ipcRenderer.removeListener('npu-debug-entry', listener);
     },
 });
