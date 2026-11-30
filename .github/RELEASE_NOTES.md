@@ -1,11 +1,12 @@
-## Mode Floorplan 1.9.0
+## Mode Floorplan 1.10.0
 
-- **Unlock edit pencils**: white icons on the dark badges so they stay visible.
-- **Scene edit**: scene buttons get an unlock pencil; the editor picks **Area** then **Scene** from a fake NPU catalog (Day / Evening / Night / Off in each area) until live `?AREANAMES` / `?SCNNAMES` is wired.
+- **NPU Debug**: Settings → Project → Debug opens a live TX/RX log window for HTTP and TCP gateway traffic (passwords redacted).
+- **Letterbox backdrop**: outside blur brightened so margins match the plan paper; light floor-pane fallback avoids a dark flash on resize.
+- **Auto-update**: launch check against `Mode-Floorplan-releases` verified; update dialogs parent to the main window; release workflow no longer fails when the public README already exists.
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.9.0.exe`
-- Linux: `Mode-Floorplan-1.9.0.AppImage`, `Mode-Floorplan-1.9.0.deb`
+- Windows: `Mode-Floorplan-Setup-1.10.0.exe`
+- Linux: `Mode-Floorplan-1.10.0.AppImage`, `Mode-Floorplan-1.10.0.deb`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
