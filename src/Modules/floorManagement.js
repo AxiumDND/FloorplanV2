@@ -1,4 +1,7 @@
 import { parseFloorsFromSettings, parseFloorNamesFromSettings } from './settingsManagement.js';
+import { containedRect } from './floorLayout.js';
+
+const stageObservers = new WeakMap();
 
 export function floorImageUrl(floorNumber) {
     return `floorplan://image/floor-${floorNumber}-image.png?t=${Date.now()}`;
@@ -58,15 +61,76 @@ export function updateFloorNameInputs(numFloors, floorNames) {
     }
 }
 
+// Overlay host sized to the contained floor image so left/top % sit on the plan, not the letterbox.
+export function getFloorStage(floorNumber) {
+    const pane = document.getElementById(`floor-pane-${floorNumber}`);
+    if (!pane) {
+        return null;
+    }
+    return ensureFloorStage(pane);
+}
+
 export function setFloorBackground(floorNumber) {
     const floorPane = document.getElementById(`floor-pane-${floorNumber}`);
     if (!floorPane) {
         return;
     }
-    floorPane.style.backgroundImage = `url('${floorImageUrl(floorNumber)}')`;
-    floorPane.style.backgroundSize = 'contain';
-    floorPane.style.backgroundPosition = 'center';
-    floorPane.style.backgroundRepeat = 'no-repeat';
+
+    const stage = ensureFloorStage(floorPane);
+    const url = floorImageUrl(floorNumber);
+    floorPane.style.backgroundImage = 'none';
+    stage.style.backgroundImage = `url('${url}')`;
+    stage.style.backgroundSize = '100% 100%';
+    stage.style.backgroundPosition = 'center';
+    stage.style.backgroundRepeat = 'no-repeat';
+
+    const probe = new Image();
+    probe.onload = () => {
+        stage.dataset.naturalWidth = String(probe.naturalWidth);
+        stage.dataset.naturalHeight = String(probe.naturalHeight);
+        layoutFloorStage(floorPane);
+    };
+    probe.onerror = () => {
+        delete stage.dataset.naturalWidth;
+        delete stage.dataset.naturalHeight;
+        layoutFloorStage(floorPane);
+    };
+    probe.src = url;
+
+    observeFloorPane(floorPane);
+}
+
+function ensureFloorStage(floorPane) {
+    let stage = floorPane.querySelector(':scope > .floor-stage');
+    if (!stage) {
+        stage = document.createElement('div');
+        stage.className = 'floor-stage';
+        floorPane.appendChild(stage);
+    }
+    return stage;
+}
+
+function layoutFloorStage(floorPane) {
+    const stage = ensureFloorStage(floorPane);
+    const rect = containedRect(
+        floorPane.clientWidth,
+        floorPane.clientHeight,
+        Number(stage.dataset.naturalWidth) || 0,
+        Number(stage.dataset.naturalHeight) || 0
+    );
+    stage.style.left = `${rect.left}px`;
+    stage.style.top = `${rect.top}px`;
+    stage.style.width = `${rect.width}px`;
+    stage.style.height = `${rect.height}px`;
+}
+
+function observeFloorPane(floorPane) {
+    if (stageObservers.has(floorPane) || typeof ResizeObserver !== 'function') {
+        return;
+    }
+    const observer = new ResizeObserver(() => layoutFloorStage(floorPane));
+    observer.observe(floorPane);
+    stageObservers.set(floorPane, observer);
 }
 
 function updateFloorButtons(floorNames) {
@@ -100,6 +164,7 @@ function showFloorPane(floorNumber) {
     const selectedPane = document.getElementById(`floor-pane-${floorNumber}`);
     if (selectedPane) {
         selectedPane.style.display = 'block';
+        layoutFloorStage(selectedPane);
     }
 }
 

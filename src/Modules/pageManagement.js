@@ -1,5 +1,5 @@
 import { loadPageButtonData } from './settingsManagement.js';
-import { getCurrentFloor, getFloorNames, goToFloor } from './floorManagement.js';
+import { getCurrentFloor, getFloorNames, getFloorStage, goToFloor } from './floorManagement.js';
 import { describeTarget, targetPage } from './pageButton.js';
 import { openEditor, closeEditor } from './panelControls.js';
 
@@ -12,20 +12,20 @@ export function clearPageButtons() {
 export function initializePageButtons(settingsData) {
     clearPageButtons();
     loadPageButtonData(settingsData).forEach((button) => {
-        const pane = document.getElementById(`floor-pane-${button.floor}`);
-        if (!pane) {
+        const stage = getFloorStage(button.floor);
+        if (!stage) {
             return;
         }
         const element = createPageElement(button);
-        pane.appendChild(element);
+        stage.appendChild(element);
         attachPageInteractions(element);
     });
 }
 
 export async function addPageButtonToCurrentFloor() {
     const floor = getCurrentFloor();
-    const pane = document.getElementById(`floor-pane-${floor}`);
-    if (!pane) {
+    const stage = getFloorStage(floor);
+    if (!stage) {
         console.error('Current floor pane not found.');
         return;
     }
@@ -40,7 +40,7 @@ export async function addPageButtonToCurrentFloor() {
     });
     const unlocked = document.body.dataset.lightsLocked === 'false';
     element.classList.toggle('locked', !unlocked);
-    pane.appendChild(element);
+    stage.appendChild(element);
     attachPageInteractions(element);
     await persistPage(element);
     if (unlocked) {

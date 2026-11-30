@@ -1,5 +1,5 @@
 import { loadLightData } from './settingsManagement.js';
-import { getCurrentFloor } from './floorManagement.js';
+import { getCurrentFloor, getFloorStage } from './floorManagement.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import {
     LIGHT_ICONS,
@@ -32,20 +32,20 @@ export function clearLights() {
 export function initializeLights(settingsData) {
     clearLights();
     loadLightData(settingsData).forEach((light) => {
-        const pane = document.getElementById(`floor-pane-${light.floor}`);
-        if (!pane) {
+        const stage = getFloorStage(light.floor);
+        if (!stage) {
             return;
         }
         const lightElement = createLightElement(light);
-        pane.appendChild(lightElement);
+        stage.appendChild(lightElement);
         attachLightInteractions(lightElement);
     });
 }
 
 export async function addLightToCurrentFloor() {
     const floor = getCurrentFloor();
-    const pane = document.getElementById(`floor-pane-${floor}`);
-    if (!pane) {
+    const stage = getFloorStage(floor);
+    if (!stage) {
         console.error('Current floor pane not found.');
         return;
     }
@@ -68,7 +68,7 @@ export async function addLightToCurrentFloor() {
     const unlocked = document.body.dataset.lightsLocked === 'false';
     lightElement.classList.toggle('locked', !unlocked);
 
-    pane.appendChild(lightElement);
+    stage.appendChild(lightElement);
     attachLightInteractions(lightElement);
     await persistLight(lightElement);
 
