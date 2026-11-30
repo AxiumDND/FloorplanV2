@@ -144,6 +144,36 @@ function copyFloorImage(floorNumber, sourcePath) {
     return destination;
 }
 
+// Copy bundled demo plans into the data dir when a floor image is missing.
+// Used on first launch so Ground / First floor tabs have overlay backgrounds.
+function seedDemoFloorImages(demoDir) {
+    if (!dataDir || !demoDir || !fs.existsSync(demoDir)) {
+        return [];
+    }
+    const copied = [];
+    for (const floor of [1, 2]) {
+        const fileName = `floor-${floor}-image.png`;
+        const destination = path.join(dataDir, fileName);
+        if (fs.existsSync(destination)) {
+            continue;
+        }
+        const source = path.join(demoDir, fileName);
+        if (!fs.existsSync(source)) {
+            continue;
+        }
+        fs.copyFileSync(source, destination);
+        copied.push(destination);
+    }
+    return copied;
+}
+
+function isFreshDataDir() {
+    if (!dataDir) {
+        return false;
+    }
+    return !fs.existsSync(path.join(dataDir, 'settings.json')) && !fs.existsSync(path.join(dataDir, 'settings.csv'));
+}
+
 module.exports = {
     setDataDir,
     setSecretStore,
@@ -160,4 +190,6 @@ module.exports = {
     saveSceneButton,
     savePageButton,
     copyFloorImage,
+    seedDemoFloorImages,
+    isFreshDataDir,
 };
