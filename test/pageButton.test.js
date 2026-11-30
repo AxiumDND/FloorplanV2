@@ -45,11 +45,22 @@ test('page buttons are read from the settings view without disturbing other item
     assert.strictEqual(loadLightData(settings).length, 1);
 });
 
+function fakeSecrets() {
+    return {
+        isAvailable: () => true,
+        unavailableReason: () => '',
+        encrypt: (text) => Buffer.from(`enc:${text}`),
+        decrypt: (buffer) => buffer.toString().replace(/^enc:/, ''),
+    };
+}
+
 test('saving a page button adds then replaces its record and leaves scene buttons and lights alone', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floorplan-'));
     try {
         main.setDataDir(dir);
-        main.ensureSettings();
+        main.setSecretStore(fakeSecrets());
+        main.setConnectionStatusHandler(() => {});
+        await main.newProject();
         await main.saveSceneButton({ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12' });
         const before = main.getSettings();
 
@@ -73,6 +84,9 @@ test('invalid page button records are rejected', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floorplan-'));
     try {
         main.setDataDir(dir);
+        main.setSecretStore(fakeSecrets());
+        main.setConnectionStatusHandler(() => {});
+        await main.newProject();
         const base = { id: 1, floor: 1, x: 1, y: 1, name: 'A', target: '1' };
         await main.savePageButton({ ...base, target: '0' });
         assert.strictEqual(main.getSettings().pages[0].target, '0');

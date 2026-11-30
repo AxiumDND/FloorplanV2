@@ -1,16 +1,24 @@
-/* Header bar */
+/* Header bar — same language as the settings slide-in */
+
 #header-bar {
-  background-color: rgba(128, 128, 128, 0.5);
-  backdrop-filter: blur(5px);
+  position: relative;
   top: 0;
   width: 100%;
   z-index: 500;
+  display: flex;
   justify-content: center;
-  padding: 10px;
   align-items: center;
-  height: 40px;
-  flex-direction: row;
+  gap: 10px;
+  height: 52px;
+  padding: 8px 56px;
   box-sizing: border-box;
+  flex-direction: row;
+  background:
+    linear-gradient(180deg, rgba(26, 33, 43, 0.94) 0%, rgba(18, 22, 28, 0.9) 100%);
+  border-bottom: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  backdrop-filter: blur(10px);
+  color: var(--settings-text, #e8eef6);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
 #header-bar img {
@@ -32,24 +40,43 @@
   gap: 8px;
 }
 
+.chrome-btn,
 #header-minimise-btn,
-#open-settings-btn {
+#open-settings-btn,
+#footer-edit-btn {
   position: static;
   z-index: auto;
-  background-color: rgba(255, 255, 255, 0.2);
-  padding: 5px;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
+  padding: 7px;
   display: flex;
   justify-content: center;
   align-items: center;
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.chrome-btn:hover,
+#header-minimise-btn:hover,
+#open-settings-btn:hover,
+#footer-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.chrome-btn:active,
+#header-minimise-btn:active,
+#open-settings-btn:active,
+#footer-edit-btn:active {
+  transform: translateY(1px);
 }
 
 #header-minimise-btn img,
-#open-settings-btn-img {
+#open-settings-btn-img,
+#footer-edit-btn img {
   width: 100%;
   height: 100%;
   display: block;
@@ -63,26 +90,36 @@
   display: flex;
 }
 
+#floor-buttons-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
 #header-bar button {
-  background-color: rgba(255, 255, 255, 0.2);
-  color: white;
-  border: 1px solid rgb(148, 148, 148);
-  padding: 10px 20px;
-  margin: 0 10px;
-  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--settings-text, #e8eef6);
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  padding: 8px 14px;
+  margin: 0;
+  border-radius: 8px;
   cursor: pointer;
-  transition: background-color 0.3s;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+  font: inherit;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
 
 #header-bar button:hover {
-  background-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 #header-bar button.active {
-  background-color: rgba(255, 255, 255, 0.6);
-  color: #333;
+  background: var(--settings-accent, #3db8e8);
+  border-color: transparent;
+  color: #041018;
+  font-weight: 600;
 }
 
 #header-bar button img {

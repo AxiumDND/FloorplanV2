@@ -163,3 +163,48 @@ test('Save without a project path asks for Save As by throwing', withDir(async (
     await main.loadDemo();
     await assert.rejects(() => main.saveProject(), /Save As/i);
 }));
+
+test('newProject clears path and working state without loading demo content', withDir(async (dir) => {
+    const demoDir = path.join(dir, 'demo');
+    fs.mkdirSync(demoDir);
+    fs.writeFileSync(path.join(demoDir, 'floor-1-image.png'), Buffer.from('demo-1'));
+    fs.writeFileSync(path.join(demoDir, 'floor-2-image.png'), Buffer.from('demo-2'));
+
+    main.setDataDir(dir);
+    main.setDemoAssetsDir(demoDir);
+    main.setSecretStore(fakeSecrets());
+    main.setConnectionStatusHandler(() => {});
+
+    await main.loadDemo();
+    const projectPath = path.join(dir, `kept${PROJECT_EXTENSION}`);
+    await main.saveProject(projectPath);
+    assert.equal(main.getProjectInfo().isDemo, false);
+
+    const fresh = await main.newProject();
+    assert.equal(fresh.project.isDemo, false);
+    assert.equal(fresh.project.isUntitled, true);
+    assert.equal(fresh.project.projectPath, null);
+    assert.equal(fresh.floors.count, 1);
+    assert.deepEqual(fresh.lights, []);
+    assert.deepEqual(fresh.scenes, []);
+    assert.deepEqual(fresh.pages, []);
+    assert.equal(fresh.connection.host, '10.2.5.103');
+    assert.equal(fresh.connection.username, 'test');
+    assert.equal(fresh.connection.hasPassword, true);
+    assert.deepEqual(listFloorImages(dir), []);
+    await assert.rejects(() => main.saveProject(), /Save As/i);
+}));
+
+test('loadDemo seeds the temporary connection defaults including password', withDir(async (dir) => {
+    main.setDataDir(dir);
+    main.setDemoAssetsDir(path.join(dir, 'missing-demo'));
+    main.setSecretStore(fakeSecrets());
+    main.setConnectionStatusHandler(() => {});
+
+    const view = await main.loadDemo();
+    assert.equal(view.connection.host, '10.2.5.103');
+    assert.equal(view.connection.username, 'test');
+    assert.equal(view.connection.hasPassword, true);
+    assert.equal(view.project.isDemo, true);
+    assert.ok(view.lights.length >= 10);
+}));

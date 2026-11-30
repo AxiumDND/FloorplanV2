@@ -1,5 +1,12 @@
 import { loadLightData } from './settingsManagement.js';
 import { getCurrentFloor } from './floorManagement.js';
+import { openEditor, closeEditor } from './panelControls.js';
+import {
+    LIGHT_ICONS,
+    guessIconFromName,
+    lightIconSvg,
+    normalizeLightIcon,
+} from './lightIcons.js';
 import {
     ENABLE_OUTPUT_EVENTS,
     channelAddress,
@@ -13,6 +20,7 @@ import {
 } from './lightChannel.js';
 
 let editingLight = null;
+let selectedIcon = 'general';
 
 export function clearLights() {
     document.querySelectorAll('.floor-pane .light').forEach((element) => element.remove());
@@ -39,28 +47,36 @@ export async function addLightToCurrentFloor() {
         return;
     }
 
+    // Keep clear of the fixed top-left chrome so the new light can be dragged / opened.
     const lightElement = createLightElement({
         id: nextLightId(),
         floor,
-        left: '10%',
-        top: '10%',
+        left: '45%',
+        top: '45%',
         name: 'New Light',
         module: '0',
         channel: '0',
         deviceId: '0',
+        icon: 'general',
         isOn: false,
     });
 
-    if (document.body.dataset.lightsLocked === 'false') {
-        lightElement.classList.remove('locked');
-    }
+    const unlocked = document.body.dataset.lightsLocked === 'false';
+    lightElement.classList.toggle('locked', !unlocked);
 
     pane.appendChild(lightElement);
     attachLightInteractions(lightElement);
     await persistLight(lightElement);
+
+    // Unlocked plans are for placing and naming; open the editor so the light can be named immediately.
+    if (unlocked) {
+        openLightEditor(lightElement);
+    }
 }
 
 export function bindLightEditor() {
+    ensureIconPicker();
+
     document.getElementById('save-light-button').addEventListener('click', async () => {
         if (!editingLight) {
             return;
@@ -70,20 +86,13 @@ export function bindLightEditor() {
         editingLight.dataset.module = fieldValue('edit-light-module', '0');
         editingLight.dataset.deviceId = fieldValue('edit-light-device-id', '0');
         editingLight.dataset.channel = fieldValue('edit-light-channel', '0');
+        setLightIcon(editingLight, selectedIcon);
         resetLightLevel(editingLight);
 
         const saved = await persistLight(editingLight);
         if (saved) {
             queryLightLevel(editingLight);
-            document.getElementById('lighteditmenu').classList.add('hidden');
-            editingLight = null;
-        }
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
-            document.getElementById('lighteditmenu').classList.add('hidden');
-            editingLight = null;
+            closeLightEditor();
         }
     });
 }
@@ -174,6 +183,7 @@ function refreshChannelDisplay(light) {
     light.classList.toggle('unassigned', !assigned);
     light.classList.toggle('channel', assigned);
     light.title = lightTitle(light);
+    renderLightGlyph(light);
 
     const menu = light.querySelector('.LightHoverMenu');
     if (menu) {
@@ -200,14 +210,17 @@ function buildLightMenu(light) {
     const menu = document.createElement('div');
     menu.className = 'LightHoverMenu';
     menu.innerHTML = `
+        <p class="light-menu-eyebrow">Channel</p>
         <strong class="light-menu-name"></strong>
         <div class="light-menu-channel"></div>
-        <label class="switch">
-            <input type="checkbox" class="light-power-toggle" />
-            <span class="slider"></span>
-        </label>
+        <div class="light-menu-controls">
+            <label class="switch" title="Power">
+                <input type="checkbox" class="light-power-toggle" />
+                <span class="slider"></span>
+            </label>
+            <span class="light-level-value">0%</span>
+        </div>
         <input type="range" class="light-level-slider" min="0" max="100" step="1" value="0" />
-        <span class="light-level-value">0%</span>
     `;
 
     const slider = menu.querySelector('.light-level-slider');
@@ -237,7 +250,11 @@ function createLightElement(light) {
     lightElement.dataset.module = light.module;
     lightElement.dataset.channel = light.channel;
     lightElement.dataset.deviceId = light.deviceId;
+    lightElement.dataset.icon = normalizeLightIcon(light.icon || guessIconFromName(light.name));
 
+    const glyph = document.createElement('span');
+    glyph.className = 'light-glyph';
+    lightElement.appendChild(glyph);
     lightElement.appendChild(buildLightMenu(lightElement));
     refreshChannelDisplay(lightElement);
     if (light.isOn) {
@@ -247,6 +264,19 @@ function createLightElement(light) {
     return lightElement;
 }
 
+function renderLightGlyph(light) {
+    const glyph = light.querySelector('.light-glyph');
+    if (!glyph) {
+        return;
+    }
+    glyph.innerHTML = lightIconSvg(light.dataset.icon);
+}
+
+function setLightIcon(light, icon) {
+    light.dataset.icon = normalizeLightIcon(icon);
+    renderLightGlyph(light);
+}
+
 function attachLightInteractions(light) {
     light.addEventListener('mousedown', (event) => {
         if (event.button !== 0 || light.classList.contains('locked') || event.target.closest('.LightHoverMenu')) {
@@ -254,13 +284,19 @@ function attachLightInteractions(light) {
         }
 
         event.preventDefault();
-        const shiftX = event.clientX - light.getBoundingClientRect().left;
-        const shiftY = event.clientY - light.getBoundingClientRect().top;
+        const parent = light.parentElement;
+        const rect = light.getBoundingClientRect();
+        const parentRect = parent.getBoundingClientRect();
+        const shiftX = event.clientX - rect.left;
+        const shiftY = event.clientY - rect.top;
 
         function onMouseMove(moveEvent) {
-            const parent = light.parentElement;
-            light.style.left = `${((moveEvent.pageX - shiftX) / parent.clientWidth) * 100}%`;
-            light.style.top = `${((moveEvent.pageY - shiftY) / parent.clientHeight) * 100}%`;
+            const width = parent.clientWidth || parentRect.width;
+            const height = parent.clientHeight || parentRect.height;
+            const left = ((moveEvent.clientX - shiftX - parentRect.left) / width) * 100;
+            const top = ((moveEvent.clientY - shiftY - parentRect.top) / height) * 100;
+            light.style.left = `${Math.min(100, Math.max(0, left))}%`;
+            light.style.top = `${Math.min(100, Math.max(0, top))}%`;
         }
 
         document.addEventListener('mousemove', onMouseMove);
@@ -274,12 +310,15 @@ function attachLightInteractions(light) {
         queryLightLevel(light);
     });
 
+    // Name / channel editing matches scenes and pages: only while the plan is unlocked.
     light.addEventListener('dblclick', (event) => {
         event.stopPropagation();
         if (event.target.closest('.LightHoverMenu')) {
             return;
         }
-        openLightEditor(light);
+        if (!light.classList.contains('locked')) {
+            openLightEditor(light);
+        }
     });
 }
 
@@ -289,12 +328,52 @@ function openLightEditor(light) {
     document.getElementById('edit-light-module').value = light.dataset.module || '';
     document.getElementById('edit-light-device-id').value = light.dataset.deviceId || '';
     document.getElementById('edit-light-channel').value = light.dataset.channel || '';
+    selectedIcon = normalizeLightIcon(light.dataset.icon || guessIconFromName(light.dataset.name));
+    ensureIconPicker();
+    syncIconPickerSelection();
+    openEditor('lighteditmenu');
+    document.getElementById('edit-light-name').focus();
+}
 
-    const menu = document.getElementById('lighteditmenu');
-    const rect = light.getBoundingClientRect();
-    menu.style.left = `${Math.min(rect.right + 8, window.innerWidth - 220)}px`;
-    menu.style.top = `${Math.max(rect.top, 8)}px`;
-    menu.classList.remove('hidden');
+function closeLightEditor() {
+    closeEditor('lighteditmenu');
+    editingLight = null;
+}
+
+function ensureIconPicker() {
+    const picker = document.getElementById('edit-light-icon-picker');
+    if (!picker || picker.dataset.ready === 'true') {
+        return;
+    }
+    picker.innerHTML = '';
+    LIGHT_ICONS.forEach((icon) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'icon-picker-option';
+        button.dataset.icon = icon.id;
+        button.setAttribute('role', 'radio');
+        button.setAttribute('aria-checked', 'false');
+        button.title = icon.label;
+        button.innerHTML = `${lightIconSvg(icon.id)}<span>${icon.label}</span>`;
+        button.addEventListener('click', () => {
+            selectedIcon = icon.id;
+            syncIconPickerSelection();
+        });
+        picker.appendChild(button);
+    });
+    picker.dataset.ready = 'true';
+}
+
+function syncIconPickerSelection() {
+    const picker = document.getElementById('edit-light-icon-picker');
+    if (!picker) {
+        return;
+    }
+    picker.querySelectorAll('.icon-picker-option').forEach((button) => {
+        const active = button.dataset.icon === selectedIcon;
+        button.classList.toggle('is-selected', active);
+        button.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
 }
 
 function lightRecord(light) {
@@ -307,6 +386,7 @@ function lightRecord(light) {
         module: light.dataset.module,
         channel: light.dataset.channel,
         deviceId: light.dataset.deviceId,
+        icon: normalizeLightIcon(light.dataset.icon),
     };
 }
 

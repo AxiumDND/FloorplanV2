@@ -1,6 +1,7 @@
 import { loadPageButtonData } from './settingsManagement.js';
 import { getCurrentFloor, getFloorNames, goToFloor } from './floorManagement.js';
 import { describeTarget, targetPage } from './pageButton.js';
+import { openEditor, closeEditor } from './panelControls.js';
 
 let editingButton = null;
 
@@ -32,17 +33,19 @@ export async function addPageButtonToCurrentFloor() {
     const element = createPageElement({
         id: nextPageId(),
         floor,
-        left: '20%',
-        top: '20%',
+        left: '45%',
+        top: '55%',
         name: 'New Page',
         target: '0',
     });
-    if (document.body.dataset.lightsLocked === 'false') {
-        element.classList.remove('locked');
-    }
+    const unlocked = document.body.dataset.lightsLocked === 'false';
+    element.classList.toggle('locked', !unlocked);
     pane.appendChild(element);
     attachPageInteractions(element);
     await persistPage(element);
+    if (unlocked) {
+        openPageEditor(element);
+    }
 }
 
 // Floor names or the number of floors may have changed in settings.
@@ -61,12 +64,6 @@ export function bindPageEditor() {
         refreshPageDisplay(editingButton);
 
         if (await persistPage(editingButton)) {
-            closePageEditor();
-        }
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
             closePageEditor();
         }
     });
@@ -167,16 +164,12 @@ function openPageEditor(button) {
     document.getElementById('edit-page-name').value = button.dataset.name || '';
     fillTargetOptions(button.dataset.target);
     document.getElementById('edit-page-error').textContent = '';
-
-    const menu = document.getElementById('pageeditmenu');
-    const rect = button.getBoundingClientRect();
-    menu.style.left = `${Math.min(rect.right + 8, window.innerWidth - 220)}px`;
-    menu.style.top = `${Math.max(rect.top, 8)}px`;
-    menu.classList.remove('hidden');
+    openEditor('pageeditmenu');
+    document.getElementById('edit-page-name').focus();
 }
 
 function closePageEditor() {
-    document.getElementById('pageeditmenu').classList.add('hidden');
+    closeEditor('pageeditmenu');
     editingButton = null;
 }
 

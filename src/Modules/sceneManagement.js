@@ -1,5 +1,6 @@
 import { loadSceneButtonData } from './settingsManagement.js';
 import { getCurrentFloor } from './floorManagement.js';
+import { openEditor, closeEditor } from './panelControls.js';
 import {
     ENABLE_SCENE_EVENTS,
     activateCommand,
@@ -40,17 +41,19 @@ export async function addSceneButtonToCurrentFloor() {
     const element = createSceneElement({
         id: nextSceneId(),
         floor,
-        left: '20%',
-        top: '10%',
+        left: '45%',
+        top: '35%',
         name: 'New Scene',
         scene: '0',
     });
-    if (document.body.dataset.lightsLocked === 'false') {
-        element.classList.remove('locked');
-    }
+    const unlocked = document.body.dataset.lightsLocked === 'false';
+    element.classList.toggle('locked', !unlocked);
     pane.appendChild(element);
     attachSceneInteractions(element);
     await persistScene(element);
+    if (unlocked) {
+        openSceneEditor(element);
+    }
 }
 
 export function bindSceneEditor() {
@@ -72,12 +75,6 @@ export function bindSceneEditor() {
         const saved = await persistScene(editingButton);
         if (saved) {
             querySceneState(editingButton);
-            closeSceneEditor();
-        }
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
             closeSceneEditor();
         }
     });
@@ -205,16 +202,12 @@ function openSceneEditor(button) {
     document.getElementById('edit-scene-name').value = button.dataset.name || '';
     document.getElementById('edit-scene-number').value = button.dataset.scene || '';
     document.getElementById('edit-scene-error').textContent = '';
-
-    const menu = document.getElementById('sceneeditmenu');
-    const rect = button.getBoundingClientRect();
-    menu.style.left = `${Math.min(rect.right + 8, window.innerWidth - 220)}px`;
-    menu.style.top = `${Math.max(rect.top, 8)}px`;
-    menu.classList.remove('hidden');
+    openEditor('sceneeditmenu');
+    document.getElementById('edit-scene-name').focus();
 }
 
 function closeSceneEditor() {
-    document.getElementById('sceneeditmenu').classList.add('hidden');
+    closeEditor('sceneeditmenu');
     editingButton = null;
 }
 

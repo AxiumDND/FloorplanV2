@@ -19,6 +19,7 @@ const {
     savePageButton,
     copyFloorImage,
     loadDemo,
+    newProject,
     openProject,
     saveProject,
 } = require('./src/Scripts/mainFunctions');
@@ -183,6 +184,7 @@ function registerIpc() {
         return command;
     });
     handle('loadDemo', () => loadDemo());
+    handle('newProject', () => newProject());
     handle('openProject', async () => {
         const filePath = await chooseOpenProjectPath();
         if (!filePath) {
