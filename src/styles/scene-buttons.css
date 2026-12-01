@@ -138,12 +138,50 @@
   padding-right: 4px;
 }
 
+.scene-levels-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scene-levels-group--paired {
+  padding: 8px 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
 .scene-levels-row {
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-rows: auto auto;
   gap: 4px 10px;
   align-items: center;
+}
+
+.scene-levels-row--nested {
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(61, 184, 232, 0.35);
+}
+
+.scene-levels-row--rgb .scene-levels-row-meta {
+  color: #ff9b6a;
+}
+
+.scene-levels-row--play .scene-levels-row-meta {
+  color: #c3a6ff;
+}
+
+.scene-levels-colour {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
 }
 
 .scene-levels-row-name {

@@ -32,6 +32,7 @@ import {
     levelToPercent,
     normalizeCircuit,
     parseChannelMessage,
+    parseWrgb,
     percentToLevel,
     reportMatchesLight,
     twColourFadeCommand,
@@ -408,8 +409,10 @@ function setLightLevel(light, level) {
 }
 
 function setLightColour(light, colour) {
+    // Live colour events discover RGB vs RGBW from #rrggbb / #wwrrggbb (Vol 1 §7.5).
     if (!isColourCircuit(light.dataset.circuit)) {
-        light.dataset.circuit = 'rgb';
+        const parsed = parseWrgb(colour);
+        light.dataset.circuit = parsed && parsed.hex.length === 9 ? 'rgbw' : 'rgb';
     }
     light.dataset.colour = formatWrgb(light.dataset.circuit, colour);
     const menu = light.querySelector('.LightHoverMenu');

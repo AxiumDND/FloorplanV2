@@ -11,7 +11,12 @@ test('scene set queries use the assigned scene number', async () => {
 });
 
 test('SCNSET replies assemble channel levels and names', async () => {
-    const { assembleSceneDefinition, isSceneSetComplete, isSceneSetNamesComplete } = await load();
+    const {
+        assembleSceneDefinition,
+        groupSceneChannelRows,
+        isSceneSetComplete,
+        isSceneSetNamesComplete,
+    } = await load();
     const setMessages = [
         '!OK,SCNSET,00003;',
         '!SCNSET,00003;',
@@ -57,7 +62,8 @@ test('SCNSET replies assemble channel levels and names', async () => {
         level: 200,
         name: 'All',
     });
-    assert.strictEqual(definition.items.some((item) => item.kind === 'CHANRGBCOLR'), true);
+    assert.strictEqual(definition.rgbColours.length, 1);
+    assert.strictEqual(definition.rgbColours[0].kind, 'CHANRGBCOLR');
     assert.strictEqual(definition.twColours.length, 1);
     assert.deepStrictEqual(definition.twColours[0], {
         kind: 'CHANTWCOLR',
@@ -68,6 +74,44 @@ test('SCNSET replies assemble channel levels and names', async () => {
         value: '#2700K',
         name: 'Ambient',
     });
+
+    // Colour/TW first, brightness nested under the matching channel — not brightness-first.
+    const groups = groupSceneChannelRows(definition);
+    assert.strictEqual(groups[0].colour.kind, 'CHANRGBCOLR');
+    assert.strictEqual(groups[0].level.kind, 'CHAN');
+    assert.strictEqual(groups[0].level.chan, 5);
+    assert.strictEqual(groups[1].colour.kind, 'CHANTWCOLR');
+    assert.strictEqual(groups[1].level, null);
+    assert.strictEqual(groups[2].colour, null);
+    assert.strictEqual(groups[2].level.daliId, 'BST');
+});
+
+test('RGB colour edits rewrite SCNCHANRGBCOLR / SCNDMXRGBCOLR values', async () => {
+    const {
+        assembleSceneDefinition,
+        applyRgbColourEdits,
+        buildSceneSetSaveCommand,
+        levelEditKey,
+    } = await load();
+    const definition = assembleSceneDefinition([
+        '!SCNSET,00003;',
+        '!SCNCHAN,00003,002,21,005,255;',
+        '!SCNCHANRGBCOLR,00003,002,21,005,#FF7F00;',
+        '!SCNDMX,00003,004,15,001,200;',
+        '!SCNDMXRGBCOLR,00003,004,15,001,#80FF0000;',
+        '!SCNEND,00003;',
+    ]);
+    const rgbKey = levelEditKey(definition.rgbColours[0]);
+    const rgbwKey = levelEditKey(definition.rgbColours[1]);
+    const edited = applyRgbColourEdits(definition, {
+        [rgbKey]: '#00AA55',
+        [rgbwKey]: '#12AABB',
+    });
+    assert.strictEqual(edited.rgbColours[0].value, '#00AA55');
+    assert.strictEqual(edited.rgbColours[1].value, '#8012AABB');
+    const command = buildSceneSetSaveCommand(3, edited);
+    assert.ok(command.includes('$SCNCHANRGBCOLR,3,2,21,5,#00AA55;'));
+    assert.ok(command.includes('$SCNDMXRGBCOLR,3,4,15,1,#8012AABB;'));
 });
 
 test('save command rewrites the full SCNSET transaction including colour entries', async () => {
@@ -95,6 +139,7 @@ test('demo scene definitions invent many per-room channel sliders', async () => 
     const {
         clearDemoSceneLevels,
         demoSceneDefinition,
+        groupSceneChannelRows,
         levelEditKey,
         applyLevelEdits,
         saveDemoSceneDefinition,
@@ -124,6 +169,14 @@ test('demo scene definitions invent many per-room channel sliders', async () => 
     assert.ok(masterDay.twColours.length >= 1);
     assert.strictEqual(masterDay.twColours[0].kind, 'CHANTWCOLR');
     assert.strictEqual(masterDay.twColours[0].devcode, 18);
+    assert.ok(masterDay.rgbColours.length >= 1);
+    assert.strictEqual(masterDay.rgbColours[0].kind, 'DMXRGBCOLR');
+
+    const masterGroups = groupSceneChannelRows(masterDay);
+    const twGroup = masterGroups.find((group) => group.colour && group.colour.kind === 'CHANTWCOLR');
+    const rgbGroup = masterGroups.find((group) => group.colour && group.colour.kind === 'DMXRGBCOLR');
+    assert.ok(twGroup && twGroup.level && twGroup.level.devcode === 18);
+    assert.ok(rgbGroup && rgbGroup.level && rgbGroup.level.kind === 'DMX');
 
     // Save sticks in-session for demo reopen.
     const key = levelEditKey(hallEvening.levels[0]);
