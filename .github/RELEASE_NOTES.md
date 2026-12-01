@@ -1,13 +1,12 @@
-## Mode Floorplan 1.23.0
+## Mode Floorplan 1.24.0
 
-- **SGP plate restyle**: Brushed stainless face with diagonal silver sheen; equal black keys; On colour as centre pot only (no on-face text/icons).
-- Layout map vs 10-btn photo: **2** left top+OFF; **5** full left; **7** full left + right 2nd & 4th; **10** full plate.
-- Demo 10-btn: blue pots idle → green when pressed/held; plan icons match pot-only keys.
-- Live NPU behaviour unchanged: address/area/layout, BTNTEXT (a11y), RGB on-colour, short vs hold/release.
+- **2/5-btn left column**: Kitchen (2) and Hall (5) SGP faces keep keys on the left column (same X as the 10-btn left pots), not centred; right column stays empty.
+- Plan glyphs use the same left-column positions for every layout.
+- Visual plate language unchanged from 1.23.0 (brushed stainless, black keys, On colour pot only).
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.23.0.exe`
-- Linux: `Mode-Floorplan-1.23.0.AppImage`, `Mode-Floorplan-1.23.0.deb`
+- Windows: `Mode-Floorplan-Setup-1.24.0.exe`
+- Linux: `Mode-Floorplan-1.24.0.AppImage`, `Mode-Floorplan-1.24.0.deb`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
