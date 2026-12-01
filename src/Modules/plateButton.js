@@ -10,10 +10,11 @@
 export const ENABLE_DISPLAY_EVENTS = '$EVTDIS,1;';
 
 export const PLATE_LAYOUTS = [
+    // Relative to the 10-btn SGP photo (left 1–4 + OFF; right 5–8 + bottom):
+    // 2: left top + OFF only · 5: full left · 7: full left + right 2nd & 4th (6, 8) · 10: full.
     { id: '2', label: '2 button', buttons: [1, 9] },
     { id: '5', label: '5 button', buttons: [1, 2, 3, 4, 9] },
-    // SGP-style numbering keeps button 9 as the last key on non-10-button plates.
-    { id: '7', label: '7 button', buttons: [1, 2, 3, 4, 5, 6, 9] },
+    { id: '7', label: '7 button', buttons: [1, 2, 3, 4, 6, 8, 9] },
     { id: '10', label: '10 button', buttons: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
 ];
 
@@ -151,11 +152,40 @@ export function paletteCssRgb(code) {
     return `rgb(${r}, ${g}, ${b})`;
 }
 
-export function buttonLabelColour(paletteCode) {
-    const entry = paletteColour(paletteCode);
-    // Dark LED faces need light labels; bright faces need dark text.
-    const darkFace = new Set([0, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16]);
-    return darkFace.has(entry.code) ? '#f4f7fb' : '#12161c';
+/** CSS colour for the centre pot (On colour / BTNCOLR). */
+export function buttonPotColour(paletteCode) {
+    return paletteCssRgb(paletteCode);
+}
+
+/**
+ * Left column stack + bottom (OFF), then right stack + bottom (icon).
+ * Empty stack slots preserve photo positions (e.g. 2-btn top+OFF; 7-btn right 2nd+4th).
+ */
+export function plateColumnLayout(layoutId) {
+    const active = new Set(layoutButtons(layoutId));
+    const leftStack = [1, 2, 3, 4].filter((btn) => active.has(btn));
+    const rightStack = [5, 6, 7, 8].filter((btn) => active.has(btn));
+    const showRight = rightStack.length > 0 || active.has(10);
+    return {
+        columns: [
+            {
+                id: 'left',
+                stack: leftStack,
+                // Keep empty stack slots so 2-btn still sits at top with OFF below.
+                stackSlots: [1, 2, 3, 4],
+                bottom: active.has(9) ? 9 : null,
+            },
+            ...(showRight
+                ? [{
+                    id: 'right',
+                    stack: rightStack,
+                    // Empty 5/7 slots put active 6/8 on the 2nd and 4th photo rows.
+                    stackSlots: [5, 6, 7, 8],
+                    bottom: active.has(10) ? 10 : null,
+                }]
+                : []),
+        ],
+    };
 }
 
 /** Prefer BTNTEXT; fall back to BTNSTYLE name when text is blank. */
@@ -365,7 +395,23 @@ export function parsePlateMessage(message) {
 
 /** Demo button faces when no NPU is connected. */
 export function demoButtonFaces(plate) {
-    const buttons = layoutButtons(plate && plate.layout);
+    const layout = normalizePlateLayout(plate && plate.layout);
+    const buttons = layoutButtons(layout);
+
+    // Demo 10-btn plate: numeric keypad, all blue on-colour (pressed → green in UI).
+    if (layout === '10') {
+        return buttons.map((btn) => {
+            const text = btn === 9 ? 'Off' : btn === 10 ? 'All On' : String(btn);
+            return {
+                btn,
+                name: text,
+                text,
+                colour: 4, // Blue
+                demoKeypad: true,
+            };
+        });
+    }
+
     const names = {
         1: 'Day',
         2: 'Evening',
@@ -378,17 +424,18 @@ export function demoButtonFaces(plate) {
         9: 'Off',
         10: 'All On',
     };
+    // Smaller demo plates keep scene-style captions with cyan/blue legends.
     const colours = {
-        1: 3,
-        2: 5,
-        3: 4,
-        4: 8,
+        1: 6,
+        2: 4,
+        3: 6,
+        4: 14,
         5: 6,
-        6: 7,
-        7: 2,
+        6: 4,
+        7: 6,
         8: 12,
-        9: 0,
-        10: 1,
+        9: 6,
+        10: 6,
     };
     return buttons.map((btn) => ({
         btn,

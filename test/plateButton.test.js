@@ -12,7 +12,7 @@ test('normalizePlateLayout defaults unknown values to 5', async () => {
     assert.equal(normalizePlateLayout(''), '5');
     assert.deepEqual(layoutButtons('2'), [1, 9]);
     assert.deepEqual(layoutButtons('5'), [1, 2, 3, 4, 9]);
-    assert.deepEqual(layoutButtons('7'), [1, 2, 3, 4, 5, 6, 9]);
+    assert.deepEqual(layoutButtons('7'), [1, 2, 3, 4, 6, 8, 9]);
     assert.deepEqual(layoutButtons('10'), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
@@ -108,16 +108,19 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
     const {
         paletteColour,
         paletteCssRgb,
-        buttonLabelColour,
+        buttonPotColour,
         buttonDisplayName,
         demoButtonFaces,
+        plateColumnLayout,
+        PLATE_GRID_SLOTS,
     } = await loadPlate();
     assert.equal(paletteColour(3).name, 'Green');
     assert.equal(paletteColour(0).hex, '#111418');
     assert.deepEqual(paletteColour(3).rgb, { r: 63, g: 191, b: 106 });
     assert.equal(paletteCssRgb(3), 'rgb(63, 191, 106)');
-    assert.equal(buttonLabelColour(1), '#12161c');
-    assert.equal(buttonLabelColour(0), '#f4f7fb');
+    // On colour drives the centre pot on black keys.
+    assert.equal(buttonPotColour(6), 'rgb(46, 196, 199)');
+    assert.equal(buttonPotColour(4), 'rgb(61, 126, 232)');
     assert.equal(buttonDisplayName({ text: 'Day', name: 'Style' }, 1), 'Day');
     assert.equal(buttonDisplayName({ text: '', name: 'Style' }, 1), 'Style');
     assert.equal(buttonDisplayName({}, 4), 'Button 4');
@@ -125,4 +128,31 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
     assert.equal(demo.length, 2);
     assert.equal(demo[0].btn, 1);
     assert.equal(demo[1].btn, 9);
+    const keypad = demoButtonFaces({ layout: '10' });
+    assert.equal(keypad.length, 10);
+    assert.equal(keypad[0].text, '1');
+    assert.equal(keypad[8].text, 'Off');
+    assert.equal(keypad[9].text, 'All On');
+    assert.ok(keypad.every((face) => face.colour === 4 && face.demoKeypad === true));
+    assert.deepEqual(PLATE_GRID_SLOTS, [1, 2, 3, 4, 9, 5, 6, 7, 8, 10]);
+    const ten = plateColumnLayout('10');
+    assert.equal(ten.columns.length, 2);
+    assert.deepEqual(ten.columns[0].stack, [1, 2, 3, 4]);
+    assert.equal(ten.columns[0].bottom, 9);
+    assert.deepEqual(ten.columns[1].stack, [5, 6, 7, 8]);
+    assert.equal(ten.columns[1].bottom, 10);
+    const five = plateColumnLayout('5');
+    assert.equal(five.columns.length, 1);
+    assert.deepEqual(five.columns[0].stack, [1, 2, 3, 4]);
+    assert.equal(five.columns[0].bottom, 9);
+    const seven = plateColumnLayout('7');
+    assert.equal(seven.columns.length, 2);
+    assert.deepEqual(seven.columns[0].stack, [1, 2, 3, 4]);
+    assert.equal(seven.columns[0].bottom, 9);
+    assert.deepEqual(seven.columns[1].stack, [6, 8]);
+    assert.equal(seven.columns[1].bottom, null);
+    const two = plateColumnLayout('2');
+    assert.equal(two.columns.length, 1);
+    assert.deepEqual(two.columns[0].stack, [1]);
+    assert.equal(two.columns[0].bottom, 9);
 });
