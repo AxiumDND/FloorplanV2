@@ -100,6 +100,11 @@ function normalizeCircuit(value) {
     if (text === 'rgb' || text === 'colour' || text === 'color') {
         return 'rgb';
     }
+    const compact = text.replace(/[\s_-]+/g, '');
+    if (compact === 'tw' || compact === 'tuneable' || compact === 'tunable'
+        || compact === 'tuneablewhite' || compact === 'tunablewhite') {
+        return 'tw';
+    }
     return 'dim';
 }
 
@@ -302,6 +307,8 @@ function defaultState() {
             // DIN-INT Extra DMX zone — RGBW so the hover wheel drives real colour, not yellow dimming.
             // Own MBus address (003) so demo Info modules stay one-device-per-address.
             { id: 21, floor: 2, x: 34, y: 32, name: 'Master coffer', module: '003', channel: 'dmx1', deviceId: '15', icon: 'coffer', circuit: 'rgbw' },
+            // DBM tuneable white — one channel wires brightness + TW colour sides.
+            { id: 22, floor: 2, x: 34, y: 20, name: 'Master ambient TW', module: '004', channel: '001', deviceId: '18', icon: 'led-strip', circuit: 'tw' },
             { id: 13, floor: 2, x: 56, y: 16, name: 'Bath downlight', module: '002', channel: '003', deviceId: '12', icon: 'downlight' },
             { id: 14, floor: 2, x: 50, y: 32, name: 'Bath mirror', module: '002', channel: '004', deviceId: '12', icon: 'bulb' },
             { id: 15, floor: 2, x: 72, y: 18, name: 'Bedroom 2 downlights', module: '002', channel: '005', deviceId: '12', icon: 'downlight' },
