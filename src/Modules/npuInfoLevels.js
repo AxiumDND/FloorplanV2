@@ -24,13 +24,15 @@ function splitCsvLine(line) {
 }
 
 /**
- * Parse an EDIN LEVELS FILE body (Vol 3 §3.3.2).
- * Export GET responses use the same item tokens as the documented import format.
+ * Parse an EDIN LEVELS FILE body (`GET /info?what=levels`).
  *
- * Area association:
- * - Implicit: SCENE lines inherit the most recent AREA number (forarea exports).
- * - Explicit: tolerate `SCENE,<scene-no>,<area-no>,<name>` when the third field is numeric
- *   (extra export fields are allowed; import ignores unknown trailing fields).
+ * Real NPU exports (confirmed against a live levels.csv) use:
+ *   AREA,<AreaNum>,<AreaName>
+ *   SCENE,<SceneNum>,<AreaNum>,<SceneName>
+ * Marker line may continue after `!EDIN LEVELS FILE` (e.g. " - this must be…").
+ *
+ * Vol 3 §3.3.2 import docs omit AreaNum on SCENE (`SCENE,<scene-no>,<name>`).
+ * We still accept that shorter form by inheriting the most recent AREA number.
  *
  * @returns {{
  *   areas: Array<{ number: number, name: string }>,
@@ -87,7 +89,8 @@ export function parseLevelsFile(text) {
             if (number === null) {
                 continue;
             }
-            // SCENE,<num>,<name>  or  SCENE,<num>,<area>,<name>
+            // Export: SCENE,<SceneNum>,<AreaNum>,<SceneName>
+            // Import-style fallback: SCENE,<SceneNum>,<SceneName> (inherit last AREA)
             let area = currentArea;
             let nameStart = 2;
             if (parts.length >= 4) {
