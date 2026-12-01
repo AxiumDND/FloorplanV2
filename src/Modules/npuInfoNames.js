@@ -271,6 +271,19 @@ export function listCachedModules() {
 }
 
 /**
+ * Wall plates from a parsed names catalog (Vol 3 PLATE rows).
+ * @param {ReturnType<typeof parseNamesFile>} catalog
+ */
+export function listPlates(catalog) {
+    return ((catalog && catalog.plates) || []).map((plate) => ({ ...plate }));
+}
+
+/** Convenience: listPlates against the in-memory cache. */
+export function listCachedPlates() {
+    return listPlates(cachedCatalog);
+}
+
+/**
  * Stable select value for a MODULE row (`addr|devcode`).
  * @param {{ addr?: number|string, devcode?: number|string }} module
  */
@@ -313,6 +326,9 @@ AREA,7,Bath
 AREA,8,Bedroom 2
 AREA,9,Bedroom 3
 AREA,10,Landing
+PLATE,10,2,4,Hall plate
+PLATE,11,2,6,Master bedside plate
+PLATE,12,2,3,Living plate
 MODULE,1,12,1,Ground floor dimmer
 MODULE,2,12,6,First floor dimmer
 MODULE,3,15,6,Master colour IO

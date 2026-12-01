@@ -501,6 +501,14 @@ async function savePageButton(button) {
     getStore().savePage(button);
 }
 
+async function savePlate(plate) {
+    getStore().savePlate(plate);
+}
+
+async function deletePlate(id) {
+    getStore().deletePlate(id);
+}
+
 function copyFloorImage(floorNumber, sourcePath) {
     const floor = Number(floorNumber);
     if (!Number.isInteger(floor) || floor < 1 || floor > 6) {
@@ -694,6 +702,8 @@ module.exports = {
     saveSceneButton,
     deleteSceneButton,
     savePageButton,
+    savePlate,
+    deletePlate,
     copyFloorImage,
     seedDemoFloorImages,
     isFreshDataDir,

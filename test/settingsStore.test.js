@@ -80,6 +80,8 @@ test('a first launch writes a default settings.json', withDir((dir) => {
     assert.strictEqual(masterTw.channel, '001');
     assert.ok(view.scenes.length >= 1);
     assert.ok(view.pages.length >= 2);
+    assert.ok(view.plates.length >= 2);
+    assert.ok(view.plates.some((plate) => plate.layout === '5' && plate.address === '010'));
     assert.equal(view.connection.host, '10.2.5.103');
     assert.equal(view.connection.username, 'test');
     assert.deepStrictEqual(allFiles(dir), ['settings.json']);

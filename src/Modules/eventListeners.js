@@ -1,6 +1,7 @@
 import { addLightToCurrentFloor, cancelLightManualModal } from './lightManagement.js';
 import { addSceneButtonToCurrentFloor } from './sceneManagement.js';
 import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagement.js';
+import { addPlateToCurrentFloor, closePlatePopup } from './plateManagement.js';
 import { showConnectionStatus } from './connectionStatus.js';
 import { populateSettingsForm, readHostRows, addHostRow } from './settingsManagement.js';
 import { applySessionView } from './sessionView.js';
@@ -35,6 +36,10 @@ export function addEventListeners() {
 
     document.getElementById('add-scene-btn').addEventListener('click', () => {
         addSceneButtonToCurrentFloor();
+    });
+
+    document.getElementById('add-plate-btn').addEventListener('click', () => {
+        addPlateToCurrentFloor();
     });
 
     document.getElementById('add-page-btn').addEventListener('click', () => {
@@ -81,6 +86,11 @@ export function addEventListeners() {
 
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') {
+            return;
+        }
+        const platePopup = document.querySelector('.plate-popup:not([hidden])');
+        if (platePopup) {
+            closePlatePopup();
             return;
         }
         if (isLightManualModalOpen()) {
@@ -348,6 +358,9 @@ function setLightsLocked(locked) {
     });
     document.querySelectorAll('.page-button').forEach((button) => {
         button.classList.toggle('locked', locked);
+    });
+    document.querySelectorAll('.wall-plate').forEach((plate) => {
+        plate.classList.toggle('locked', locked);
     });
     document.querySelectorAll('.light').forEach((light) => {
         light.classList.toggle('locked', locked);

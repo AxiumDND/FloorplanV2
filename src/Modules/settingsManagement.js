@@ -52,6 +52,20 @@ export function loadPageButtonData(settings) {
     }));
 }
 
+export function loadPlateData(settings) {
+    return ((settings && settings.plates) || []).map((plate) => ({
+        id: plate.id,
+        floor: plate.floor,
+        left: position(plate.x),
+        top: position(plate.y),
+        name: plate.name,
+        address: plate.address,
+        deviceId: plate.deviceId || '2',
+        area: plate.area || '0',
+        layout: plate.layout || '5',
+    }));
+}
+
 export function parseFloorsFromSettings(settings) {
     const count = Number(settings && settings.floors && settings.floors.count);
     return Number.isInteger(count) && count >= 1 && count <= MAX_FLOORS ? count : 1;

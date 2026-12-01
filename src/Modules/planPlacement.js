@@ -1,7 +1,7 @@
 // Percentage placement for newly added plan overlays (lights / scene / page buttons).
 // Positions use the same CSS left/top % model as drag handlers (top-left of the control).
 
-const OVERLAY_SELECTOR = '.light, .scene-button, .page-button';
+const OVERLAY_SELECTOR = '.light, .scene-button, .page-button, .wall-plate';
 
 export function formatPlanPercent(value) {
     return `${Number(value).toFixed(4)}%`;

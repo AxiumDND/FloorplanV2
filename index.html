@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="src/styles/scene-buttons.css">
   <link rel="stylesheet" href="src/styles/page-buttons.css">
   <link rel="stylesheet" href="src/styles/global-floor.css">
+  <link rel="stylesheet" href="src/styles/plate-buttons.css">
 </head>
 <body>
   <div id="chrome-controls">
@@ -77,6 +78,7 @@
         <div class="settings-button-row">
           <button class="settings-action-btn" id="add-light-btn" type="button">Add Light</button>
           <button class="settings-action-btn" id="add-scene-btn" type="button">Add Scene</button>
+          <button class="settings-action-btn" id="add-plate-btn" type="button">Add Plate</button>
           <button class="settings-action-btn" id="add-page-btn" type="button">Add Page</button>
         </div>
       </section>
@@ -265,6 +267,38 @@
       <select id="edit-page-target"></select>
       <div id="edit-page-error" class="edit-menu-error" role="alert"></div>
       <button type="button" id="save-page-button" class="settings-primary-btn">Save</button>
+    </div>
+  </aside>
+
+  <aside id="plateeditmenu" class="editor-panel" aria-hidden="true">
+    <div class="settings-panel-header">
+      <div>
+        <p class="settings-eyebrow">Plate</p>
+        <h2>Edit wall plate</h2>
+      </div>
+      <button type="button" class="close-editor-btn" data-editor="plateeditmenu" title="Close" aria-label="Close plate editor">
+        <img src="assets/close.png" alt="" />
+      </button>
+    </div>
+    <div class="settings-panel-body">
+      <label class="settings-field" for="edit-plate-name">Name</label>
+      <input type="text" id="edit-plate-name" />
+      <label class="settings-field" for="edit-plate-area">Area</label>
+      <select id="edit-plate-area"></select>
+      <label class="settings-field" for="edit-plate-address-pick">Catalog plate</label>
+      <select id="edit-plate-address-pick"></select>
+      <label class="settings-field" for="edit-plate-address">Address</label>
+      <input type="text" id="edit-plate-address" inputmode="numeric" maxlength="3" placeholder="001" pattern="[0-9]{3}" title="Three-digit MBus address (001–511)" />
+      <label class="settings-field" for="edit-plate-device-id">Device ID</label>
+      <select id="edit-plate-device-id"></select>
+      <label class="settings-field" for="edit-plate-layout">Layout</label>
+      <select id="edit-plate-layout"></select>
+      <p id="edit-plate-hint" class="settings-hint">Address — · Area — · Layout —</p>
+      <div id="edit-plate-error" class="edit-menu-error" role="alert"></div>
+      <div class="editor-actions">
+        <button type="button" id="save-plate-button" class="settings-primary-btn">Save</button>
+        <button type="button" id="delete-plate-button" class="settings-danger-btn">Delete</button>
+      </div>
     </div>
   </aside>
 

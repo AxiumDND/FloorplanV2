@@ -23,6 +23,7 @@ test('ADD_WHILE_LOCKED_MESSAGE tells the user to unlock before adding', async ()
     assert.match(ADD_WHILE_LOCKED_MESSAGE, /unlock/i);
     assert.match(ADD_WHILE_LOCKED_MESSAGE, /light/i);
     assert.match(ADD_WHILE_LOCKED_MESSAGE, /scene/i);
+    assert.match(ADD_WHILE_LOCKED_MESSAGE, /plate/i);
     assert.match(ADD_WHILE_LOCKED_MESSAGE, /page|button/i);
 });
 

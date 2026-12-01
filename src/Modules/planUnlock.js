@@ -1,7 +1,7 @@
 'use strict';
 
 export const ADD_WHILE_LOCKED_MESSAGE =
-    'Unlock the plan before adding lights, scenes, or page buttons.';
+    'Unlock the plan before adding lights, scenes, plates, or page buttons.';
 
 export const ADD_ON_GLOBAL_FLOOR_MESSAGE =
     'Switch to a plan floor before adding lights, scenes, or page buttons. Global is for recalling scenes.';
