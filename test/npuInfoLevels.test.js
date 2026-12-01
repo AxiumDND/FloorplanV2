@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const load = () => import('../src/Modules/npuInfoLevels.js');
+const { parseLevelsFile } = require('../src/Modules/npuInfoLevels.js');
 
 // Real NPU export shape (AREA list, then SCENE,<SceneNum>,<AreaNum>,<SceneName>).
 const SAMPLE_EXPORT = `!EDIN LEVELS FILE - this must be the first line of the file
@@ -26,8 +26,7 @@ SCNFADE,1,3000
 SCNCHANLEVEL,1,3,13,001,255
 `;
 
-test('parseLevelsFile reads real export SCENE,<num>,<area>,<name>', async () => {
-    const { parseLevelsFile } = await load();
+test('parseLevelsFile reads real export SCENE,<num>,<area>,<name>', () => {
     const catalog = parseLevelsFile(SAMPLE_EXPORT);
 
     assert.deepEqual(catalog.areas, [
@@ -42,8 +41,7 @@ test('parseLevelsFile reads real export SCENE,<num>,<area>,<name>', async () => 
     ]);
 });
 
-test('parseLevelsFile accepts full fixture levels-sample.csv from a live NPU', async () => {
-    const { parseLevelsFile } = await load();
+test('parseLevelsFile accepts full fixture levels-sample.csv from a live NPU', () => {
     const text = fs.readFileSync(path.join(__dirname, 'fixtures', 'levels-sample.csv'), 'utf8');
     const catalog = parseLevelsFile(text);
 
@@ -63,8 +61,7 @@ test('parseLevelsFile accepts full fixture levels-sample.csv from a live NPU', a
     });
 });
 
-test('parseLevelsFile falls back to last AREA for import-style SCENE,<num>,<name>', async () => {
-    const { parseLevelsFile } = await load();
+test('parseLevelsFile falls back to last AREA for import-style SCENE,<num>,<name>', () => {
     const catalog = parseLevelsFile(`!EDIN LEVELS FILE
 AREA,4,Hall
 SCENE,41,Day
@@ -76,8 +73,7 @@ SCENE,42,Evening
     ]);
 });
 
-test('parseLevelsFile tolerates missing marker when AREA/SCENE present', async () => {
-    const { parseLevelsFile } = await load();
+test('parseLevelsFile tolerates missing marker when AREA/SCENE present', () => {
     const catalog = parseLevelsFile('AREA,3,Lounge\nSCENE,31,3,On\n');
     assert.equal(catalog.areas[0].name, 'Lounge');
     assert.deepEqual(catalog.scenes[0], { number: 31, name: 'On', area: 3 });

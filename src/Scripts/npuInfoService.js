@@ -102,13 +102,15 @@ function fetchInfoCsv(settings, {
 
 async function fetchAndParseNames(settings, filters = {}) {
     const text = await fetchInfoCsv(settings, { what: 'names', ...filters });
-    const { parseNamesFile } = await import('../Modules/npuInfoNames.js');
+    // CJS require — Electron main cannot dynamic-import ESM `.js` (Unexpected token 'export').
+    const { parseNamesFile } = require('./npuInfoNamesParse');
     return parseNamesFile(text);
 }
 
 async function fetchAndParseLevels(settings, filters = {}) {
     const text = await fetchInfoCsv(settings, { what: 'levels', ...filters });
-    const { parseLevelsFile } = await import('../Modules/npuInfoLevels.js');
+    // CJS require — same Electron ESM limitation as names (see npuInfoLevels.js header).
+    const { parseLevelsFile } = require('../Modules/npuInfoLevels');
     return parseLevelsFile(text);
 }
 

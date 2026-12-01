@@ -1,7 +1,11 @@
 // Vol 3 Info web service — EDIN LEVELS FILE (`GET /info?what=levels`).
 // Scene/area catalog for plan editors. Pure parse helpers (no HTTP).
+//
+// CommonJS on purpose: Electron's main process cannot dynamic-import ESM `.js`
+// without package.json "type":"module" (Unexpected token 'export'). Renderer
+// never imports this file — only main (`npuInfoService`) and Node tests do.
 
-export const LEVELS_FILE_MARKER = '!EDIN LEVELS FILE';
+const LEVELS_FILE_MARKER = '!EDIN LEVELS FILE';
 
 function emptyLevelsCatalog() {
     return {
@@ -40,7 +44,7 @@ function splitCsvLine(line) {
  *   rawLineCount: number,
  * }}
  */
-export function parseLevelsFile(text) {
+function parseLevelsFile(text) {
     const catalog = emptyLevelsCatalog();
     const lines = String(text ?? '').split(/\r?\n/);
     catalog.rawLineCount = lines.length;
@@ -114,4 +118,8 @@ export function parseLevelsFile(text) {
     return catalog;
 }
 
-export { emptyLevelsCatalog };
+module.exports = {
+    LEVELS_FILE_MARKER,
+    emptyLevelsCatalog,
+    parseLevelsFile,
+};
