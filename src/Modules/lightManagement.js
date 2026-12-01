@@ -204,6 +204,20 @@ export function bindLightEditor() {
             closeLightEditor();
         }
     });
+
+    document.getElementById('delete-light-button').addEventListener('click', async () => {
+        if (!editingLight) {
+            return;
+        }
+        const name = editingLight.dataset.name || 'this light';
+        if (!window.confirm(`Remove “${name}” from the plan?`)) {
+            return;
+        }
+        const removed = await removeLight(editingLight);
+        if (removed) {
+            closeLightEditor();
+        }
+    });
 }
 
 function isDemoMode() {
@@ -775,6 +789,22 @@ async function persistLight(light) {
         console.error('Failed to save light:', result.error);
     }
     return result.success;
+}
+
+async function removeLight(light) {
+    const id = Number(light.dataset.id);
+    const result = await window.myAPI.deleteLight(id);
+    if (!result.success) {
+        console.error('Failed to delete light:', result.error);
+        return false;
+    }
+    const hideTimer = menuHideTimers.get(light);
+    if (hideTimer) {
+        clearTimeout(hideTimer);
+        menuHideTimers.delete(light);
+    }
+    light.remove();
+    return true;
 }
 
 function nextLightId() {

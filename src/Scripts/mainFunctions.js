@@ -306,8 +306,16 @@ async function saveLight(light) {
     getStore().saveLight(light);
 }
 
+async function deleteLight(id) {
+    getStore().deleteLight(id);
+}
+
 async function saveSceneButton(button) {
     getStore().saveScene(button);
+}
+
+async function deleteSceneButton(id) {
+    getStore().deleteScene(id);
 }
 
 async function savePageButton(button) {
@@ -465,7 +473,9 @@ module.exports = {
     saveFloorSettings,
     saveGeneralSettings,
     saveLight,
+    deleteLight,
     saveSceneButton,
+    deleteSceneButton,
     savePageButton,
     copyFloorImage,
     seedDemoFloorImages,

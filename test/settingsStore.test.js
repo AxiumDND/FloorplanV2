@@ -247,6 +247,31 @@ test('floor, light, scene and page changes persist', withDir((dir) => {
     assert.throws(() => store.saveFloors(7, []), /from 1 to 6/);
 }));
 
+test('deleting a light or scene removes it from the plan settings', withDir((dir) => {
+    const store = createSettingsStore({ dir, secrets: fakeSecrets() });
+    store.load();
+    const beforeLights = store.view().lights.length;
+    const beforeScenes = store.view().scenes.length;
+    assert.ok(beforeLights >= 1);
+    assert.ok(beforeScenes >= 1);
+
+    store.deleteLight(1);
+    store.deleteScene(1);
+
+    const view = store.view();
+    assert.strictEqual(view.lights.length, beforeLights - 1);
+    assert.ok(!view.lights.some((light) => light.id === 1));
+    assert.strictEqual(view.scenes.length, beforeScenes - 1);
+    assert.ok(!view.scenes.some((scene) => scene.id === 1));
+
+    const reloaded = createSettingsStore({ dir, secrets: fakeSecrets() }).load();
+    assert.ok(!reloaded.lights.some((light) => light.id === 1));
+    assert.ok(!reloaded.scenes.some((scene) => scene.id === 1));
+
+    assert.throws(() => store.deleteLight(0), /positive number/);
+    assert.throws(() => store.deleteScene('x'), /positive number/);
+}));
+
 test('the Electron adapter treats a plain-text Linux backend as unavailable', () => {
     const safe = (backend, available = true) => ({
         isEncryptionAvailable: () => available,
