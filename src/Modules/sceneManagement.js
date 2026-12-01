@@ -11,6 +11,7 @@ import {
     stateQuery,
 } from './sceneButton.js';
 import { findArea, findScene, listAreas, listScenesForArea } from './npuCatalog.js';
+import { nextFreePlanPosition } from './planPlacement.js';
 
 let editingButton = null;
 
@@ -39,11 +40,12 @@ export async function addSceneButtonToCurrentFloor() {
         return;
     }
 
+    const placement = nextFreePlanPosition(stage, { left: 45, top: 35 });
     const element = createSceneElement({
         id: nextSceneId(),
         floor,
-        left: '45%',
-        top: '35%',
+        left: placement.left,
+        top: placement.top,
         name: 'New Scene',
         scene: '0',
         area: '0',

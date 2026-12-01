@@ -27,6 +27,7 @@ import {
     formatDeviceOption,
     isKnownDeviceCode,
 } from './deviceCodes.js';
+import { nextFreePlanPosition } from './planPlacement.js';
 
 let editingLight = null;
 let selectedIcon = 'general';
@@ -58,12 +59,13 @@ export async function addLightToCurrentFloor() {
         return;
     }
 
-    // Keep clear of the fixed top-left chrome so the new light can be dragged / opened.
+    // Cascade away from existing overlays so successive adds are easy to grab.
+    const placement = nextFreePlanPosition(stage, { left: 45, top: 45 });
     const lightElement = createLightElement({
         id: nextLightId(),
         floor,
-        left: '45%',
-        top: '45%',
+        left: placement.left,
+        top: placement.top,
         name: 'New Light',
         module: '0',
         channel: '0',
