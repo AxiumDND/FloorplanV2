@@ -109,6 +109,17 @@ function normalizeLight(light) {
     };
 }
 
+function normalizeGroupByArea(value) {
+    if (value === false || value === 0 || value === '0' || value === 'false') {
+        return false;
+    }
+    if (value === true || value === 1 || value === '1' || value === 'true') {
+        return true;
+    }
+    // Missing / unknown → share the area box (demo Hall & Landing stacks).
+    return true;
+}
+
 function normalizeScene(button) {
     const base = checkRecord('Scene button', button);
     const scene = cleanText(button.scene, '0');
@@ -124,6 +135,7 @@ function normalizeScene(button) {
         name: cleanText(button.name, 'New Scene'),
         scene,
         area: String(Number(areaRaw)),
+        groupByArea: normalizeGroupByArea(button.groupByArea),
     };
 }
 

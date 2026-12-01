@@ -33,6 +33,7 @@ export function loadSceneButtonData(settings) {
         name: button.name,
         scene: button.scene,
         area: button.area || '0',
+        groupByArea: button.groupByArea !== false,
     }));
 }
 
