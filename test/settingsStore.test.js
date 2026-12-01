@@ -126,7 +126,7 @@ test('migration keeps floors, lights, scene buttons and page buttons and moves t
         { id: 1, floor: 1, x: 50, y: 50, name: 'Lamp', module: '001', channel: '002', deviceId: '003', icon: 'general', circuit: 'dim' },
         { id: 2, floor: 2, x: 12.5, y: 80, name: 'Hall', module: '004', channel: '005', deviceId: '006', icon: 'general', circuit: 'dim' },
     ]);
-    assert.deepStrictEqual(view.scenes, [{ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12', area: '0' }]);
+    assert.deepStrictEqual(view.scenes, [{ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12', area: '0', groupByArea: true }]);
     assert.deepStrictEqual(view.pages, [{ id: 1, floor: 1, x: 10.5, y: 90, name: 'Upstairs', target: '2' }]);
     assert.deepStrictEqual(view.connection, { type: 'tcp', host: '10.0.0.5', username: 'admin', hasPassword: true });
 

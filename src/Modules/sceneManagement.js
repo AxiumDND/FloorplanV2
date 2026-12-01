@@ -12,11 +12,13 @@ import {
 } from './sceneButton.js';
 import { findArea, findScene, listAreas, listScenesForArea } from './npuCatalog.js';
 import { nextFreePlanPosition } from './planPlacement.js';
+import { clearSceneAreaBoxes, syncSceneAreaBoxes } from './sceneAreaBoxes.js';
 
 let editingButton = null;
 
 export function clearSceneButtons() {
     document.querySelectorAll('.floor-pane .scene-button').forEach((element) => element.remove());
+    clearSceneAreaBoxes();
 }
 
 export function initializeSceneButtons(settingsData) {
@@ -30,6 +32,7 @@ export function initializeSceneButtons(settingsData) {
         stage.appendChild(element);
         attachSceneInteractions(element);
     });
+    syncSceneAreaBoxes();
 }
 
 export async function addSceneButtonToCurrentFloor() {
@@ -49,11 +52,13 @@ export async function addSceneButtonToCurrentFloor() {
         name: 'New Scene',
         scene: '0',
         area: '0',
+        groupByArea: true,
     });
     const unlocked = document.body.dataset.lightsLocked === 'false';
     element.classList.toggle('locked', !unlocked);
     stage.appendChild(element);
     attachSceneInteractions(element);
+    syncSceneAreaBoxes();
     await persistScene(element);
     if (unlocked) {
         openSceneEditor(element);
@@ -97,7 +102,11 @@ export function bindSceneEditor() {
         editingButton.dataset.name = fieldValue('edit-scene-name', 'New Scene');
         editingButton.dataset.area = area;
         editingButton.dataset.scene = scene || '0';
+        editingButton.dataset.groupByArea = document.getElementById('edit-scene-group-by-area').checked
+            ? 'true'
+            : 'false';
         resetSceneState(editingButton);
+        syncSceneAreaBoxes();
 
         const saved = await persistScene(editingButton);
         if (saved) {
@@ -187,6 +196,7 @@ function createSceneElement(button) {
     element.dataset.name = button.name;
     element.dataset.scene = button.scene;
     element.dataset.area = String(button.area || '0');
+    element.dataset.groupByArea = button.groupByArea === false ? 'false' : 'true';
 
     const label = document.createElement('span');
     label.className = 'scene-button-name';
@@ -241,12 +251,14 @@ function attachSceneInteractions(button) {
             const top = ((moveEvent.clientY - shiftY - parentRect.top) / height) * 100;
             button.style.left = `${Math.min(100, Math.max(0, left))}%`;
             button.style.top = `${Math.min(100, Math.max(0, top))}%`;
+            syncSceneAreaBoxes();
         }
 
         document.addEventListener('mousemove', onMouseMove);
         document.addEventListener('mouseup', () => {
             document.removeEventListener('mousemove', onMouseMove);
             persistScene(button);
+            syncSceneAreaBoxes();
         }, { once: true });
     });
 
@@ -286,6 +298,7 @@ function openSceneEditor(button) {
     document.getElementById('edit-scene-area').value = areaValue;
     populateSceneOptions(areaValue, button.dataset.scene);
     document.getElementById('edit-scene-name').value = button.dataset.name || '';
+    document.getElementById('edit-scene-group-by-area').checked = button.dataset.groupByArea !== 'false';
     document.getElementById('edit-scene-error').textContent = '';
     syncSceneNumberHint();
     openEditor('sceneeditmenu');
@@ -362,6 +375,7 @@ function sceneRecord(button) {
         name: button.dataset.name,
         scene: button.dataset.scene,
         area: button.dataset.area || '0',
+        groupByArea: button.dataset.groupByArea !== 'false',
     };
 }
 

@@ -477,6 +477,25 @@
   color: var(--settings-muted, #9aa8b8);
 }
 
+.editor-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 14px;
+  font-size: 0.9em;
+  color: var(--settings-muted);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.editor-check input {
+  display: inline;
+  width: auto;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+
 .edit-menu-error {
   min-height: 1em;
   margin: 0 0 12px;

@@ -59,3 +59,40 @@
   top: -8px;
   right: -8px;
 }
+
+/* Outer Area frame — sits under scene buttons, labeled with the NPU area name */
+.scene-area-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid rgba(61, 184, 232, 0.4);
+  border-radius: 10px;
+  background: rgba(61, 184, 232, 0.07);
+  pointer-events: none;
+  z-index: 15;
+}
+
+.scene-area-box[data-shared="true"] {
+  background: rgba(61, 184, 232, 0.09);
+}
+
+.scene-area-box-label {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  transform: translateY(-50%);
+  max-width: calc(100% - 20px);
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(61, 184, 232, 0.35);
+  background: rgba(18, 22, 28, 0.92);
+  color: var(--settings-accent, #3db8e8);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
