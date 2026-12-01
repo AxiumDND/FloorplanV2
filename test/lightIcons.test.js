@@ -21,6 +21,7 @@ test('names suggest a sensible default icon', async () => {
     assert.equal(guessIconFromName('Kitchen undercabinet'), 'led-strip');
     assert.equal(guessIconFromName('Dining pendant'), 'pendant');
     assert.equal(guessIconFromName('Dining coffer'), 'coffer');
+    assert.equal(guessIconFromName('Master coffer'), 'coffer');
     assert.equal(guessIconFromName('Utility task light'), 'lamp');
     assert.equal(guessIconFromName('Bath mirror'), 'bulb');
     assert.equal(guessIconFromName('5 amp circuit'), '5amp');

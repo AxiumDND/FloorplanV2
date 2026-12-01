@@ -248,6 +248,8 @@ function defaultState() {
             // First floor
             { id: 11, floor: 2, x: 20, y: 20, name: 'Master downlights', module: '002', channel: '001', deviceId: '12', icon: 'downlight' },
             { id: 12, floor: 2, x: 20, y: 44, name: 'Master bedside', module: '002', channel: '002', deviceId: '12', icon: 'lamp' },
+            // DIN-INT Extra DMX zone — RGBW so the hover wheel drives real colour, not yellow dimming.
+            { id: 21, floor: 2, x: 34, y: 32, name: 'Master coffer', module: '002', channel: 'dmx1', deviceId: '15', icon: 'coffer', circuit: 'rgbw' },
             { id: 13, floor: 2, x: 56, y: 16, name: 'Bath downlight', module: '002', channel: '003', deviceId: '12', icon: 'downlight' },
             { id: 14, floor: 2, x: 50, y: 32, name: 'Bath mirror', module: '002', channel: '004', deviceId: '12', icon: 'bulb' },
             { id: 15, floor: 2, x: 72, y: 18, name: 'Bedroom 2 downlights', module: '002', channel: '005', deviceId: '12', icon: 'downlight' },
