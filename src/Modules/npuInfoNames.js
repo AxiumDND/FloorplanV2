@@ -1,6 +1,10 @@
 // Vol 3 Info web service — EDIN NAMES FILE (`GET /info?what=names`).
 // Stable catalog API for light edit / DIN-INT / DALI channel picks.
 // Parse + list helpers are pure (no HTTP). Main process fetches; renderer caches.
+//
+// Main-process Info client must NOT dynamic-import this ESM file (Electron:
+// Unexpected token 'export'). Parsing for main lives in Scripts/npuInfoNamesParse.js —
+// keep parseNamesFile here in sync with that CJS copy.
 
 export const NAMES_FILE_MARKER = '!EDIN NAMES FILE';
 
