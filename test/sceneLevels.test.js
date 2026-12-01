@@ -1,0 +1,94 @@
+const test = require('node:test');
+const assert = require('node:assert');
+
+const load = () => import('../src/Modules/sceneLevels.js');
+
+test('scene set queries use the assigned scene number', async () => {
+    const { sceneSetQuery, sceneSetNamesQuery } = await load();
+    assert.strictEqual(sceneSetQuery({ scene: '008' }), '?SCNSET,8;');
+    assert.strictEqual(sceneSetNamesQuery({ scene: '42' }), '?SCNSETNAMES,42;');
+    assert.strictEqual(sceneSetQuery({ scene: '0' }), null);
+});
+
+test('SCNSET replies assemble channel levels and names', async () => {
+    const { assembleSceneDefinition, isSceneSetComplete, isSceneSetNamesComplete } = await load();
+    const setMessages = [
+        '!OK,SCNSET,00003;',
+        '!SCNSET,00003;',
+        '!SCNFADE,00003,00001000;',
+        '!SCNCHAN,00003,002,21,005,255;',
+        '!SCNCHANRGBCOLR,00003,002,21,005,#FF7F00;',
+        '!SCNDALI,00003,003,17,BST,200;',
+        '!SCNEND,00003;',
+    ];
+    const nameMessages = [
+        '!OK,SCNSETNAMES,00003;',
+        '!SCNSETNAMES,00003;',
+        '!SCNCHANNAME,00003,002,21,005,Downlights;',
+        '!SCNCHANRGBCOLRNAME,00003,002,21,005,Downlights;',
+        '!SCNDALINAME,00003,003,17,BST,All;',
+        '!SCNSETNAMESEND,00003;',
+    ];
+
+    assert.strictEqual(isSceneSetComplete(setMessages), true);
+    assert.strictEqual(isSceneSetNamesComplete(nameMessages), true);
+
+    const definition = assembleSceneDefinition(setMessages, nameMessages);
+    assert.strictEqual(definition.scene, 3);
+    assert.strictEqual(definition.fadeMs, 1000);
+    assert.strictEqual(definition.levels.length, 2);
+    assert.deepStrictEqual(definition.levels[0], {
+        kind: 'CHAN',
+        addr: 2,
+        devcode: 21,
+        chan: 5,
+        daliId: null,
+        level: 255,
+        name: 'Downlights',
+    });
+    assert.deepStrictEqual(definition.levels[1], {
+        kind: 'DALI',
+        addr: 3,
+        devcode: 17,
+        chan: null,
+        daliId: 'BST',
+        level: 200,
+        name: 'All',
+    });
+    assert.strictEqual(definition.items.some((item) => item.kind === 'CHANRGBCOLR'), true);
+});
+
+test('save command rewrites the full SCNSET transaction including colour entries', async () => {
+    const { assembleSceneDefinition, applyLevelEdits, buildSceneSetSaveCommand, levelEditKey } = await load();
+    const definition = assembleSceneDefinition([
+        '!SCNSET,00003;',
+        '!SCNFADE,00003,1000;',
+        '!SCNCHAN,00003,002,21,005,255;',
+        '!SCNCHANRGBCOLR,00003,002,21,005,#FF7F00;',
+        '!SCNDALI,00003,003,17,012,200;',
+        '!SCNEND,00003;',
+    ]);
+    const key = levelEditKey(definition.levels[0]);
+    const edited = applyLevelEdits(definition, { [key]: 128 });
+    const command = buildSceneSetSaveCommand(3, edited);
+    assert.ok(command.startsWith('$SCNSET,3;'));
+    assert.ok(command.includes('$SCNFADE,3,1000;'));
+    assert.ok(command.includes('$SCNCHAN,3,2,21,5,128;'));
+    assert.ok(command.includes('$SCNCHANRGBCOLR,3,2,21,5,#FF7F00;'));
+    assert.ok(command.includes('$SCNDALI,3,3,17,12,200;'));
+    assert.ok(command.endsWith('$SCNEND,3;'));
+});
+
+test('demo scene definitions invent room channel sliders', async () => {
+    const { demoSceneDefinition } = await load();
+    const hallEvening = demoSceneDefinition({ scene: '42', area: '4' });
+    assert.ok(hallEvening);
+    assert.strictEqual(hallEvening.demo, true);
+    assert.ok(hallEvening.levels.length >= 2);
+    assert.ok(hallEvening.levels.every((item) => item.level > 0));
+
+    const hallOff = demoSceneDefinition({ scene: '44', area: '4' });
+    assert.ok(hallOff.levels.every((item) => item.level === 0));
+
+    assert.strictEqual(demoSceneDefinition({ scene: '0' }), null);
+});

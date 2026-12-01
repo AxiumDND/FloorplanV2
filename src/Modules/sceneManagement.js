@@ -10,6 +10,22 @@ import {
     sceneNumber,
     stateQuery,
 } from './sceneButton.js';
+import {
+    HOLD_MS,
+    QUERY_TIMEOUT_MS,
+    applyLevelEdits,
+    assembleSceneDefinition,
+    buildSceneSetSaveCommand,
+    demoSceneDefinition,
+    formatLevelLabel,
+    isSceneSetComplete,
+    isSceneSetNamesComplete,
+    levelEditKey,
+    levelToPercent,
+    percentToLevel,
+    sceneSetNamesQuery,
+    sceneSetQuery,
+} from './sceneLevels.js';
 import { findArea, findScene, listAreas, listScenesForArea } from './npuCatalog.js';
 import { nextFreePlanPosition } from './planPlacement.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
@@ -21,8 +37,11 @@ import {
 } from './sceneAreaBoxes.js';
 
 let editingButton = null;
+let levelsPopup = null;
+let levelsState = null;
 
 export function clearSceneButtons() {
+    closeSceneLevelsPopup();
     document.querySelectorAll('.floor-pane .scene-button').forEach((element) => element.remove());
     clearSceneAreaBoxes();
 }
@@ -253,57 +272,112 @@ function buildSceneEditButton(button) {
 }
 
 function attachSceneInteractions(button) {
-    button.addEventListener('mousedown', (event) => {
+    let holdTimer = null;
+    let holdOpened = false;
+    let suppressClick = false;
+
+    function clearHoldTimer() {
+        if (holdTimer) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+        }
+    }
+
+    button.addEventListener('pointerdown', (event) => {
         if (
             event.button !== 0
-            || button.classList.contains('locked')
             || event.target.closest('.plan-edit-btn')
+            || event.target.closest('.scene-levels-popup')
         ) {
             return;
         }
 
-        event.preventDefault();
-        // Shared Area boxes move as one unit: peers keep spacing via a common clamped delta.
-        const parent = button.parentElement;
-        const parentRect = parent.getBoundingClientRect();
-        const peers = collectSceneDragPeers(button, parent);
-        const starts = peers.map((peer) => ({
-            element: peer,
-            left: parseFloat(peer.style.left) || 0,
-            top: parseFloat(peer.style.top) || 0,
-        }));
-        const originX = event.clientX;
-        const originY = event.clientY;
+        // Unlocked plan: drag to reposition (existing behaviour).
+        if (!button.classList.contains('locked')) {
+            event.preventDefault();
+            const parent = button.parentElement;
+            const parentRect = parent.getBoundingClientRect();
+            const peers = collectSceneDragPeers(button, parent);
+            const starts = peers.map((peer) => ({
+                element: peer,
+                left: parseFloat(peer.style.left) || 0,
+                top: parseFloat(peer.style.top) || 0,
+            }));
+            const originX = event.clientX;
+            const originY = event.clientY;
 
-        function onMouseMove(moveEvent) {
-            const width = parent.clientWidth || parentRect.width;
-            const height = parent.clientHeight || parentRect.height;
-            if (!width || !height) {
-                return;
+            function onMouseMove(moveEvent) {
+                const width = parent.clientWidth || parentRect.width;
+                const height = parent.clientHeight || parentRect.height;
+                if (!width || !height) {
+                    return;
+                }
+                const rawDx = ((moveEvent.clientX - originX) / width) * 100;
+                const rawDy = ((moveEvent.clientY - originY) / height) * 100;
+                const dx = clampGroupAxisDelta(starts.map((item) => item.left), rawDx);
+                const dy = clampGroupAxisDelta(starts.map((item) => item.top), rawDy);
+                starts.forEach((item) => {
+                    item.element.style.left = `${item.left + dx}%`;
+                    item.element.style.top = `${item.top + dy}%`;
+                });
+                syncSceneAreaBoxes();
             }
-            const rawDx = ((moveEvent.clientX - originX) / width) * 100;
-            const rawDy = ((moveEvent.clientY - originY) / height) * 100;
-            const dx = clampGroupAxisDelta(starts.map((item) => item.left), rawDx);
-            const dy = clampGroupAxisDelta(starts.map((item) => item.top), rawDy);
-            starts.forEach((item) => {
-                item.element.style.left = `${item.left + dx}%`;
-                item.element.style.top = `${item.top + dy}%`;
-            });
-            syncSceneAreaBoxes();
+
+            document.addEventListener('pointermove', onMouseMove);
+            document.addEventListener('pointerup', () => {
+                document.removeEventListener('pointermove', onMouseMove);
+                Promise.all(peers.map((peer) => persistScene(peer))).finally(() => {
+                    syncSceneAreaBoxes();
+                });
+            }, { once: true });
+            return;
         }
 
-        document.addEventListener('mousemove', onMouseMove);
-        document.addEventListener('mouseup', () => {
-            document.removeEventListener('mousemove', onMouseMove);
-            Promise.all(peers.map((peer) => persistScene(peer))).finally(() => {
-                syncSceneAreaBoxes();
-            });
-        }, { once: true });
+        // Locked plan: press-and-hold opens channel-level editor; short press recalls.
+        if (sceneNumber(button.dataset) === null) {
+            return;
+        }
+
+        holdOpened = false;
+        clearHoldTimer();
+        try {
+            button.setPointerCapture(event.pointerId);
+        } catch {
+            // Some environments reject capture; hold still works via pointerup.
+        }
+        holdTimer = setTimeout(() => {
+            holdTimer = null;
+            holdOpened = true;
+            suppressClick = true;
+            openSceneLevelsPopup(button);
+        }, HOLD_MS);
+
+        const cancelHold = () => {
+            clearHoldTimer();
+            button.removeEventListener('pointerup', cancelHold);
+            button.removeEventListener('pointercancel', cancelHold);
+            try {
+                if (button.hasPointerCapture(event.pointerId)) {
+                    button.releasePointerCapture(event.pointerId);
+                }
+            } catch {
+                // ignore
+            }
+        };
+        button.addEventListener('pointerup', cancelHold);
+        button.addEventListener('pointercancel', cancelHold);
     });
 
     // A locked plan is for using the buttons; unlock to move or edit them.
     button.addEventListener('click', (event) => {
-        if (event.target.closest('.plan-edit-btn')) {
+        if (event.target.closest('.plan-edit-btn') || event.target.closest('.scene-levels-popup')) {
+            return;
+        }
+        if (suppressClick || holdOpened) {
+            suppressClick = false;
+            holdOpened = false;
+            event.preventDefault();
+            event.stopPropagation();
             return;
         }
         if (button.classList.contains('locked')) {
@@ -317,7 +391,7 @@ function attachSceneInteractions(button) {
 
     button.addEventListener('dblclick', (event) => {
         event.stopPropagation();
-        if (event.target.closest('.plan-edit-btn')) {
+        if (event.target.closest('.plan-edit-btn') || event.target.closest('.scene-levels-popup')) {
             return;
         }
         if (!button.classList.contains('locked')) {
@@ -325,6 +399,288 @@ function attachSceneInteractions(button) {
         }
     });
 }
+
+function collectGatewayMessages(isComplete, timeoutMs = QUERY_TIMEOUT_MS) {
+    return new Promise((resolve, reject) => {
+        const messages = [];
+        const timer = setTimeout(() => {
+            cleanup();
+            reject(new Error('Timed out waiting for the scene definition.'));
+        }, timeoutMs);
+
+        function onMessage(event) {
+            messages.push(event.detail);
+            if (isComplete(messages)) {
+                cleanup();
+                resolve(messages.slice());
+            }
+        }
+
+        function cleanup() {
+            clearTimeout(timer);
+            document.removeEventListener('tcp-message', onMessage);
+        }
+
+        document.addEventListener('tcp-message', onMessage);
+    });
+}
+
+async function loadSceneDefinition(button) {
+    if (isDemoMode()) {
+        return demoSceneDefinition(button.dataset);
+    }
+
+    const setQuery = sceneSetQuery(button.dataset);
+    const namesQuery = sceneSetNamesQuery(button.dataset);
+    if (!setQuery || !namesQuery) {
+        throw new Error('No scene assigned.');
+    }
+
+    const setWait = collectGatewayMessages(isSceneSetComplete);
+    window.myAPI.sendCommand(setQuery);
+    const setMessages = await setWait;
+
+    const namesWait = collectGatewayMessages(isSceneSetNamesComplete);
+    window.myAPI.sendCommand(namesQuery);
+    let nameMessages = [];
+    try {
+        nameMessages = await namesWait;
+    } catch {
+        // Names are optional labels; levels alone are enough to edit.
+        nameMessages = [];
+    }
+
+    const definition = assembleSceneDefinition(setMessages, nameMessages);
+    if (!definition.levels.length) {
+        throw new Error('This scene has no editable channel levels (or is not editable).');
+    }
+    return definition;
+}
+
+function ensureLevelsPopup() {
+    if (levelsPopup) {
+        return levelsPopup;
+    }
+    const popup = document.createElement('div');
+    popup.className = 'scene-levels-popup';
+    popup.hidden = true;
+    popup.innerHTML = `
+        <div class="scene-levels-panel" role="dialog" aria-label="Scene channel levels">
+            <p class="scene-levels-eyebrow">Scene levels</p>
+            <strong class="scene-levels-title"></strong>
+            <p class="scene-levels-subtitle"></p>
+            <div class="scene-levels-status" role="status"></div>
+            <div class="scene-levels-list"></div>
+            <div class="scene-levels-actions">
+                <button type="button" class="settings-action-btn scene-levels-cancel">Cancel</button>
+                <button type="button" class="settings-primary-btn scene-levels-save">Save</button>
+            </div>
+        </div>
+    `;
+    popup.querySelector('.scene-levels-cancel').addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSceneLevelsPopup();
+    });
+    popup.querySelector('.scene-levels-save').addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        saveSceneLevelsFromPopup();
+    });
+    popup.addEventListener('pointerdown', (event) => event.stopPropagation());
+    popup.addEventListener('click', (event) => event.stopPropagation());
+    document.body.appendChild(popup);
+    levelsPopup = popup;
+    return popup;
+}
+
+function setLevelsStatus(text, kind = '') {
+    if (!levelsPopup) {
+        return;
+    }
+    const status = levelsPopup.querySelector('.scene-levels-status');
+    status.textContent = text || '';
+    status.dataset.kind = kind || '';
+}
+
+function renderLevelsList(definition) {
+    const list = levelsPopup.querySelector('.scene-levels-list');
+    list.innerHTML = '';
+    definition.levels.forEach((item) => {
+        const row = document.createElement('label');
+        row.className = 'scene-levels-row';
+        const key = levelEditKey(item);
+        const percent = levelToPercent(item.level);
+        row.innerHTML = `
+            <span class="scene-levels-row-name"></span>
+            <span class="scene-levels-row-value">${percent}%</span>
+            <input type="range" class="scene-levels-slider" min="0" max="100" step="1" />
+        `;
+        row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
+        const slider = row.querySelector('.scene-levels-slider');
+        slider.value = String(percent);
+        slider.dataset.key = key;
+        slider.addEventListener('input', () => {
+            row.querySelector('.scene-levels-row-value').textContent = `${slider.value}%`;
+        });
+        list.appendChild(row);
+    });
+}
+
+function readLevelEditsFromPopup() {
+    const edits = {};
+    levelsPopup.querySelectorAll('.scene-levels-slider').forEach((slider) => {
+        edits[slider.dataset.key] = percentToLevel(slider.value);
+    });
+    return edits;
+}
+
+async function openSceneLevelsPopup(button) {
+    const popup = ensureLevelsPopup();
+    const scene = sceneNumber(button.dataset);
+    if (scene === null) {
+        return;
+    }
+
+    levelsState = { button, definition: null, saving: false };
+    popup.hidden = false;
+    button.classList.add('levels-open');
+    positionLevelsPopup(button);
+
+    popup.querySelector('.scene-levels-title').textContent = button.dataset.name || `Scene ${scene}`;
+    popup.querySelector('.scene-levels-subtitle').textContent = describeSceneButton(button.dataset);
+    popup.querySelector('.scene-levels-list').innerHTML = '';
+    popup.querySelector('.scene-levels-save').disabled = true;
+    setLevelsStatus('Loading channel levels…');
+
+    try {
+        const definition = await loadSceneDefinition(button);
+        if (!levelsState || levelsState.button !== button) {
+            return;
+        }
+        levelsState.definition = definition;
+        renderLevelsList(definition);
+        popup.querySelector('.scene-levels-save').disabled = false;
+        setLevelsStatus(
+            definition.demo
+                ? `${definition.levels.length} demo channels — Save stays local.`
+                : `${definition.levels.length} channels`
+        );
+        positionLevelsPopup(button);
+    } catch (error) {
+        if (!levelsState || levelsState.button !== button) {
+            return;
+        }
+        setLevelsStatus(error.message || 'Could not load scene levels.', 'error');
+        popup.querySelector('.scene-levels-save').disabled = true;
+    }
+}
+
+function positionLevelsPopup(button) {
+    if (!levelsPopup || levelsPopup.hidden) {
+        return;
+    }
+    const rect = button.getBoundingClientRect();
+    const panel = levelsPopup.querySelector('.scene-levels-panel');
+    const gap = 10;
+    const width = panel.offsetWidth || 280;
+    const height = panel.offsetHeight || 240;
+    let left = rect.left + (rect.width / 2) - (width / 2);
+    let top = rect.bottom + gap;
+    left = Math.max(12, Math.min(left, window.innerWidth - width - 12));
+    if (top + height > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - height - gap);
+    }
+    levelsPopup.style.left = `${Math.round(left)}px`;
+    levelsPopup.style.top = `${Math.round(top)}px`;
+}
+
+async function saveSceneLevelsFromPopup() {
+    if (!levelsState || !levelsState.definition || levelsState.saving) {
+        return;
+    }
+    const { button, definition } = levelsState;
+    const edited = applyLevelEdits(definition, readLevelEditsFromPopup());
+    levelsState.definition = edited;
+    levelsState.saving = true;
+    const saveBtn = levelsPopup.querySelector('.scene-levels-save');
+    saveBtn.disabled = true;
+    setLevelsStatus('Saving…');
+
+    try {
+        if (isDemoMode() || edited.demo) {
+            setLevelsStatus('Saved (demo).', 'ok');
+            levelsState.saving = false;
+            saveBtn.disabled = false;
+            setTimeout(() => closeSceneLevelsPopup(), 450);
+            return;
+        }
+
+        const command = buildSceneSetSaveCommand(button.dataset.scene, edited);
+        if (!command) {
+            throw new Error('Could not build the scene save command.');
+        }
+
+        const ackWait = collectGatewayMessages((messages) => messages.some((message) => {
+            const text = String(message || '');
+            return /^!SCNSETACK,/i.test(text);
+        }));
+        window.myAPI.sendCommand(command);
+        const replies = await ackWait;
+        const ack = replies.map((message) => String(message)).find((message) => /^!SCNSETACK,/i.test(message));
+        const parts = ack.replace(/;$/, '').split(',');
+        const ok = Number(parts[2]) === 1;
+        if (!ok) {
+            throw new Error('NPU did not accept the scene save (token busy or not editable).');
+        }
+        setLevelsStatus('Saved.', 'ok');
+        levelsState.saving = false;
+        saveBtn.disabled = false;
+        setTimeout(() => closeSceneLevelsPopup(), 450);
+    } catch (error) {
+        levelsState.saving = false;
+        saveBtn.disabled = false;
+        setLevelsStatus(error.message || 'Save failed.', 'error');
+    }
+}
+
+export function closeSceneLevelsPopup() {
+    if (levelsState && levelsState.button) {
+        levelsState.button.classList.remove('levels-open');
+    }
+    levelsState = null;
+    if (!levelsPopup) {
+        return;
+    }
+    levelsPopup.hidden = true;
+    levelsPopup.querySelector('.scene-levels-list').innerHTML = '';
+    setLevelsStatus('');
+}
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && levelsPopup && !levelsPopup.hidden) {
+        closeSceneLevelsPopup();
+    }
+});
+
+document.addEventListener('pointerdown', (event) => {
+    if (!levelsPopup || levelsPopup.hidden || !levelsState) {
+        return;
+    }
+    if (levelsPopup.contains(event.target)) {
+        return;
+    }
+    if (levelsState.button && levelsState.button.contains(event.target)) {
+        return;
+    }
+    closeSceneLevelsPopup();
+});
+
+window.addEventListener('resize', () => {
+    if (levelsState && levelsState.button) {
+        positionLevelsPopup(levelsState.button);
+    }
+});
 
 function openSceneEditor(button) {
     editingButton = button;

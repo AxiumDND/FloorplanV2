@@ -72,8 +72,9 @@ A scene button triggers one eDIN+ scene.
 - **Add**: click the pencil icon (bottom edit bar) then **Add Scene Button**. A blue "New Scene" button appears on the current floor, grey with a dashed edge because it has no scene yet.
 - **Edit**: click **Unlock**, drag the button into place, then use the pencil badge (or double-click) to set its **Name**, **Area**, and **Scene** from the catalog and click **Save**. Dragging and edits are saved to `userData/settings.json`.
 - **Trigger**: click **Lock**, then click the button. It sends `$SCNRECALL,<scene>;` (documented in `docs/gateway-interface.md` 6.1.1) through the existing connection, followed by `?SCN,<scene>;` so the button shows the real state: yellow when the scene is active.
+- **Edit levels**: press-and-hold a locked scene button to open a popup with a brightness slider per channel in that scene. Load uses `?SCNSET` / `?SCNSETNAMES`; Save writes the full offline scene-set transaction (`$SCNSET` … `$SCNEND`, gateway vol 3 §4). Demo mode invents room channels locally.
 - Hovering a button also queries `?SCN,<scene>;`. Replies (`!SCN`, and the `!SCNSTATE` event) arrive as `tcp-message`. Over TCP the app sends `$EVTSCN,1;` after connecting so the button follows scenes recalled from elsewhere; HTTP carries no events.
-- A scene that does not exist on the system is acknowledged but does nothing (gateway behaviour), so the button stays inactive. The scene logic is in `src/Modules/sceneButton.js`.
+- A scene that does not exist on the system is acknowledged but does nothing (gateway behaviour), so the button stays inactive. Scene recall is in `src/Modules/sceneButton.js`; level programming is in `src/Modules/sceneLevels.js`.
 
 ## Page buttons
 
