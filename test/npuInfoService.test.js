@@ -52,7 +52,12 @@ CHAN,1,12,2,1,Pendants
 test('fetchAndParseLevels GETs /info?what=levels and parses scenes', async () => {
     const bodies = [];
     const server = http.createServer((req, res) => {
-        bodies.push({ url: req.url, auth: req.headers.authorization || '' });
+        bodies.push({
+            url: req.url,
+            auth: req.headers.authorization || '',
+            contentType: req.headers['content-type'] || '',
+            method: req.method,
+        });
         res.writeHead(200, { 'Content-Type': 'application/csv' });
         res.end(`!EDIN LEVELS FILE
 AREA,1,Kitchen
@@ -69,11 +74,34 @@ SCENE,12,Off
         password: 'test',
     });
 
+    assert.equal(bodies[0].method, 'GET');
     assert.ok(bodies[0].url.startsWith('/info?what=levels'));
+    assert.equal(bodies[0].contentType, 'application/csv');
     assert.ok(bodies[0].auth.startsWith('Basic '));
     assert.deepStrictEqual(catalog.scenes.map((s) => s.number), [11, 12]);
     assert.equal(catalog.scenes[0].area, 1);
 
+    server.close();
+    server.closeAllConnections?.();
+});
+
+test('Info GET omits Basic auth when password is missing', async () => {
+    const bodies = [];
+    const server = http.createServer((req, res) => {
+        bodies.push({ auth: req.headers.authorization || '' });
+        res.writeHead(200, { 'Content-Type': 'application/csv' });
+        res.end('!EDIN LEVELS FILE\nAREA,1,Kitchen\nSCENE,11,Day\n');
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    await fetchAndParseLevels({
+        host: '127.0.0.1',
+        httpPort: server.address().port,
+        username: 'test',
+        password: '',
+    });
+
+    assert.equal(bodies[0].auth, '');
     server.close();
     server.closeAllConnections?.();
 });

@@ -796,30 +796,72 @@ window.addEventListener('resize', () => {
     }
 });
 
+function setSceneCatalogLoadingUi(loading) {
+    const areaSelect = document.getElementById('edit-scene-area');
+    const sceneSelect = document.getElementById('edit-scene-pick');
+    const err = document.getElementById('edit-scene-error');
+    if (!areaSelect || !sceneSelect) {
+        return;
+    }
+    if (loading) {
+        areaSelect.disabled = true;
+        sceneSelect.disabled = true;
+        areaSelect.innerHTML = '';
+        const areaOpt = document.createElement('option');
+        areaOpt.value = '';
+        areaOpt.textContent = 'Loading areas from NPU…';
+        areaSelect.appendChild(areaOpt);
+        sceneSelect.innerHTML = '';
+        const sceneOpt = document.createElement('option');
+        sceneOpt.value = '';
+        sceneOpt.textContent = 'Loading scenes…';
+        sceneSelect.appendChild(sceneOpt);
+        delete areaSelect.dataset.ready;
+        delete areaSelect.dataset.catalogSource;
+        if (err) {
+            err.textContent = '';
+        }
+        return;
+    }
+    areaSelect.disabled = false;
+    sceneSelect.disabled = false;
+}
+
 function openSceneEditor(button) {
     editingButton = button;
-    syncSceneEditorFields(button);
     openEditor('sceneeditmenu');
+    document.getElementById('edit-scene-name').value = button.dataset.name || '';
+    document.getElementById('edit-scene-group-by-area').checked = button.dataset.groupByArea !== 'false';
+    document.getElementById('edit-scene-error').textContent = '';
     document.getElementById('edit-scene-name').focus();
 
-    if (!isDemoMode()) {
-        // Prefer live Info levels; rebuild Area/Scene picks when the catalog arrives.
-        refreshSceneCatalogForProject().then((result) => {
-            if (!editingButton || editingButton !== button) {
-                return;
-            }
-            if (result && result.ok) {
-                return;
-            }
-            if (getCatalogSource() === 'empty') {
-                const err = document.getElementById('edit-scene-error');
-                if (err) {
-                    err.textContent = (result && result.error)
-                        || 'NPU scene catalog unavailable — connect to load areas/scenes.';
-                }
-            }
-        });
+    if (isDemoMode()) {
+        useDemoSceneCatalog();
+        setSceneCatalogLoadingUi(false);
+        syncSceneEditorFields(button);
+        return;
     }
+
+    // James/FLO-55: collect Vol 3 Info CSV (/info?what=levels) before showing pickers.
+    // Do not flash “No areas from NPU yet…” while the catalog is still missing.
+    setSceneCatalogLoadingUi(true);
+    refreshSceneCatalogForProject().then((result) => {
+        if (!editingButton || editingButton !== button) {
+            return;
+        }
+        setSceneCatalogLoadingUi(false);
+        syncSceneEditorFields(button);
+        if (result && result.ok) {
+            return;
+        }
+        if (getCatalogSource() === 'empty') {
+            const err = document.getElementById('edit-scene-error');
+            if (err) {
+                err.textContent = (result && result.error)
+                    || 'NPU scene catalog unavailable — check Connection… (Info /info?what=levels).';
+            }
+        }
+    });
 }
 
 function syncSceneEditorFields(button) {
@@ -838,7 +880,10 @@ function syncSceneEditorFields(button) {
     populateSceneOptions(areaSelect.value, button.dataset.scene);
     document.getElementById('edit-scene-name').value = button.dataset.name || '';
     document.getElementById('edit-scene-group-by-area').checked = button.dataset.groupByArea !== 'false';
-    document.getElementById('edit-scene-error').textContent = '';
+    // Keep a prior catalog error if we just failed to load; otherwise clear.
+    if (getCatalogSource() !== 'empty') {
+        document.getElementById('edit-scene-error').textContent = '';
+    }
     syncSceneNumberHint();
 }
 
@@ -865,10 +910,17 @@ function ensureAreaOptions(force = false) {
         return;
     }
     const previous = select.value;
+    select.disabled = false;
     select.innerHTML = '';
     const none = document.createElement('option');
     none.value = '';
-    none.textContent = source === 'empty' ? 'No areas from NPU yet…' : 'Select area…';
+    if (source === 'empty') {
+        none.textContent = 'No areas from NPU…';
+    } else if (source === 'live' && listAreas().length === 0) {
+        none.textContent = 'NPU returned no areas';
+    } else {
+        none.textContent = 'Select area…';
+    }
     select.appendChild(none);
     listAreas().forEach((area) => {
         const option = document.createElement('option');

@@ -8,7 +8,9 @@ const CONNECT_TIMEOUT_MS = 8000;
 function basicAuthHeader(username, password) {
     const user = String(username || '');
     const pass = String(password || '');
-    if (!user) {
+    // Vol 3 §3.2: BASIC Authorization with an administrator account. Do not send a
+    // username-only header (empty password) — that fails export when accounts exist.
+    if (!user || !pass) {
         return null;
     }
     return `Basic ${Buffer.from(`${user}:${pass}`, 'utf8').toString('base64')}`;
@@ -53,6 +55,8 @@ function fetchInfoCsv(settings, {
     const port = (settings && settings.httpPort) || DEFAULT_HTTP_PORT;
     const path = buildInfoPath(what, { foraddress, foraddess, fordevicecode, forarea, forscene });
     const auth = basicAuthHeader(settings && settings.username, settings && settings.password);
+    // Vol 3 §3.1: plain HTTP GET to /info?<params> with Content-Type: application/csv
+    // (jQuery examples use "application/csv; "; both are accepted — send the documented value).
     const headers = {
         Accept: 'text/csv, text/plain, */*',
         'Content-Type': 'application/csv',
@@ -79,14 +83,18 @@ function fetchInfoCsv(settings, {
                 });
                 response.on('end', () => {
                     if (response.statusCode !== 200) {
-                        reject(new Error(`Info service answered HTTP ${response.statusCode}.`));
+                        reject(new Error(
+                            `Info service GET ${path} answered HTTP ${response.statusCode}.`
+                        ));
                         return;
                     }
                     resolve(text);
                 });
             }
         );
-        request.on('timeout', () => request.destroy(new Error('Info service timed out.')));
+        request.on('timeout', () => request.destroy(new Error(
+            `Info service timed out (GET http://${host}:${port}${path}).`
+        )));
         request.on('error', reject);
         request.end();
     });

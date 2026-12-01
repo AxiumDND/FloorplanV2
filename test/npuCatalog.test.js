@@ -98,16 +98,20 @@ test('ensureNpuSceneCatalog loads Info levels from empty (Open → Add Scene pat
     assert.equal(getCatalogSource(), 'empty');
     assert.deepEqual(listAreas(), []);
 
+    let fetches = 0;
     const previousWindow = globalThis.window;
     globalThis.window = {
         myAPI: {
-            fetchNpuInfoLevels: async () => ({
-                success: true,
-                data: {
-                    areas: [{ number: 2, name: 'Lounge' }],
-                    scenes: [{ number: 21, name: 'Day', area: 2 }],
-                },
-            }),
+            fetchNpuInfoLevels: async () => {
+                fetches += 1;
+                return {
+                    success: true,
+                    data: {
+                        areas: [{ number: 2, name: 'Lounge' }],
+                        scenes: [{ number: 21, name: 'Day', area: 2 }],
+                    },
+                };
+            },
         },
     };
     try {
@@ -115,6 +119,13 @@ test('ensureNpuSceneCatalog loads Info levels from empty (Open → Add Scene pat
         assert.equal(result.ok, true);
         assert.equal(getCatalogSource(), 'live');
         assert.deepEqual(listAreas(), [{ number: 2, name: 'Lounge' }]);
+        // Already loaded live catalog is reused (scene editor waits on ensure, not empty flash).
+        const again = await ensureNpuSceneCatalog();
+        assert.equal(again.ok, true);
+        assert.equal(fetches, 1);
+        const forced = await ensureNpuSceneCatalog({}, { force: true });
+        assert.equal(forced.ok, true);
+        assert.equal(fetches, 2);
     } finally {
         if (previousWindow === undefined) {
             delete globalThis.window;

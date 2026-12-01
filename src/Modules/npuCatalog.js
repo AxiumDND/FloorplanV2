@@ -201,13 +201,21 @@ export async function refreshNpuSceneCatalog(filters = {}) {
 }
 
 /**
- * Fetch Info levels unless we are in the demo house catalog.
- * Always hits the NPU for `empty` / `live` so Open → Add Scene recovers after the
- * connect-while-still-demo race (catalog left empty with no areas).
+ * Ensure a live Info levels catalog is available (or demo).
+ * Reuses an already-loaded live catalog; otherwise fetches GET /info?what=levels.
  */
-export async function ensureNpuSceneCatalog(filters = {}) {
+export async function ensureNpuSceneCatalog(filters = {}, { force = false } = {}) {
     if (catalogSource === 'demo') {
         return { ok: true, source: 'demo' };
+    }
+    if (
+        !force
+        && catalogSource === 'live'
+        && catalogStatus.loaded
+        && !catalogStatus.error
+        && liveAreas.length > 0
+    ) {
+        return { ok: true, source: 'live' };
     }
     if (refreshInFlight) {
         return refreshInFlight;
