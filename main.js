@@ -35,6 +35,10 @@ function getDemoAssetsDir() {
     return path.join(__dirname, 'assets', 'demo');
 }
 
+function appWindowTitle() {
+    return `Mode Floorplan v${app.getVersion()}`;
+}
+
 protocol.registerSchemesAsPrivileged([
     {
         scheme: 'floorplan',
@@ -97,7 +101,7 @@ function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1100,
         height: 750,
-        title: 'Mode Floorplan',
+        title: appWindowTitle(),
         webPreferences: {
             preload: path.join(__dirname, 'src', 'Scripts', 'preload.js'),
             nodeIntegration: false,
@@ -108,7 +112,7 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, 'index.html'));
     mainWindow.on('page-title-updated', (event) => {
         event.preventDefault();
-        mainWindow.setTitle('Mode Floorplan');
+        mainWindow.setTitle(appWindowTitle());
     });
     mainWindow.on('closed', () => {
         mainWindow = null;
