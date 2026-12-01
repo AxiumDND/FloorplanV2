@@ -251,27 +251,30 @@
 }
 
 .plate-popup-btn {
-  --plate-btn-ink: #7fd7ff;
+  --plate-btn-ink: #e8eef6;
+  --plate-btn-pot: #3d7ee8;
+  --plate-demo-pot: #3d7ee8;
   container-type: size;
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 0 4px;
-  border: 1px solid rgba(0, 0, 0, 0.55);
+  padding: 2px 4px;
+  border: 1px solid rgba(0, 0, 0, 0.7);
   border-radius: var(--sgp-btn-radius);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, transparent 28%, transparent 72%, rgba(0, 0, 0, 0.35) 100%),
-    linear-gradient(180deg, #2a2d31 0%, #17191c 100%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, 0.45) 100%),
+    linear-gradient(180deg, #1a1c1e 0%, #0a0b0c 100%);
   color: var(--plate-btn-ink);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
     0 1px 1px rgba(0, 0, 0, 0.2);
   cursor: pointer;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  position: relative;
   text-align: center;
   overflow: hidden;
   transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.12s ease;
@@ -284,50 +287,47 @@
 .plate-popup-btn:active,
 .plate-popup-btn.is-pressed {
   transform: translateY(1px) scale(0.99);
-  filter: brightness(1.12);
+  filter: brightness(1.06);
   box-shadow:
-    inset 0 2px 3px rgba(0, 0, 0, 0.45),
-    0 0 0 1px color-mix(in srgb, var(--plate-btn-ink) 35%, transparent);
+    inset 0 2px 3px rgba(0, 0, 0, 0.55),
+    0 0 0 1px color-mix(in srgb, var(--plate-btn-pot) 40%, transparent);
 }
 
 .plate-popup-btn.is-held {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 0 0 2px color-mix(in srgb, var(--plate-btn-ink) 55%, transparent),
-    0 0 12px color-mix(in srgb, var(--plate-btn-ink) 35%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 2px color-mix(in srgb, var(--plate-btn-pot) 55%, transparent),
+    0 0 10px color-mix(in srgb, var(--plate-btn-pot) 30%, transparent);
 }
 
-/* Demo 10-btn keypad: blue idle faces, green while pressed/held */
+/* Demo 10-btn: black keys, blue pot idle → green pot while pressed/held */
 .plate-popup-btn.is-demo-keypad {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, 0.28) 100%),
-    linear-gradient(180deg, #3d7ee8 0%, #2a5fb8 100%);
-  border-color: rgba(12, 28, 64, 0.55);
-  color: #f4f7fb;
-  --plate-btn-ink: #f4f7fb;
-}
-
-.plate-popup-btn.is-demo-keypad:hover {
-  filter: brightness(1.06);
+  --plate-demo-pot: #3d7ee8;
+  --plate-btn-pot: var(--plate-demo-pot);
 }
 
 .plate-popup-btn.is-demo-keypad:active,
 .plate-popup-btn.is-demo-keypad.is-pressed,
 .plate-popup-btn.is-demo-keypad.is-held {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, 0.25) 100%),
-    linear-gradient(180deg, #3fbf6a 0%, #2f8f4d 100%);
-  border-color: rgba(10, 48, 24, 0.5);
+  --plate-demo-pot: #3fbf6a;
+  --plate-btn-pot: #3fbf6a;
   filter: none;
-  box-shadow:
-    inset 0 2px 3px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(95, 224, 138, 0.45),
-    0 0 12px rgba(63, 191, 106, 0.35);
+}
+
+.plate-popup-btn-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: 0;
+  line-height: 1;
+  margin-top: clamp(2px, 10cqh, 6px);
+  z-index: 1;
 }
 
 .plate-popup-btn-label {
   font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  font-size: clamp(0.55rem, 42cqh, 0.82rem);
+  font-size: clamp(0.5rem, 28cqh, 0.72rem);
   font-weight: 600;
   letter-spacing: 0.03em;
   line-height: 1;
@@ -335,9 +335,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow:
-    0 0 4px color-mix(in srgb, var(--plate-btn-ink) 70%, transparent),
-    0 0 10px color-mix(in srgb, var(--plate-btn-ink) 35%, transparent);
 }
 
 .plate-popup-btn-meta {
@@ -345,18 +342,36 @@
 }
 
 .plate-popup-btn-icon {
-  width: clamp(1rem, 55cqw, 1.55rem);
-  height: clamp(0.55rem, 38cqh, 0.85rem);
+  width: clamp(0.85rem, 48cqw, 1.35rem);
+  height: clamp(0.45rem, 22cqh, 0.7rem);
   display: block;
   flex: 0 0 auto;
   color: inherit;
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--plate-btn-ink) 65%, transparent));
 }
 
 .plate-popup-btn-icon svg {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+/* Centre pot carries On colour (BTNCOLR / demo blue→green) */
+.plate-popup-btn-pot {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translate(-50%, -50%);
+  width: clamp(7px, 28cqh, 14px);
+  height: clamp(7px, 28cqh, 14px);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.45), transparent 45%),
+    var(--plate-btn-pot);
+  box-shadow:
+    0 0 4px color-mix(in srgb, var(--plate-btn-pot) 75%, transparent),
+    0 0 9px color-mix(in srgb, var(--plate-btn-pot) 40%, transparent),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.35);
+  transition: background 0.12s ease, box-shadow 0.12s ease;
 }
 
 @media (max-width: 480px) {

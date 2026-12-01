@@ -109,6 +109,7 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
         paletteColour,
         paletteCssRgb,
         buttonLabelColour,
+        buttonPotColour,
         buttonDisplayName,
         demoButtonFaces,
         plateColumnLayout,
@@ -118,10 +119,11 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
     assert.equal(paletteColour(0).hex, '#111418');
     assert.deepEqual(paletteColour(3).rgb, { r: 63, g: 191, b: 106 });
     assert.equal(paletteCssRgb(3), 'rgb(63, 191, 106)');
-    // On-colour drives the backlit legend on charcoal SGP faces.
-    assert.equal(buttonLabelColour(1), '#f4f7fb');
-    assert.equal(buttonLabelColour(6), '#2ec4c7');
-    assert.equal(buttonLabelColour(0), '#7fd7ff');
+    // Captions stay light on black keys; On colour is the centre pot.
+    assert.equal(buttonLabelColour(1), '#e8eef6');
+    assert.equal(buttonLabelColour(6), '#e8eef6');
+    assert.equal(buttonPotColour(6), 'rgb(46, 196, 199)');
+    assert.equal(buttonPotColour(4), 'rgb(61, 126, 232)');
     assert.equal(buttonDisplayName({ text: 'Day', name: 'Style' }, 1), 'Day');
     assert.equal(buttonDisplayName({ text: '', name: 'Style' }, 1), 'Style');
     assert.equal(buttonDisplayName({}, 4), 'Button 4');

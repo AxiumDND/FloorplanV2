@@ -153,16 +153,16 @@ export function paletteCssRgb(code) {
 }
 
 /**
- * SGP-style plates keep charcoal button faces; NPU on-colour drives the
- * backlit legend (cyan in the reference photo when palette is Blue/Cyan).
+ * Legend ink on black SGP keys stays light; NPU on-colour is carried by the
+ * centre pot (use paletteCssRgb / --plate-btn-pot), not the caption colour.
  */
-export function buttonLabelColour(paletteCode) {
-    const entry = paletteColour(paletteCode);
-    // Black / off still needs a readable legend on charcoal.
-    if (entry.code === 0) {
-        return '#7fd7ff';
-    }
-    return entry.hex;
+export function buttonLabelColour(_paletteCode) {
+    return '#e8eef6';
+}
+
+/** CSS colour for the centre pot (On colour / BTNCOLR). */
+export function buttonPotColour(paletteCode) {
+    return paletteCssRgb(paletteCode);
 }
 
 /**

@@ -23,6 +23,7 @@ import {
     PLATE_LAYOUTS,
     buttonDisplayName,
     buttonLabelColour,
+    buttonPotColour,
     colourQuery,
     demoButtonFaces,
     describePlate,
@@ -461,12 +462,16 @@ function plateIconSvg(layoutId, plateId = '0') {
     const gradId = `sgp-sheen-${String(plateId).replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
     const keys = [];
+    const paintKey = (x, y) => {
+        keys.push(`<rect x="${x}" y="${y}" width="${keyW}" height="${keyH}" rx="0.4" fill="#0a0b0c"/>`);
+        keys.push(`<circle cx="${x + keyW / 2}" cy="${y + keyH / 2}" r="0.55" fill="#3d7ee8"/>`);
+    };
     leftSlots.forEach((btn, index) => {
         if (!leftActive.has(btn)) {
             return;
         }
         const [x, y] = leftKeys[index];
-        keys.push(`<rect x="${x}" y="${y}" width="${keyW}" height="${keyH}" rx="0.4" fill="#1a1c1e"/>`);
+        paintKey(x, y);
     });
     if (showRight) {
         rightSlots.forEach((btn, index) => {
@@ -474,7 +479,7 @@ function plateIconSvg(layoutId, plateId = '0') {
                 return;
             }
             const [x, y] = rightKeys[index];
-            keys.push(`<rect x="${x}" y="${y}" width="${keyW}" height="${keyH}" rx="0.4" fill="#1a1c1e"/>`);
+            paintKey(x, y);
         });
     }
 
@@ -725,9 +730,12 @@ function applyFaceToButtonElement(button, info) {
     const caption = buttonDisplayName(info, info.btn);
     const demoKeypad = info.demoKeypad === true || button.classList.contains('is-demo-keypad');
     button.classList.toggle('is-demo-keypad', demoKeypad);
-    // Demo 10-btn keypad: blue faces / light legends; NPU plates keep RGB legend colour.
-    const ink = demoKeypad ? '#f4f7fb' : buttonLabelColour(info.colour);
-    button.style.setProperty('--plate-btn-ink', ink);
+    // Black keys; On colour lives in the centre pot. Demo keypad: blue pot, green when pressed.
+    button.style.setProperty('--plate-btn-ink', buttonLabelColour(info.colour));
+    button.style.setProperty(
+        '--plate-btn-pot',
+        demoKeypad ? 'var(--plate-demo-pot, #3d7ee8)' : buttonPotColour(info.colour)
+    );
     const label = button.querySelector('.plate-popup-btn-label');
     const icon = button.querySelector('.plate-popup-btn-icon');
     if (shouldUseFilmIcon(info, caption)) {
@@ -910,8 +918,11 @@ function buildPlatePopupSlot(plate, btn, faces, { empty = false } = {}) {
     button.className = 'plate-popup-btn';
     button.dataset.btn = String(btn);
     button.innerHTML = `
-        <span class="plate-popup-btn-label"></span>
-        <span class="plate-popup-btn-icon" hidden></span>
+        <span class="plate-popup-btn-caption">
+            <span class="plate-popup-btn-label"></span>
+            <span class="plate-popup-btn-icon" hidden></span>
+        </span>
+        <span class="plate-popup-btn-pot" aria-hidden="true"></span>
     `;
     applyFaceToButtonElement(button, info);
     bindPlatePopupButton(plate, btn, button);
