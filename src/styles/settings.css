@@ -406,6 +406,13 @@
   font: inherit;
 }
 
+/* display:block above beats the UA [hidden] rule — keep hidden fields actually hidden. */
+.connection-modal input[hidden],
+.connection-modal select[hidden],
+.connection-modal label[hidden] {
+  display: none !important;
+}
+
 .connection-modal select option {
   background-color: #1a212b;
   color: #e8eef6;

@@ -159,7 +159,8 @@ export function bindLightEditor() {
     const moduleSelect = document.getElementById('edit-light-module-select');
     moduleSelect.addEventListener('change', () => {
         if (moduleSelect.value === MANUAL_MODULE_VALUE) {
-            openManualModuleModal();
+            // Select value is already __manual__; seed from the light / prior manual override.
+            openManualModuleModal(seedForManualModal());
             return;
         }
         manualModuleSelection = null;
@@ -219,7 +220,12 @@ export function bindLightEditor() {
 
         const channel = readChannelEditorValue() || '0';
         const options = resolveChannelOptions(deviceId, address);
-        if (options && deviceId && channel !== '0' && !options.some((item) => item.value === channel)) {
+        if (
+            options
+            && deviceId
+            && channel !== '0'
+            && !options.some((item) => channelValuesMatch(item.value, channel))
+        ) {
             window.alert(channelSelectPrompt(deviceId));
             document.getElementById('edit-light-channel-select').focus();
             return;
@@ -829,6 +835,18 @@ function syncModuleHint() {
     hint.textContent = '';
 }
 
+function channelValuesMatch(a, b) {
+    const left = String(a ?? '').trim();
+    const right = String(b ?? '').trim();
+    if (!left || !right) {
+        return left === right;
+    }
+    if (/^\d+$/.test(left) && /^\d+$/.test(right)) {
+        return Number(left) === Number(right);
+    }
+    return left.toLowerCase() === right.toLowerCase();
+}
+
 function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
     const select = document.getElementById('edit-light-channel-select');
     if (!select) {
@@ -848,17 +866,20 @@ function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
         select.appendChild(option);
     });
 
-    // Preserve a current value even when it is not in the catalog list (e.g. mid-edit).
     const current = String(currentValue || '');
-    if (current && !options.some((item) => item.value === current)) {
+    const matched = options.find((item) => channelValuesMatch(item.value, current));
+    if (matched) {
+        select.value = matched.value;
+    } else if (current) {
+        // Preserve a current value even when it is not in the catalog list (e.g. mid-edit).
         const orphan = document.createElement('option');
         orphan.value = current;
         orphan.textContent = `Current (${current})`;
         select.appendChild(orphan);
+        select.value = current;
+    } else {
+        select.value = '';
     }
-    select.value = current && [...select.options].some((option) => option.value === current)
-        ? current
-        : '';
     select.disabled = !deviceId;
 }
 
@@ -882,20 +903,38 @@ function ensureManualDeviceIdOptions() {
     select.dataset.ready = 'true';
 }
 
+function seedForManualModal() {
+    if (manualModuleSelection) {
+        return {
+            addr: manualModuleSelection.addr,
+            deviceId: manualModuleSelection.devcode,
+            channel: manualModuleSelection.channel || readChannelEditorValue(),
+        };
+    }
+    if (editingLight) {
+        return {
+            addr: editingLight.dataset.module,
+            deviceId: editingLight.dataset.deviceId,
+            channel: readChannelEditorValue() || editingLight.dataset.channel || '',
+        };
+    }
+    return {
+        channel: readChannelEditorValue(),
+    };
+}
+
 function openManualModuleModal(seed = null) {
     ensureManualDeviceIdOptions();
-    const binding = seed || readEditorModuleBinding() || manualModuleSelection || {};
+    const binding = seed || readEditorModuleBinding() || seedForManualModal();
     const addressInput = document.getElementById('manual-light-module');
     const deviceSelect = document.getElementById('manual-light-device-id');
     addressInput.value = formatAddress(binding.addr) || (binding.addr ? String(binding.addr) : '');
     const deviceId = String(binding.deviceId ?? binding.devcode ?? '').trim();
     deviceSelect.value = deviceId && isKnownDeviceCode(deviceId) ? String(Number(deviceId)) : '';
-    syncManualChannelField(
-        deviceSelect.value,
-        seed && seed.channel != null
-            ? seed.channel
-            : (readChannelEditorValue() || (manualModuleSelection && manualModuleSelection.channel) || '')
-    );
+    const channelSeed = binding.channel != null && binding.channel !== ''
+        ? binding.channel
+        : (readChannelEditorValue() || '');
+    syncManualChannelField(deviceSelect.value, channelSeed);
     setLightManualModalOpen(true);
 }
 
@@ -940,7 +979,7 @@ function applyManualModuleModal() {
     }
     const channel = readManualChannelValue();
     const options = resolveChannelOptions(deviceId, address);
-    if (options && channel && !options.some((item) => item.value === channel)) {
+    if (options && channel && !options.some((item) => channelValuesMatch(item.value, channel))) {
         window.alert(channelSelectPrompt(deviceId));
         const channelSelect = document.getElementById('manual-light-channel-select');
         if (channelSelect && !channelSelect.hidden) {
@@ -1011,8 +1050,8 @@ function syncManualChannelField(deviceId, currentValue = '') {
         option.textContent = item.label;
         select.appendChild(option);
     });
-    const match = options.some((item) => item.value === String(currentValue || ''));
-    select.value = match ? String(currentValue) : '';
+    const matched = options.find((item) => channelValuesMatch(item.value, currentValue));
+    select.value = matched ? matched.value : '';
     select.hidden = false;
     if (selectLabel) {
         selectLabel.hidden = false;
