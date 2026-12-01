@@ -388,10 +388,13 @@ function defaultState() {
             { id: 2, floor: 2, x: 78, y: 76, name: 'Ground floor', target: '1' },
         ],
         plates: [
-            // Hall corridor — 5-btn SGP; Master bedside — 2-btn.
-            { id: 1, floor: 1, x: 44, y: 58, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
-            { id: 2, floor: 1, x: 28, y: 62, name: 'Living plate', address: '012', deviceId: '2', area: '3', layout: '7' },
-            { id: 3, floor: 2, x: 12, y: 36, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '2' },
+            // At least one plate per floor; layouts 2/5/7/10 for popup testing.
+            // Ground — Kitchen entry wall (2) and Hall corridor (5).
+            { id: 1, floor: 1, x: 34, y: 28, name: 'Kitchen plate', address: '012', deviceId: '2', area: '1', layout: '2' },
+            { id: 2, floor: 1, x: 44, y: 58, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
+            // First — Master bedside (7) and Landing wall (10).
+            { id: 3, floor: 2, x: 12, y: 36, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '7' },
+            { id: 4, floor: 2, x: 48, y: 52, name: 'Landing plate', address: '013', deviceId: '2', area: '10', layout: '10' },
         ],
     };
 }

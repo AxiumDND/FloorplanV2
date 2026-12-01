@@ -328,7 +328,8 @@ AREA,9,Bedroom 3
 AREA,10,Landing
 PLATE,10,2,4,Hall plate
 PLATE,11,2,6,Master bedside plate
-PLATE,12,2,3,Living plate
+PLATE,12,2,1,Kitchen plate
+PLATE,13,2,10,Landing plate
 MODULE,1,12,1,Ground floor dimmer
 MODULE,2,12,6,First floor dimmer
 MODULE,3,15,6,Master colour IO

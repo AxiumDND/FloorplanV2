@@ -109,5 +109,6 @@ test('useDemoNamesCatalog installs modules for demo light addresses', async () =
     assert.ok(listCachedCircuits({ addr: 1, deviceCode: 12 }).length >= 8);
     assert.ok(listCachedCircuits({ addr: 3, deviceCode: 15 }).some((c) => c.family === 'DMX'));
     assert.ok(listCachedPlates().some((plate) => plate.addr === 10 && plate.name === 'Hall plate'));
+    assert.ok(listCachedPlates().some((plate) => plate.addr === 13 && plate.name === 'Landing plate'));
     clearCachedCatalog();
 });
