@@ -253,11 +253,12 @@ function defaultState() {
         ],
         scenes: [
             // Hall / landing stacks — area 4 = Hall, area 10 = Landing (fake NPU catalog).
-            { id: 1, floor: 1, x: 63, y: 48, name: 'Evening', area: '4', scene: '42' },
-            { id: 2, floor: 1, x: 63, y: 64, name: 'Off', area: '4', scene: '44' },
-            { id: 3, floor: 1, x: 63, y: 56, name: 'Day', area: '4', scene: '41' },
-            { id: 4, floor: 2, x: 50, y: 54, name: 'Night', area: '10', scene: '103' },
-            { id: 5, floor: 2, x: 50, y: 62, name: 'Off', area: '10', scene: '104' },
+            // Open corridor floor left of stairs, clear of Entrance hall / Landing/hall labels.
+            { id: 1, floor: 1, x: 56, y: 45, name: 'Evening', area: '4', scene: '42' },
+            { id: 2, floor: 1, x: 56, y: 61, name: 'Off', area: '4', scene: '44' },
+            { id: 3, floor: 1, x: 56, y: 53, name: 'Day', area: '4', scene: '41' },
+            { id: 4, floor: 2, x: 58, y: 48, name: 'Night', area: '10', scene: '103' },
+            { id: 5, floor: 2, x: 58, y: 56, name: 'Off', area: '10', scene: '104' },
         ],
         pages: [
             // Bottom of stairs / lower landing — stays on-plan via floor-stage.

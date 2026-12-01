@@ -70,6 +70,82 @@ export function buildSceneAreaGroups(buttons) {
     return [...groups.values()];
 }
 
+/**
+ * Ids that should move together when `dragged` is dragged.
+ * Shared area boxes move as one unit; solo / unassigned scenes move alone.
+ */
+export function peerIdsForSceneDrag(dragged, buttons) {
+    if (!dragged) {
+        return [];
+    }
+    const key = sceneAreaGroupKey(dragged);
+    if (!key) {
+        return [dragged.id];
+    }
+    return (buttons || [])
+        .filter((button) => sceneAreaGroupKey(button) === key)
+        .map((button) => button.id);
+}
+
+/**
+ * Clamp a percent-axis delta so every start position stays within [min, max].
+ * Preserves relative spacing for group moves.
+ */
+export function clampGroupAxisDelta(startPositions, delta, min = 0, max = 100) {
+    if (!Array.isArray(startPositions) || !startPositions.length) {
+        return 0;
+    }
+    let lower = -Infinity;
+    let upper = Infinity;
+    startPositions.forEach((position) => {
+        const value = Number(position);
+        if (!Number.isFinite(value)) {
+            return;
+        }
+        lower = Math.max(lower, min - value);
+        upper = Math.min(upper, max - value);
+    });
+    if (!Number.isFinite(lower) || !Number.isFinite(upper) || lower > upper) {
+        return 0;
+    }
+    const amount = Number(delta);
+    if (!Number.isFinite(amount)) {
+        return 0;
+    }
+    return Math.min(upper, Math.max(lower, amount));
+}
+
+export function descriptorFromSceneElement(element) {
+    if (!element || !element.dataset) {
+        return null;
+    }
+    return {
+        id: element.dataset.id,
+        floor: element.dataset.floor,
+        area: element.dataset.area,
+        groupByArea: element.dataset.groupByArea !== 'false',
+    };
+}
+
+/**
+ * DOM peers on the same floor stage that share the dragged scene's area box.
+ */
+export function collectSceneDragPeers(draggedElement, stage = null) {
+    if (!draggedElement) {
+        return [];
+    }
+    const parent = stage || draggedElement.parentElement;
+    if (!parent || typeof parent.querySelectorAll !== 'function') {
+        return [draggedElement];
+    }
+    const stageButtons = [...parent.querySelectorAll(':scope > .scene-button')];
+    const descriptors = stageButtons.map((element) => descriptorFromSceneElement(element));
+    const peerIds = new Set(
+        peerIdsForSceneDrag(descriptorFromSceneElement(draggedElement), descriptors).map(String),
+    );
+    return stageButtons.filter((element) => peerIds.has(String(element.dataset.id)));
+}
+
 export function clearSceneAreaBoxes(root = document) {
     if (!root || typeof root.querySelectorAll !== 'function') {
         return;
