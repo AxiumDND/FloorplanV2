@@ -25,13 +25,17 @@ test('formatPlateAddress and describePlate use three-digit MBus addresses', asyn
     assert.match(describePlate({ address: '010', deviceId: '2', layout: '5' }), /5 button/);
 });
 
-test('queries and short-press command follow gateway syntax', async () => {
+test('queries and short/hold press commands follow gateway syntax', async () => {
     const {
         styleQuery,
         colourQuery,
         textQuery,
         statusQuery,
         shortPressCommand,
+        holdPressCommand,
+        pressOnCommand,
+        holdOnCommand,
+        releaseCommand,
         pressCommand,
         BUTTON_EVENTS,
     } = await loadPlate();
@@ -41,9 +45,18 @@ test('queries and short-press command follow gateway syntax', async () => {
     assert.equal(textQuery(plate), '?BTNTEXT,10,2,ALL;');
     assert.equal(statusQuery(plate), '?BTN,10,2,ALL;');
     assert.equal(pressCommand(plate, 9, BUTTON_EVENTS.PRESS_ON), '$BTNSTATE,10,2,9,1;');
+    assert.equal(pressCommand(plate, 9, BUTTON_EVENTS.HOLD_OFF), '$BTNSTATE,10,2,9,6;');
+    assert.equal(pressOnCommand(plate, 9), '$BTNSTATE,10,2,9,1;');
+    assert.equal(holdOnCommand(plate, 9), '$BTNSTATE,10,2,9,2;');
+    assert.equal(releaseCommand(plate, 9, { held: false }), '$BTNSTATE,10,2,9,5;$BTNSTATE,10,2,9,0;');
+    assert.equal(releaseCommand(plate, 9, { held: true }), '$BTNSTATE,10,2,9,6;$BTNSTATE,10,2,9,0;');
     assert.equal(
         shortPressCommand(plate, 9),
         '$BTNSTATE,10,2,9,1;$BTNSTATE,10,2,9,5;$BTNSTATE,10,2,9,0;'
+    );
+    assert.equal(
+        holdPressCommand(plate, 9),
+        '$BTNSTATE,10,2,9,1;$BTNSTATE,10,2,9,2;$BTNSTATE,10,2,9,6;$BTNSTATE,10,2,9,0;'
     );
 });
 
@@ -91,12 +104,23 @@ test('parsePlateMessage understands BTNCOLR, BTNTEXT, BTNSTYLE and PLATENAME', a
     );
 });
 
-test('paletteColour maps documented eDIN button palette entries', async () => {
-    const { paletteColour, buttonLabelColour, demoButtonFaces } = await loadPlate();
+test('paletteColour maps documented eDIN button palette entries to RGB', async () => {
+    const {
+        paletteColour,
+        paletteCssRgb,
+        buttonLabelColour,
+        buttonDisplayName,
+        demoButtonFaces,
+    } = await loadPlate();
     assert.equal(paletteColour(3).name, 'Green');
     assert.equal(paletteColour(0).hex, '#111418');
+    assert.deepEqual(paletteColour(3).rgb, { r: 63, g: 191, b: 106 });
+    assert.equal(paletteCssRgb(3), 'rgb(63, 191, 106)');
     assert.equal(buttonLabelColour(1), '#12161c');
     assert.equal(buttonLabelColour(0), '#f4f7fb');
+    assert.equal(buttonDisplayName({ text: 'Day', name: 'Style' }, 1), 'Day');
+    assert.equal(buttonDisplayName({ text: '', name: 'Style' }, 1), 'Style');
+    assert.equal(buttonDisplayName({}, 4), 'Button 4');
     const demo = demoButtonFaces({ layout: '2' });
     assert.equal(demo.length, 2);
     assert.equal(demo[0].btn, 1);

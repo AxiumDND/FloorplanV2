@@ -17,24 +17,28 @@ import {
     useDemoNamesCatalog,
 } from './npuInfoNames.js';
 import {
+    BUTTON_HOLD_MS,
     ENABLE_DISPLAY_EVENTS,
     PLATE_DEVICE_CODES,
     PLATE_GRID_SLOTS,
     PLATE_LAYOUTS,
+    buttonDisplayName,
     buttonLabelColour,
     colourQuery,
     demoButtonFaces,
     describePlate,
     formatPlateAddress,
+    holdOnCommand,
     layoutButtons,
     layoutLabel,
     normalizePlateLayout,
-    paletteColour,
+    paletteCssRgb,
     parsePlateMessage,
     plateAddress,
     plateDeviceCode,
+    pressOnCommand,
+    releaseCommand,
     reportMatchesPlate,
-    shortPressCommand,
     statusQuery,
     styleQuery,
     textQuery,
@@ -43,6 +47,8 @@ import {
 let editingPlate = null;
 let platePopup = null;
 let popupPlate = null;
+/** @type {{ plate: HTMLElement, btn: number, held: boolean, timer: ReturnType<typeof setTimeout>|null }|null} */
+let activeButtonPress = null;
 /** @type {Map<string, { name: string, text: string, colour: number }>} */
 const buttonFaceCache = new Map();
 
@@ -242,6 +248,7 @@ function resyncPlateFaces() {
     }
     const queries = [];
     document.querySelectorAll('.wall-plate').forEach((plate) => {
+        // BTNTEXT + BTNCOLR via ?BTN; BTNSTYLE kept as name fallback only.
         const status = statusQuery(plate.dataset);
         const style = styleQuery(plate.dataset);
         if (status) {
@@ -263,15 +270,22 @@ function applyPlateReport(report) {
     if (report.type === 'colour' && report.btn != null) {
         writeFace(report.addr, report.devcode, report.btn, { colour: report.colour });
     } else if (report.type === 'text' && report.btn != null) {
+        // BTNTEXT is the button name.
         writeFace(report.addr, report.devcode, report.btn, { text: report.text || '' });
     } else if (report.type === 'style' && report.btn != null) {
+        // Keep BTNSTYLE as fallback caption when BTNTEXT is blank.
         writeFace(report.addr, report.devcode, report.btn, { name: report.name || '' });
     } else {
         return;
     }
 
     if (popupPlate && reportMatchesPlate(popupPlate.dataset, report)) {
-        renderPlatePopupButtons(popupPlate);
+        // Avoid tearing down buttons mid press/hold.
+        if (activeButtonPress) {
+            refreshPlatePopupFaceStyles(popupPlate);
+        } else {
+            renderPlatePopupButtons(popupPlate);
+        }
     }
 }
 
@@ -280,10 +294,10 @@ function queryPlateFaces(plate) {
         return;
     }
     const status = statusQuery(plate.dataset);
-    const style = styleQuery(plate.dataset);
     const colour = colourQuery(plate.dataset);
     const text = textQuery(plate.dataset);
-    const command = [status, style, colour, text].filter(Boolean).join('');
+    const style = styleQuery(plate.dataset);
+    const command = [status, colour, text, style].filter(Boolean).join('');
     if (command) {
         window.myAPI.sendCommand(command);
     }
@@ -631,16 +645,166 @@ function facesForPlate(plate) {
     });
 }
 
-function buttonCaption(face) {
-    const text = String(face.text || '').trim();
-    const name = String(face.name || '').trim();
-    return text || name || `Button ${face.btn}`;
+function applyFaceToButtonElement(button, info) {
+    const caption = buttonDisplayName(info, info.btn);
+    const fill = paletteCssRgb(info.colour);
+    button.style.setProperty('--plate-btn-fill', fill);
+    button.style.setProperty('--plate-btn-ink', buttonLabelColour(info.colour));
+    const label = button.querySelector('.plate-popup-btn-label');
+    if (label) {
+        label.textContent = caption;
+    }
+    button.title = `${caption} (button ${info.btn}) — press or hold`;
+}
+
+function refreshPlatePopupFaceStyles(plate) {
+    if (!platePopup) {
+        return;
+    }
+    const faces = new Map(facesForPlate(plate).map((item) => [item.btn, item]));
+    platePopup.querySelectorAll('.plate-popup-btn').forEach((button) => {
+        const btn = Number(button.dataset.btn);
+        const info = faces.get(btn) || { btn, name: '', text: '', colour: 9 };
+        applyFaceToButtonElement(button, info);
+    });
+}
+
+function clearActiveButtonPress() {
+    if (activeButtonPress && activeButtonPress.timer) {
+        clearTimeout(activeButtonPress.timer);
+    }
+    activeButtonPress = null;
+}
+
+function sendPlateCommand(command) {
+    if (!command) {
+        return false;
+    }
+    window.myAPI.sendCommand(command);
+    return true;
+}
+
+function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
+    if (activeButtonPress) {
+        return;
+    }
+    if (typeof buttonEl.setPointerCapture === 'function' && pointerId != null) {
+        try {
+            buttonEl.setPointerCapture(pointerId);
+        } catch {
+            // Some browsers reject capture if the pointer already ended.
+        }
+    }
+    buttonEl.classList.add('is-pressed');
+
+    if (isDemoMode()) {
+        activeButtonPress = { plate, btn, held: false, timer: null, demo: true };
+        activeButtonPress.timer = setTimeout(() => {
+            if (!activeButtonPress || activeButtonPress.btn !== btn) {
+                return;
+            }
+            activeButtonPress.held = true;
+            buttonEl.classList.add('is-held');
+            setPopupStatus(`Demo hold · button ${btn}`, 'ok');
+        }, BUTTON_HOLD_MS);
+        setPopupStatus(`Demo press · button ${btn}`, 'ok');
+        return;
+    }
+
+    const press = pressOnCommand(plate.dataset, btn);
+    if (!sendPlateCommand(press)) {
+        buttonEl.classList.remove('is-pressed');
+        setPopupStatus('Plate address is not assigned.', 'error');
+        return;
+    }
+
+    activeButtonPress = { plate, btn, held: false, timer: null, demo: false };
+    activeButtonPress.timer = setTimeout(() => {
+        if (!activeButtonPress || activeButtonPress.btn !== btn || activeButtonPress.held) {
+            return;
+        }
+        if (sendPlateCommand(holdOnCommand(plate.dataset, btn))) {
+            activeButtonPress.held = true;
+            buttonEl.classList.add('is-held');
+            setPopupStatus(`Holding button ${btn}`, 'ok');
+        }
+    }, BUTTON_HOLD_MS);
+    setPopupStatus(`Pressed button ${btn}`, 'ok');
+}
+
+function endPlateButtonPress(plate, btn, buttonEl) {
+    const active = activeButtonPress;
+    if (!active || active.btn !== btn || active.plate !== plate) {
+        buttonEl.classList.remove('is-pressed', 'is-held');
+        return;
+    }
+    if (active.timer) {
+        clearTimeout(active.timer);
+        active.timer = null;
+    }
+    const held = active.held === true;
+    activeButtonPress = null;
+    buttonEl.classList.remove('is-pressed', 'is-held');
+
+    if (active.demo) {
+        setPopupStatus(
+            held ? `Demo hold & release · button ${btn}` : `Demo short press · button ${btn}`,
+            'ok'
+        );
+        return;
+    }
+
+    if (sendPlateCommand(releaseCommand(plate.dataset, btn, { held }))) {
+        setPopupStatus(
+            held ? `Hold & release · button ${btn}` : `Short press · button ${btn}`,
+            'ok'
+        );
+    }
+}
+
+function bindPlatePopupButton(plate, btn, button) {
+    button.addEventListener('pointerdown', (event) => {
+        if (event.button != null && event.button !== 0) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        beginPlateButtonPress(plate, btn, button, event.pointerId);
+    });
+    button.addEventListener('pointerup', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        endPlateButtonPress(plate, btn, button);
+    });
+    button.addEventListener('pointercancel', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        endPlateButtonPress(plate, btn, button);
+    });
+    button.addEventListener('lostpointercapture', () => {
+        if (activeButtonPress && activeButtonPress.btn === btn) {
+            endPlateButtonPress(plate, btn, button);
+        }
+    });
+    // Keyboard: Enter/Space = short press (down + immediate short release).
+    button.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') {
+            return;
+        }
+        event.preventDefault();
+        if (activeButtonPress) {
+            return;
+        }
+        beginPlateButtonPress(plate, btn, button, null);
+        endPlateButtonPress(plate, btn, button);
+    });
 }
 
 function renderPlatePopupButtons(plate) {
     if (!platePopup) {
         return;
     }
+    clearActiveButtonPress();
     const face = platePopup.querySelector('.plate-popup-face');
     face.innerHTML = '';
     face.dataset.layout = normalizePlateLayout(plate.dataset.layout);
@@ -656,45 +820,24 @@ function renderPlatePopupButtons(plate) {
             return;
         }
         const info = faces.get(btn) || { btn, name: '', text: '', colour: 9 };
-        const colour = paletteColour(info.colour);
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'plate-popup-btn';
         button.dataset.btn = String(btn);
-        button.style.setProperty('--plate-btn-fill', colour.hex);
-        button.style.setProperty('--plate-btn-ink', buttonLabelColour(colour.code));
         button.innerHTML = `
             <span class="plate-popup-btn-label"></span>
             <span class="plate-popup-btn-meta">B${String(btn).padStart(2, '0')}</span>
         `;
-        button.querySelector('.plate-popup-btn-label').textContent = buttonCaption(info);
-        button.title = `${buttonCaption(info)} (button ${btn})`;
-        button.addEventListener('click', (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            activatePlateButton(plate, btn);
-        });
+        applyFaceToButtonElement(button, info);
+        bindPlatePopupButton(plate, btn, button);
         slot.appendChild(button);
         face.appendChild(slot);
     });
 }
 
-function activatePlateButton(plate, btn) {
-    if (isDemoMode()) {
-        setPopupStatus(`Demo press · button ${btn}`, 'ok');
-        return;
-    }
-    const command = shortPressCommand(plate.dataset, btn);
-    if (!command) {
-        setPopupStatus('Plate address is not assigned.', 'error');
-        return;
-    }
-    window.myAPI.sendCommand(command);
-    setPopupStatus(`Pressed button ${btn}`, 'ok');
-}
-
 function openPlatePopup(plate) {
     closePlateEditor();
+    clearActiveButtonPress();
     const popup = ensurePlatePopup();
     popupPlate = plate;
     popup.querySelector('.plate-popup-title').textContent = plate.dataset.name || 'Wall plate';
@@ -703,22 +846,22 @@ function openPlatePopup(plate) {
         describePlate(plate.dataset),
         area ? (area.name || `Area ${area.number}`) : '',
     ].filter(Boolean).join(' · ');
-    setPopupStatus(isDemoMode() ? 'Demo colours and names' : 'Loading button colours…');
+    setPopupStatus(isDemoMode() ? 'Demo on-colours (RGB) and BTNTEXT names' : 'Loading button colours…');
     renderPlatePopupButtons(plate);
     popup.hidden = false;
     queryPlateFaces(plate);
-    // After a short wait, clear the loading line if faces arrived (or keep demo note).
     window.setTimeout(() => {
         if (popupPlate !== plate || !platePopup || platePopup.hidden) {
             return;
         }
         if (!isDemoMode()) {
-            setPopupStatus('Tap a button to press it on the NPU');
+            setPopupStatus('Press for short press · hold for hold & release');
         }
     }, 600);
 }
 
 export function closePlatePopup() {
+    clearActiveButtonPress();
     popupPlate = null;
     if (!platePopup) {
         return;

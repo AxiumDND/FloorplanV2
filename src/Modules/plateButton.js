@@ -1,10 +1,10 @@
 // Wall plate on the plan: MBus addr + device code, layout (2/5/7/10), live button
 // colours/names from the gateway. Documented messages (Vol 1 §6.4 / §7.4, Vol 2 EVTDIS):
 //   ?PLATENAMES / !PLATENAME     discovery (addr, style, area, name)
-//   ?BTNSTYLE / !BTNSTYLE        configured button names (+ icon/style)
-//   ?BTNCOLR / !BTNCOLR          LED palette colour (also via ?BTN)
-//   ?BTNTEXT / !BTNTEXT          runtime button text (LCD; also via ?BTN)
-//   $BTNSTATE                    inject Press-on / Short-press / Release-off
+//   ?BTNCOLR / !BTNCOLR          on-colour palette index → UI RGB (also via ?BTN)
+//   ?BTNTEXT / !BTNTEXT          button name (also via ?BTN / EVTDIS)
+//   ?BTNSTYLE / !BTNSTYLE        optional name fallback when BTNTEXT is blank
+//   $BTNSTATE                    Press-on / Short-press / Hold-on / Hold-off / Release-off
 //   $EVTDIS,1;                   plate display events (!BTNCOLR / !BTNTEXT)
 
 export const ENABLE_DISPLAY_EVENTS = '$EVTDIS,1;';
@@ -29,6 +29,11 @@ export const BUTTON_EVENTS = {
     SHORT_PRESS: 5,
     HOLD_OFF: 6,
 };
+
+/** Pointer hold threshold before injecting Hold-on (Vol 1 short vs long press). */
+export const BUTTON_HOLD_MS = 500;
+
+const BUTTON_EVENT_CODES = new Set(Object.values(BUTTON_EVENTS));
 
 // Vol 1 “eDIN Button Palette Colours”.
 export const BUTTON_PALETTE = [
@@ -111,13 +116,39 @@ export function describePlate(plate) {
 export function paletteColour(code) {
     const number = Number(code);
     if (!Number.isInteger(number) || number < 0) {
-        return PALETTE_BY_CODE.get(0);
+        return withRgb(PALETTE_BY_CODE.get(0));
     }
-    return PALETTE_BY_CODE.get(number) || {
+    return withRgb(PALETTE_BY_CODE.get(number) || {
         code: number,
         name: `Colour ${number}`,
         hex: '#5a6570',
+    });
+}
+
+function withRgb(entry) {
+    if (!entry) {
+        return { code: 0, name: 'Black', hex: '#111418', rgb: { r: 17, g: 20, b: 24 } };
+    }
+    return { ...entry, rgb: hexToRgb(entry.hex) };
+}
+
+function hexToRgb(hex) {
+    const text = String(hex || '').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(text)) {
+        return { r: 90, g: 101, b: 112 };
+    }
+    const value = Number.parseInt(text, 16);
+    return {
+        r: (value >> 16) & 255,
+        g: (value >> 8) & 255,
+        b: value & 255,
     };
+}
+
+/** NPU on-colour as CSS `rgb(r, g, b)` for button faces. */
+export function paletteCssRgb(code) {
+    const { r, g, b } = paletteColour(code).rgb;
+    return `rgb(${r}, ${g}, ${b})`;
 }
 
 export function buttonLabelColour(paletteCode) {
@@ -125,6 +156,20 @@ export function buttonLabelColour(paletteCode) {
     // Dark LED faces need light labels; bright faces need dark text.
     const darkFace = new Set([0, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16]);
     return darkFace.has(entry.code) ? '#f4f7fb' : '#12161c';
+}
+
+/** Prefer BTNTEXT; fall back to BTNSTYLE name when text is blank. */
+export function buttonDisplayName(face, btnNum) {
+    const text = String((face && face.text) || '').trim();
+    if (text) {
+        return text;
+    }
+    const styleName = String((face && face.name) || '').trim();
+    if (styleName) {
+        return styleName;
+    }
+    const btn = Number(btnNum ?? (face && face.btn));
+    return Number.isInteger(btn) && btn > 0 ? `Button ${btn}` : 'Button';
 }
 
 export function styleQuery(plate) {
@@ -172,21 +217,59 @@ export function pressCommand(plate, btnNum, event = BUTTON_EVENTS.PRESS_ON) {
         return null;
     }
     const eventCode = Number(event);
-    if (!Number.isInteger(eventCode) || eventCode < 0 || eventCode > 5) {
+    if (!BUTTON_EVENT_CODES.has(eventCode)) {
         return null;
     }
     return `$BTNSTATE,${addr},${device},${btn},${eventCode};`;
 }
 
-/** Short-press mimic: Press-on, then Short-press + Release-off (Vol 1 §7.4.3). */
-export function shortPressCommand(plate, btnNum) {
-    const press = pressCommand(plate, btnNum, BUTTON_EVENTS.PRESS_ON);
-    const short = pressCommand(plate, btnNum, BUTTON_EVENTS.SHORT_PRESS);
+/** Pointer down: Press-on (Vol 1 §7.4.3). */
+export function pressOnCommand(plate, btnNum) {
+    return pressCommand(plate, btnNum, BUTTON_EVENTS.PRESS_ON);
+}
+
+/** After hold threshold while still down: Hold-on. */
+export function holdOnCommand(plate, btnNum) {
+    return pressCommand(plate, btnNum, BUTTON_EVENTS.HOLD_ON);
+}
+
+/**
+ * Pointer up / cancel (Vol 1 §7.4.3):
+ * - short: Short-press + Release-off
+ * - held: Hold-off + Release-off
+ */
+export function releaseCommand(plate, btnNum, { held = false } = {}) {
+    const mid = pressCommand(
+        plate,
+        btnNum,
+        held ? BUTTON_EVENTS.HOLD_OFF : BUTTON_EVENTS.SHORT_PRESS
+    );
     const release = pressCommand(plate, btnNum, BUTTON_EVENTS.RELEASE_OFF);
-    if (!press || !short || !release) {
+    if (!mid || !release) {
         return null;
     }
-    return `${press}${short}${release}`;
+    return `${mid}${release}`;
+}
+
+/** Full short-press mimic in one shot (tests / non-interactive callers). */
+export function shortPressCommand(plate, btnNum) {
+    const press = pressOnCommand(plate, btnNum);
+    const release = releaseCommand(plate, btnNum, { held: false });
+    if (!press || !release) {
+        return null;
+    }
+    return `${press}${release}`;
+}
+
+/** Full hold-and-release mimic in one shot. */
+export function holdPressCommand(plate, btnNum) {
+    const press = pressOnCommand(plate, btnNum);
+    const hold = holdOnCommand(plate, btnNum);
+    const release = releaseCommand(plate, btnNum, { held: true });
+    if (!press || !hold || !release) {
+        return null;
+    }
+    return `${press}${hold}${release}`;
 }
 
 export function reportMatchesPlate(plate, report) {

@@ -198,8 +198,15 @@
   filter: brightness(1.08);
 }
 
-.plate-popup-btn:active {
+.plate-popup-btn:active,
+.plate-popup-btn.is-pressed {
   transform: scale(0.98);
+  filter: brightness(1.12);
+}
+
+.plate-popup-btn.is-held {
+  outline: 2px solid rgba(255, 255, 255, 0.55);
+  outline-offset: 1px;
 }
 
 .plate-popup-btn-label {
