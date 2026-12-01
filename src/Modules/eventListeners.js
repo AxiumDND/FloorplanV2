@@ -13,6 +13,7 @@ import {
     closeAllEditors,
     closeEditor,
 } from './panelControls.js';
+import { clearAddWhileLockedWarning } from './planUnlock.js';
 
 let isLocked = true;
 
@@ -275,6 +276,9 @@ function setLightsLocked(locked) {
     isLocked = locked;
     document.body.dataset.lightsLocked = locked ? 'true' : 'false';
     document.getElementById('lockButton').textContent = locked ? 'Unlock' : 'Lock';
+    if (!locked) {
+        clearAddWhileLockedWarning();
+    }
     document.querySelectorAll('.scene-button').forEach((button) => {
         button.classList.toggle('locked', locked);
     });
