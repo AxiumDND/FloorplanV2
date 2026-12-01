@@ -153,8 +153,8 @@ export function paletteCssRgb(code) {
 }
 
 /**
- * Legend ink on black SGP keys stays light; NPU on-colour is carried by the
- * centre pot (use paletteCssRgb / --plate-btn-pot), not the caption colour.
+ * @deprecated Captions are no longer drawn on SGP keys (pot-only). Kept for
+ * callers/tests that still want a light ink token.
  */
 export function buttonLabelColour(_paletteCode) {
     return '#e8eef6';

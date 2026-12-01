@@ -22,7 +22,6 @@ import {
     PLATE_DEVICE_CODES,
     PLATE_LAYOUTS,
     buttonDisplayName,
-    buttonLabelColour,
     buttonPotColour,
     colourQuery,
     demoButtonFaces,
@@ -700,66 +699,18 @@ function facesForPlate(plate) {
     });
 }
 
-function filmStripIconSvg() {
-    // Horizontal film strip with side sprockets — closer to the SGP legend icon.
-    return `
-        <svg viewBox="0 0 28 14" fill="currentColor" aria-hidden="true">
-            <rect x="1" y="1.5" width="26" height="11" rx="1.4"/>
-            <rect x="1.8" y="2.6" width="1.4" height="1.5" fill="#17191c"/>
-            <rect x="1.8" y="5.5" width="1.4" height="1.5" fill="#17191c"/>
-            <rect x="1.8" y="8.4" width="1.4" height="1.5" fill="#17191c"/>
-            <rect x="24.8" y="2.6" width="1.4" height="1.5" fill="#17191c"/>
-            <rect x="24.8" y="5.5" width="1.4" height="1.5" fill="#17191c"/>
-            <rect x="24.8" y="8.4" width="1.4" height="1.5" fill="#17191c"/>
-            <rect x="5.2" y="3.2" width="5" height="7.6" rx="0.4" fill="#17191c"/>
-            <rect x="11.5" y="3.2" width="5" height="7.6" rx="0.4" fill="#17191c"/>
-            <rect x="17.8" y="3.2" width="5" height="7.6" rx="0.4" fill="#17191c"/>
-        </svg>
-    `;
-}
-
-function shouldUseFilmIcon(info, caption) {
-    if (Number(info.btn) !== 10) {
-        return false;
-    }
-    const text = String(caption || '').trim().toLowerCase();
-    return !text || text === 'button 10' || text === 'all on' || text === 'film' || text === 'icon';
-}
-
 function applyFaceToButtonElement(button, info) {
     const caption = buttonDisplayName(info, info.btn);
     const demoKeypad = info.demoKeypad === true || button.classList.contains('is-demo-keypad');
     button.classList.toggle('is-demo-keypad', demoKeypad);
-    // Black keys; On colour lives in the centre pot. Demo keypad: blue pot, green when pressed.
-    button.style.setProperty('--plate-btn-ink', buttonLabelColour(info.colour));
+    // Black equal keys with no on-face text; On colour is only the centre pot.
+    // Demo keypad: blue pot idle → green while pressed/held.
     button.style.setProperty(
         '--plate-btn-pot',
         demoKeypad ? 'var(--plate-demo-pot, #3d7ee8)' : buttonPotColour(info.colour)
     );
-    const label = button.querySelector('.plate-popup-btn-label');
-    const icon = button.querySelector('.plate-popup-btn-icon');
-    if (shouldUseFilmIcon(info, caption)) {
-        if (label) {
-            label.hidden = true;
-            label.textContent = caption;
-        }
-        if (icon) {
-            icon.hidden = false;
-            icon.innerHTML = filmStripIconSvg();
-        }
-    } else {
-        if (label) {
-            label.hidden = false;
-            label.textContent = Number(info.btn) === 9 && /^off$/i.test(caption)
-                ? 'OFF'
-                : caption;
-        }
-        if (icon) {
-            icon.hidden = true;
-            icon.innerHTML = '';
-        }
-    }
     button.title = `${caption} (button ${info.btn}) — press or hold`;
+    button.setAttribute('aria-label', `${caption}, button ${info.btn}`);
 }
 
 function refreshPlatePopupFaceStyles(plate) {
@@ -917,13 +868,7 @@ function buildPlatePopupSlot(plate, btn, faces, { empty = false } = {}) {
     button.type = 'button';
     button.className = 'plate-popup-btn';
     button.dataset.btn = String(btn);
-    button.innerHTML = `
-        <span class="plate-popup-btn-caption">
-            <span class="plate-popup-btn-label"></span>
-            <span class="plate-popup-btn-icon" hidden></span>
-        </span>
-        <span class="plate-popup-btn-pot" aria-hidden="true"></span>
-    `;
+    button.innerHTML = '<span class="plate-popup-btn-pot" aria-hidden="true"></span>';
     applyFaceToButtonElement(button, info);
     bindPlatePopupButton(plate, btn, button);
     slot.appendChild(button);
