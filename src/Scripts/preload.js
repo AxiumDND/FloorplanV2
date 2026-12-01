@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('myAPI', {
     copyFloorImage: (floorNumber, sourcePath) => ipcRenderer.invoke('copyFloorImage', floorNumber, sourcePath),
     pathForFile: (file) => webUtils.getPathForFile(file),
     sendCommand: (command) => ipcRenderer.invoke('sendCommand', command),
+    fetchNpuInfoNames: (filters) => ipcRenderer.invoke('fetchNpuInfoNames', filters || {}),
     loadDemo: () => ipcRenderer.invoke('loadDemo'),
     newProject: () => ipcRenderer.invoke('newProject'),
     openProject: () => ipcRenderer.invoke('openProject'),

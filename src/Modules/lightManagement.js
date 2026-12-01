@@ -12,11 +12,14 @@ import {
     ENABLE_OUTPUT_EVENTS,
     channelAddress,
     channelOptionsForDevice,
+    channelSelectPrompt,
     colourFadeCommand,
     colourQuery,
+    commandFamily,
     describeChannel,
     fadeCommand,
     formatWrgb,
+    isDeviceSpecificChannelValue,
     levelQuery,
     levelToPercent,
     normalizeCircuit,
@@ -32,12 +35,47 @@ import {
 } from './deviceCodes.js';
 import { createColourWheel } from './lightColourWheel.js';
 import { nextFreePlanPosition } from './planPlacement.js';
+import {
+    circuitsToChannelOptions,
+    listCachedCircuits,
+    refreshNpuCircuitCatalog,
+    getCachedCatalog,
+} from './npuInfoNames.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
 
 let editingLight = null;
 let selectedIcon = 'general';
 const menuHideTimers = new WeakMap();
 const MENU_HIDE_DELAY_MS = 220;
+let namesRefreshInFlight = null;
+
+function resolveChannelOptions(deviceId, moduleAddr) {
+    const live = listCachedCircuits({
+        deviceCode: deviceId,
+        addr: moduleAddr || undefined,
+    });
+    if (live.length) {
+        return circuitsToChannelOptions(live, getCachedCatalog().areas);
+    }
+    // Same device anywhere on the bus (addr filter empty) before falling back to static lists.
+    const byDevice = listCachedCircuits({ deviceCode: deviceId });
+    if (byDevice.length) {
+        return circuitsToChannelOptions(byDevice, getCachedCatalog().areas);
+    }
+    return channelOptionsForDevice(deviceId);
+}
+
+async function ensureNpuNamesCatalog() {
+    if (namesRefreshInFlight) {
+        return namesRefreshInFlight;
+    }
+    namesRefreshInFlight = refreshNpuCircuitCatalog()
+        .catch((error) => ({ ok: false, error: error.message || String(error) }))
+        .finally(() => {
+            namesRefreshInFlight = null;
+        });
+    return namesRefreshInFlight;
+}
 
 export function clearLights() {
     document.querySelectorAll('.floor-pane .light').forEach((element) => element.remove());
@@ -108,7 +146,13 @@ export function bindLightEditor() {
 
     const deviceSelect = document.getElementById('edit-light-device-id');
     deviceSelect.addEventListener('change', () => {
-        syncChannelFieldForDevice(deviceSelect.value, readChannelEditorValue());
+        const addr = formatAddress(document.getElementById('edit-light-module').value)
+            || document.getElementById('edit-light-module').value.trim();
+        syncChannelFieldForDevice(deviceSelect.value, readChannelEditorValue(), addr);
+    });
+    addressInput.addEventListener('change', () => {
+        const addr = formatAddress(addressInput.value) || addressInput.value.trim();
+        syncChannelFieldForDevice(deviceSelect.value, readChannelEditorValue(), addr);
     });
 
     document.getElementById('save-light-button').addEventListener('click', async () => {
@@ -130,9 +174,9 @@ export function bindLightEditor() {
         }
 
         const channel = readChannelEditorValue() || '0';
-        const options = channelOptionsForDevice(deviceId);
+        const options = resolveChannelOptions(deviceId, address);
         if (options && deviceId && !options.some((item) => item.value === channel)) {
-            window.alert('Choose a Channel or Extra DMX zone for DIN-INT-00-08.');
+            window.alert(channelSelectPrompt(deviceId));
             document.getElementById('edit-light-channel-select').focus();
             return;
         }
@@ -173,6 +217,10 @@ export function bindChannelFeedback() {
         // Events only reach raw TCP sessions; HTTP lights update from the hover query and their own commands.
         if (connected && !wasConnected && status.type === 'tcp') {
             window.myAPI.sendCommand(ENABLE_OUTPUT_EVENTS);
+        }
+        if (connected && !wasConnected) {
+            // One-shot Vol 3 names catalog for edit channel picks (shared with DIN-INT colour).
+            ensureNpuNamesCatalog();
         }
         wasConnected = connected;
     });
@@ -385,7 +433,8 @@ function syncColourWheel(light, assigned = channelAddress(light.dataset) !== nul
     if (!wheel) {
         return;
     }
-    const show = isColourCircuit(light.dataset.circuit);
+    // Addressable DALI is level-only (no DALIRGB*); hide the wheel even if circuit is rgb.
+    const show = isColourCircuit(light.dataset.circuit) && commandFamily(light.dataset) !== 'DALI';
     wheel.setVisible(show);
     wheel.root.classList.toggle('is-disabled', !assigned);
     wheel.root.style.pointerEvents = assigned ? '' : 'none';
@@ -549,13 +598,26 @@ function openLightEditor(light) {
     } else {
         deviceSelect.value = '';
     }
-    syncChannelFieldForDevice(deviceSelect.value, light.dataset.channel || '');
+    const moduleAddr = formatAddress(light.dataset.module) || light.dataset.module || '';
+    syncChannelFieldForDevice(deviceSelect.value, light.dataset.channel || '', moduleAddr);
     document.getElementById('edit-light-circuit').value = normalizeCircuit(light.dataset.circuit);
     selectedIcon = normalizeLightIcon(light.dataset.icon || guessIconFromName(light.dataset.name));
     ensureIconPicker();
     syncIconPickerSelection();
     openEditor('lighteditmenu');
     document.getElementById('edit-light-name').focus();
+    // Refresh names in the background; re-sync the channel list when the catalog arrives.
+    ensureNpuNamesCatalog().then((result) => {
+        if (!editingLight || editingLight !== light || !result || !result.ok) {
+            return;
+        }
+        syncChannelFieldForDevice(
+            deviceSelect.value,
+            readChannelEditorValue() || light.dataset.channel || '',
+            formatAddress(document.getElementById('edit-light-module').value)
+                || document.getElementById('edit-light-module').value.trim()
+        );
+    });
 }
 
 function readChannelEditorValue() {
@@ -567,12 +629,12 @@ function readChannelEditorValue() {
     return input ? input.value.trim() : '';
 }
 
-function syncChannelFieldForDevice(deviceId, currentValue) {
+function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
     const input = document.getElementById('edit-light-channel');
     const select = document.getElementById('edit-light-channel-select');
     const selectLabel = document.getElementById('edit-light-channel-select-label');
     const inputLabel = document.querySelector('label[for="edit-light-channel"]');
-    const options = channelOptionsForDevice(deviceId);
+    const options = resolveChannelOptions(deviceId, moduleAddr);
 
     if (!input || !select) {
         return;
@@ -587,7 +649,7 @@ function syncChannelFieldForDevice(deviceId, currentValue) {
         if (inputLabel) {
             inputLabel.hidden = false;
         }
-        if (currentValue && !String(currentValue).toLowerCase().startsWith('dmx')) {
+        if (currentValue && !isDeviceSpecificChannelValue(currentValue)) {
             input.value = currentValue;
         } else if (!input.value) {
             input.value = currentValue || '';
