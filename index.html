@@ -154,7 +154,7 @@
       <input type="text" id="edit-light-name" />
       <p class="settings-field">Icon</p>
       <div id="edit-light-icon-picker" class="icon-picker" role="radiogroup" aria-label="Light icon"></div>
-      <div id="edit-light-circuit-field" hidden>
+      <div id="edit-light-circuit-field">
         <label class="settings-field" for="edit-light-circuit">Circuit</label>
         <select id="edit-light-circuit">
           <option value="dim">Normal dimming</option>
@@ -162,6 +162,7 @@
           <option value="rgb">RGB</option>
           <option value="rgbw">RGBW</option>
         </select>
+        <p id="edit-light-circuit-hint" class="settings-hint" hidden></p>
         <p id="edit-light-pair-hint" class="settings-hint" hidden></p>
       </div>
       <label class="settings-field" for="edit-light-module-select">Address</label>

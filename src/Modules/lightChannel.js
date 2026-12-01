@@ -8,6 +8,7 @@
 //   $CHANFADE / $DALIFADE / $DMXFADE,<addr>,<devcode>,<n>,<level>,<fadetime(ms)>;
 //   $CHANRGBCOLRFADE / $DMXRGBCOLRFADE,<addr>,<devcode>,<n>,#<wrgb>,<fadetime(ms)>;
 //   $CHANTWCOLRFADE / $DMXTWCOLRFADE,<addr>,<devcode>,<n>,#<kelvin>K,<fadetime(ms)>;
+//   ?CHAN / ?DALI / ?DMX,<addr>,<devcode>,<n>;   (status — discovers colour/TW; §7.5.5)
 //   ?CHANLEVELX / ?DALILEVELX / ?DMXLEVELX,<addr>,<devcode>,<n>;
 //   ?CHANRGB / ?DMXRGB,<addr>,<devcode>,<n>;
 //   ?CHANTW / ?DMXTW,<addr>,<devcode>,<n>;
@@ -162,6 +163,19 @@ export function levelQuery(light) {
         return null;
     }
     return `?${levelQueryName(address.family)},${address.addr},${address.devcode},${address.chan};`;
+}
+
+/**
+ * Request output status (`?CHAN` / `?DMX` / `?DALI`) — docs §7.3 / §7.5.5.
+ * Replies include level plus optional `!…RGBCOLR` / `!…TWCOLR` when the fixture
+ * is colour or tuneable white (there is no dedicated “is this colour?” query).
+ */
+export function statusQuery(light) {
+    const address = channelAddress(light);
+    if (!address) {
+        return null;
+    }
+    return `?${address.family},${address.addr},${address.devcode},${address.chan};`;
 }
 
 // Colour-only status query for RGB / RGBW channels (docs 7.5.3). Addressable DALI uses level only.

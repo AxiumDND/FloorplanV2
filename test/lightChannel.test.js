@@ -6,11 +6,16 @@ const { createGatewayConnection } = require('../src/Scripts/gatewayConnection');
 const load = () => import('../src/Modules/lightChannel.js');
 
 test('a light maps to <addr>,<devcode>,<chan-num> from module, device ID and channel', async () => {
-    const { channelAddress, levelQuery, fadeCommand } = await load();
+    const { channelAddress, levelQuery, statusQuery, fadeCommand } = await load();
     const light = { module: '001', deviceId: '012', channel: '002' };
     assert.deepStrictEqual(channelAddress(light), { addr: 1, devcode: 12, chan: 2, family: 'CHAN' });
     assert.strictEqual(levelQuery(light), '?CHANLEVELX,1,12,2;');
+    assert.strictEqual(statusQuery(light), '?CHAN,1,12,2;');
     assert.strictEqual(fadeCommand(light, 30, 3000), '$CHANFADE,1,12,2,30,3000;');
+    assert.strictEqual(
+        statusQuery({ module: '003', deviceId: '15', channel: 'dmx1' }),
+        '?DMX,3,15,1;'
+    );
 });
 
 test('lights without a valid channel send no commands', async () => {

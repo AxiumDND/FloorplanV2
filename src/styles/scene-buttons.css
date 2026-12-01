@@ -30,8 +30,20 @@
   transform: translateY(1px);
 }
 
+/* Keep hover master menu above sibling scene buttons while using the slider. */
+.scene-button:hover,
+.scene-button:focus-within,
+.scene-button.levels-open {
+  z-index: 1200;
+}
+
 .scene-button:not(.locked) {
   cursor: move;
+}
+
+.scene-button:not(.locked) .SceneHoverMenu,
+.scene-button.levels-open .SceneHoverMenu {
+  display: none !important;
 }
 
 /* The system reports the scene as active */
@@ -61,8 +73,96 @@
 }
 
 .scene-button.levels-open {
-  z-index: 40;
   border-color: var(--settings-accent, #3db8e8);
+}
+
+/* Live master level — same hover-bridge pattern as lights. */
+.scene-button:hover .SceneHoverMenu,
+.scene-button:focus-within .SceneHoverMenu {
+  display: block;
+}
+
+.SceneHoverMenu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 220px;
+  padding: 10px 0 0;
+  margin: 0;
+  z-index: 1001;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--settings-text, #e8eef6);
+  cursor: default;
+}
+
+.SceneHoverMenu-panel {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  background:
+    radial-gradient(500px 180px at 0% 0%, rgba(61, 184, 232, 0.14), transparent 55%),
+    linear-gradient(180deg, var(--settings-panel, #1a212b) 0%, var(--settings-bg, #12161c) 100%);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  box-sizing: border-box;
+}
+
+.scene-menu-eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--settings-accent, #3db8e8);
+}
+
+.scene-menu-name {
+  display: block;
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.scene-menu-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.scene-menu-level-label {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--settings-muted, #9aa8b8);
+}
+
+.scene-master-value {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--settings-text, #e8eef6);
+}
+
+.SceneHoverMenu .scene-master-slider {
+  width: 100%;
+  margin: 0;
+}
+
+.SceneHoverMenu .mf-slider {
+  width: 100%;
+}
+
+.scene-menu-hint {
+  margin: 10px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--settings-muted, #9aa8b8);
 }
 
 /* Press-and-hold channel-level editor (gateway SCNSET). */
@@ -138,12 +238,50 @@
   padding-right: 4px;
 }
 
+.scene-levels-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scene-levels-group--paired {
+  padding: 8px 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
 .scene-levels-row {
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-rows: auto auto;
   gap: 4px 10px;
   align-items: center;
+}
+
+.scene-levels-row--nested {
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(61, 184, 232, 0.35);
+}
+
+.scene-levels-row--rgb .scene-levels-row-meta {
+  color: #ff9b6a;
+}
+
+.scene-levels-row--play .scene-levels-row-meta {
+  color: #c3a6ff;
+}
+
+.scene-levels-colour {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
 }
 
 .scene-levels-row-name {
@@ -174,13 +312,45 @@
   color: #8ec8ff;
 }
 
+.scene-levels-level-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
 .scene-levels-slider {
   width: 100%;
   margin: 0;
 }
 
 .scene-levels-row .mf-slider {
-  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+.scene-levels-nudge {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--settings-text, #e8eef6);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.scene-levels-nudge:hover {
+  border-color: var(--settings-accent, #3db8e8);
+  background: rgba(61, 184, 232, 0.18);
+}
+
+.scene-levels-nudge:active {
+  transform: translateY(1px);
 }
 
 .scene-levels-actions {

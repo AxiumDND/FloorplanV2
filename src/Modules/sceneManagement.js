@@ -5,6 +5,7 @@ import {
     ENABLE_SCENE_EVENTS,
     activateCommand,
     describeScene,
+    masterLevelActivateCommand,
     parseSceneMessage,
     reportMatchesScene,
     sceneNumber,
@@ -14,14 +15,20 @@ import {
     HOLD_MS,
     QUERY_TIMEOUT_MS,
     applyLevelEdits,
+    applyRgbColourEdits,
     applyTwColourEdits,
     assembleSceneDefinition,
     buildSceneSetSaveCommand,
     clearDemoSceneLevels,
     demoSceneDefinition,
     formatLevelLabel,
+    formatRgbCommandValue,
+    groupSceneChannelRows,
+    isRgbColourKind,
+    isRgbPlayKind,
     isSceneSetComplete,
     isSceneSetNamesComplete,
+    isTwColourKind,
     levelEditKey,
     levelToPercent,
     percentToLevel,
@@ -29,6 +36,7 @@ import {
     sceneSetNamesQuery,
     sceneSetQuery,
 } from './sceneLevels.js';
+import { clampLevel, parseWrgb } from './lightChannel.js';
 import {
     enhanceRangeWithPip,
     formatTwCommandValue,
@@ -287,6 +295,13 @@ function applySceneReport(report) {
     document.querySelectorAll('.scene-button').forEach((button) => {
         if (reportMatchesScene(button.dataset, enriched)) {
             button.classList.toggle('active', report.active);
+            if (Number.isFinite(report.level)) {
+                button.dataset.level = String(clampLevel(report.level));
+                if (report.level > 0) {
+                    button.dataset.lastLevel = String(clampLevel(report.level));
+                }
+            }
+            syncSceneMasterSlider(button);
             refreshSceneDisplay(button);
         }
     });
@@ -310,7 +325,13 @@ function activateScene(button) {
             if (String(peer.dataset.area || '0') !== area) {
                 return;
             }
-            peer.classList.toggle('active', peer === button);
+            const on = peer === button;
+            peer.classList.toggle('active', on);
+            peer.dataset.level = on ? '255' : '0';
+            if (on) {
+                peer.dataset.lastLevel = '255';
+            }
+            syncSceneMasterSlider(peer);
             refreshSceneDisplay(peer);
         });
         return;
@@ -321,8 +342,100 @@ function activateScene(button) {
     }
 }
 
+function sendSceneMasterLevel(button, level) {
+    const next = clampLevel(level);
+    button.dataset.level = String(next);
+    if (next > 0) {
+        button.dataset.lastLevel = String(next);
+    }
+    button.classList.toggle('active', next > 0);
+    syncSceneMasterSlider(button);
+    refreshSceneDisplay(button);
+
+    if (isDemoMode()) {
+        // Keep one active highlight among peers when dimming up from off in demo.
+        if (next > 0) {
+            const area = String(button.dataset.area || '0');
+            document.querySelectorAll('.scene-button').forEach((peer) => {
+                if (peer === button || String(peer.dataset.area || '0') !== area) {
+                    return;
+                }
+                peer.classList.remove('active');
+                peer.dataset.level = '0';
+                syncSceneMasterSlider(peer);
+                refreshSceneDisplay(peer);
+            });
+        }
+        return;
+    }
+
+    const command = masterLevelActivateCommand(button.dataset, next);
+    if (command) {
+        window.myAPI.sendCommand(command);
+    }
+}
+
+function syncSceneMasterSlider(button) {
+    const menu = button.querySelector('.SceneHoverMenu');
+    if (!menu) {
+        return;
+    }
+    const slider = menu.querySelector('.scene-master-slider');
+    const valueLabel = menu.querySelector('.scene-master-value');
+    const assigned = sceneNumber(button.dataset) !== null;
+    const percent = levelToPercent(Number(button.dataset.level) || 0);
+    if (slider) {
+        slider.disabled = !assigned;
+        if (slider._pipSlider) {
+            slider._pipSlider.setValue(percent);
+        } else {
+            slider.value = String(percent);
+        }
+    }
+    if (valueLabel && !(slider && slider._pipSlider)) {
+        valueLabel.textContent = `${percent}%`;
+    }
+}
+
+function buildSceneHoverMenu(button) {
+    const menu = document.createElement('div');
+    menu.className = 'SceneHoverMenu';
+    menu.innerHTML = `
+        <div class="SceneHoverMenu-panel">
+            <p class="scene-menu-eyebrow">Scene</p>
+            <strong class="scene-menu-name"></strong>
+            <div class="scene-menu-controls">
+                <span class="scene-menu-level-label">Master</span>
+                <span class="scene-master-value">0%</span>
+            </div>
+            <input type="range" class="scene-master-slider" min="0" max="100" step="1" value="0" aria-label="Scene master level" />
+            <p class="scene-menu-hint">Press and hold to edit channel levels</p>
+        </div>
+    `;
+    const nameEl = menu.querySelector('.scene-menu-name');
+    nameEl.textContent = button.dataset.name || 'Scene';
+    const slider = menu.querySelector('.scene-master-slider');
+    const valueLabel = menu.querySelector('.scene-master-value');
+    enhanceRangeWithPip(slider, {
+        variant: SLIDER_VARIANT_LEVEL,
+        onValue: (_raw, formatted) => {
+            valueLabel.textContent = formatted;
+        },
+    });
+    slider.addEventListener('pointerdown', (event) => event.stopPropagation());
+    slider.addEventListener('click', (event) => event.stopPropagation());
+    slider.addEventListener('change', () => {
+        sendSceneMasterLevel(button, percentToLevel(slider.value));
+    });
+    menu.addEventListener('pointerdown', (event) => event.stopPropagation());
+    menu.addEventListener('click', (event) => event.stopPropagation());
+    return menu;
+}
+
 function resetSceneState(button) {
     button.classList.remove('active');
+    button.dataset.level = '0';
+    syncSceneMasterSlider(button);
     refreshSceneDisplay(button);
 }
 
@@ -330,11 +443,18 @@ function refreshSceneDisplay(button) {
     const assigned = sceneNumber(button.dataset) !== null;
     button.classList.toggle('unassigned', !assigned);
     button.querySelector('.scene-button-name').textContent = button.dataset.name;
+    const menuName = button.querySelector('.scene-menu-name');
+    if (menuName) {
+        menuName.textContent = button.dataset.name || 'Scene';
+    }
     const parts = [button.dataset.name, describeSceneButton(button.dataset)];
     if (assigned) {
         parts.push(button.classList.contains('active') ? 'Active' : 'Inactive');
+        const percent = levelToPercent(Number(button.dataset.level) || 0);
+        parts.push(`Master ${percent}%`);
     }
     button.title = parts.join(' - ');
+    syncSceneMasterSlider(button);
 }
 
 function describeSceneButton(data) {
@@ -366,11 +486,13 @@ function createSceneElement(button) {
     element.dataset.scene = button.scene;
     element.dataset.area = String(button.area || '0');
     element.dataset.groupByArea = button.groupByArea === false ? 'false' : 'true';
+    element.dataset.level = '0';
 
     const label = document.createElement('span');
     label.className = 'scene-button-name';
     element.appendChild(label);
     element.appendChild(buildSceneEditButton(element));
+    element.appendChild(buildSceneHoverMenu(element));
     refreshSceneDisplay(element);
     return element;
 }
@@ -412,6 +534,7 @@ function attachSceneInteractions(button) {
             event.button !== 0
             || event.target.closest('.plan-edit-btn')
             || event.target.closest('.scene-levels-popup')
+            || event.target.closest('.SceneHoverMenu')
         ) {
             return;
         }
@@ -494,7 +617,11 @@ function attachSceneInteractions(button) {
 
     // A locked plan is for using the buttons; unlock to move or edit them.
     button.addEventListener('click', (event) => {
-        if (event.target.closest('.plan-edit-btn') || event.target.closest('.scene-levels-popup')) {
+        if (
+            event.target.closest('.plan-edit-btn')
+            || event.target.closest('.scene-levels-popup')
+            || event.target.closest('.SceneHoverMenu')
+        ) {
             return;
         }
         if (suppressClick || holdOpened) {
@@ -515,7 +642,11 @@ function attachSceneInteractions(button) {
 
     button.addEventListener('dblclick', (event) => {
         event.stopPropagation();
-        if (event.target.closest('.plan-edit-btn') || event.target.closest('.scene-levels-popup')) {
+        if (
+            event.target.closest('.plan-edit-btn')
+            || event.target.closest('.scene-levels-popup')
+            || event.target.closest('.SceneHoverMenu')
+        ) {
             return;
         }
         if (!button.classList.contains('locked')) {
@@ -575,7 +706,12 @@ async function loadSceneDefinition(button) {
     }
 
     const definition = assembleSceneDefinition(setMessages, nameMessages);
-    if (!definition.levels.length && !(definition.twColours && definition.twColours.length)) {
+    const hasColourSides = Boolean(
+        (definition.twColours && definition.twColours.length)
+        || (definition.rgbColours && definition.rgbColours.length)
+        || (definition.rgbPlays && definition.rgbPlays.length)
+    );
+    if (!definition.levels.length && !hasColourSides) {
         throw new Error('This scene has no editable channel levels (or is not editable).');
     }
     return definition;
@@ -627,59 +763,172 @@ function setLevelsStatus(text, kind = '') {
     status.dataset.kind = kind || '';
 }
 
+function colourPickerHex(value) {
+    const parsed = parseWrgb(value);
+    if (!parsed) {
+        return '#ff7f00';
+    }
+    const toHex = (n) => n.toString(16).padStart(2, '0');
+    return `#${toHex(parsed.r)}${toHex(parsed.g)}${toHex(parsed.b)}`;
+}
+
+function nudgeLevelSlider(slider, deltaPercent) {
+    if (!slider || slider.disabled) {
+        return;
+    }
+    const next = Math.min(100, Math.max(0, Math.round(Number(slider.value) || 0) + deltaPercent));
+    if (slider._pipSlider) {
+        slider._pipSlider.setValue(next);
+    } else {
+        slider.value = String(next);
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+}
+
+function appendLevelRow(list, item, { nested = false } = {}) {
+    const row = document.createElement('div');
+    row.className = nested
+        ? 'scene-levels-row scene-levels-row--level scene-levels-row--nested'
+        : 'scene-levels-row scene-levels-row--level';
+    const key = levelEditKey(item);
+    const percent = levelToPercent(item.level);
+    row.innerHTML = `
+        <span class="scene-levels-row-name"></span>
+        <span class="scene-levels-row-value">${percent}%</span>
+        <span class="scene-levels-row-meta">${nested ? 'Brightness' : ''}</span>
+        <div class="scene-levels-level-controls">
+            <button type="button" class="scene-levels-nudge" data-dir="-1" aria-label="Nudge brightness down 1 percent">−</button>
+            <input type="range" class="scene-levels-slider" min="0" max="100" step="1" aria-label="Brightness" />
+            <button type="button" class="scene-levels-nudge" data-dir="1" aria-label="Nudge brightness up 1 percent">+</button>
+        </div>
+    `;
+    row.querySelector('.scene-levels-row-name').textContent = nested
+        ? 'Brightness'
+        : formatLevelLabel(item);
+    const meta = row.querySelector('.scene-levels-row-meta');
+    if (!nested) {
+        meta.hidden = true;
+    }
+    const valueLabel = row.querySelector('.scene-levels-row-value');
+    const slider = row.querySelector('.scene-levels-slider');
+    slider.value = String(percent);
+    slider.dataset.key = key;
+    slider.dataset.kind = 'level';
+    enhanceRangeWithPip(slider, {
+        variant: SLIDER_VARIANT_LEVEL,
+        onValue: (_raw, formatted) => {
+            valueLabel.textContent = formatted;
+        },
+    });
+    row.querySelectorAll('.scene-levels-nudge').forEach((button) => {
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const dir = Number(button.dataset.dir) || 0;
+            nudgeLevelSlider(slider, dir);
+        });
+    });
+    list.appendChild(row);
+}
+
+function appendTwColourRow(list, item) {
+    const row = document.createElement('label');
+    row.className = 'scene-levels-row scene-levels-row--tw';
+    const key = levelEditKey(item);
+    const kelvin = parseTwKelvin(item.value);
+    row.innerHTML = `
+        <span class="scene-levels-row-name"></span>
+        <span class="scene-levels-row-value">${kelvin}K</span>
+        <span class="scene-levels-row-meta">Tuneable white</span>
+        <input type="range" class="scene-levels-slider scene-levels-slider--tw" min="${TW_KELVIN_MIN}" max="${TW_KELVIN_MAX}" step="${TW_KELVIN_STEP}" aria-label="Colour temperature" />
+    `;
+    row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
+    const valueLabel = row.querySelector('.scene-levels-row-value');
+    const slider = row.querySelector('.scene-levels-slider');
+    slider.value = String(kelvin);
+    slider.dataset.key = key;
+    slider.dataset.kind = 'tw';
+    enhanceRangeWithPip(slider, {
+        variant: SLIDER_VARIANT_TW,
+        onValue: (_raw, formatted) => {
+            valueLabel.textContent = formatted;
+        },
+    });
+    list.appendChild(row);
+}
+
+function appendRgbColourRow(list, item) {
+    const row = document.createElement('label');
+    row.className = 'scene-levels-row scene-levels-row--rgb';
+    const key = levelEditKey(item);
+    const parsed = parseWrgb(item.value);
+    const rgbw = Boolean(parsed && parsed.hex.length === 9);
+    const display = parsed ? parsed.hex : String(item.value || '');
+    const picker = colourPickerHex(item.value);
+    row.innerHTML = `
+        <span class="scene-levels-row-name"></span>
+        <span class="scene-levels-row-value">${display}</span>
+        <span class="scene-levels-row-meta">${rgbw ? 'RGBW colour' : 'RGB colour'}</span>
+        <input type="color" class="scene-levels-colour" value="${picker}" aria-label="Colour" />
+    `;
+    row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
+    const valueLabel = row.querySelector('.scene-levels-row-value');
+    const input = row.querySelector('.scene-levels-colour');
+    input.dataset.key = key;
+    input.dataset.kind = 'rgb';
+    if (rgbw && parsed) {
+        input.dataset.white = parsed.w.toString(16).padStart(2, '0').toUpperCase();
+    }
+    input.addEventListener('input', () => {
+        const white = input.dataset.white;
+        const next = white
+            ? formatRgbCommandValue(`#${white}${input.value.replace(/^#/, '')}`, { rgbw: true })
+            : formatRgbCommandValue(input.value);
+        if (next) {
+            valueLabel.textContent = next;
+            input.dataset.value = next;
+        }
+    });
+    input.dataset.value = display;
+    list.appendChild(row);
+}
+
+function appendRgbPlayRow(list, item) {
+    const row = document.createElement('div');
+    row.className = 'scene-levels-row scene-levels-row--play';
+    row.innerHTML = `
+        <span class="scene-levels-row-name"></span>
+        <span class="scene-levels-row-value"></span>
+        <span class="scene-levels-row-meta">Animation (deferred)</span>
+    `;
+    row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
+    row.querySelector('.scene-levels-row-value').textContent = String(item.value || '');
+    list.appendChild(row);
+}
+
 function renderLevelsList(definition) {
     const list = levelsPopup.querySelector('.scene-levels-list');
     list.innerHTML = '';
 
-    (definition.levels || []).forEach((item) => {
-        const row = document.createElement('label');
-        row.className = 'scene-levels-row';
-        const key = levelEditKey(item);
-        const percent = levelToPercent(item.level);
-        row.innerHTML = `
-            <span class="scene-levels-row-name"></span>
-            <span class="scene-levels-row-value">${percent}%</span>
-            <input type="range" class="scene-levels-slider" min="0" max="100" step="1" aria-label="Brightness" />
-        `;
-        row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
-        const valueLabel = row.querySelector('.scene-levels-row-value');
-        const slider = row.querySelector('.scene-levels-slider');
-        slider.value = String(percent);
-        slider.dataset.key = key;
-        slider.dataset.kind = 'level';
-        enhanceRangeWithPip(slider, {
-            variant: SLIDER_VARIANT_LEVEL,
-            onValue: (_raw, formatted) => {
-                valueLabel.textContent = formatted;
-            },
-        });
-        list.appendChild(row);
-    });
+    groupSceneChannelRows(definition).forEach((group) => {
+        const wrap = document.createElement('div');
+        wrap.className = group.colour && group.level
+            ? 'scene-levels-group scene-levels-group--paired'
+            : 'scene-levels-group';
+        list.appendChild(wrap);
 
-    (definition.twColours || []).forEach((item) => {
-        const row = document.createElement('label');
-        row.className = 'scene-levels-row scene-levels-row--tw';
-        const key = levelEditKey(item);
-        const kelvin = parseTwKelvin(item.value);
-        row.innerHTML = `
-            <span class="scene-levels-row-name"></span>
-            <span class="scene-levels-row-value">${kelvin}K</span>
-            <span class="scene-levels-row-meta">Tuneable white</span>
-            <input type="range" class="scene-levels-slider scene-levels-slider--tw" min="${TW_KELVIN_MIN}" max="${TW_KELVIN_MAX}" step="${TW_KELVIN_STEP}" aria-label="Colour temperature" />
-        `;
-        row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
-        const valueLabel = row.querySelector('.scene-levels-row-value');
-        const slider = row.querySelector('.scene-levels-slider');
-        slider.value = String(kelvin);
-        slider.dataset.key = key;
-        slider.dataset.kind = 'tw';
-        enhanceRangeWithPip(slider, {
-            variant: SLIDER_VARIANT_TW,
-            onValue: (_raw, formatted) => {
-                valueLabel.textContent = formatted;
-            },
-        });
-        list.appendChild(row);
+        if (group.colour) {
+            if (isTwColourKind(group.colour.kind)) {
+                appendTwColourRow(wrap, group.colour);
+            } else if (isRgbColourKind(group.colour.kind)) {
+                appendRgbColourRow(wrap, group.colour);
+            } else if (isRgbPlayKind(group.colour.kind)) {
+                appendRgbPlayRow(wrap, group.colour);
+            }
+        }
+        if (group.level) {
+            appendLevelRow(wrap, group.level, { nested: Boolean(group.colour) });
+        }
     });
 }
 
@@ -695,6 +944,21 @@ function readTwColourEditsFromPopup() {
     const edits = {};
     levelsPopup.querySelectorAll('.scene-levels-slider[data-kind="tw"]').forEach((slider) => {
         edits[slider.dataset.key] = formatTwCommandValue(slider.value);
+    });
+    return edits;
+}
+
+function readRgbColourEditsFromPopup() {
+    const edits = {};
+    levelsPopup.querySelectorAll('.scene-levels-colour[data-kind="rgb"]').forEach((input) => {
+        const white = input.dataset.white;
+        const raw = input.dataset.value || input.value;
+        const next = white
+            ? formatRgbCommandValue(`#${white}${String(input.value || '').replace(/^#/, '')}`, { rgbw: true })
+            : formatRgbCommandValue(raw);
+        if (next) {
+            edits[input.dataset.key] = next;
+        }
     });
     return edits;
 }
@@ -726,12 +990,17 @@ async function openSceneLevelsPopup(button) {
         renderLevelsList(definition);
         popup.querySelector('.scene-levels-save').disabled = false;
         const twCount = (definition.twColours || []).length;
+        const rgbCount = (definition.rgbColours || []).length;
         const levelCount = (definition.levels || []).length;
-        const twNote = twCount ? ` · ${twCount} TW` : '';
+        const extras = [
+            twCount ? `${twCount} TW` : '',
+            rgbCount ? `${rgbCount} RGB` : '',
+        ].filter(Boolean);
+        const extraNote = extras.length ? ` · ${extras.join(' · ')}` : '';
         setLevelsStatus(
             definition.demo
-                ? `${levelCount} demo channels${twNote} — Save stays local.`
-                : `${levelCount} channels${twNote}`
+                ? `${levelCount} demo channels${extraNote} — Save stays local.`
+                : `${levelCount} channels${extraNote}`
         );
         positionLevelsPopup(button);
     } catch (error) {
@@ -768,7 +1037,8 @@ async function saveSceneLevelsFromPopup() {
     }
     const { button, definition } = levelsState;
     const withLevels = applyLevelEdits(definition, readLevelEditsFromPopup());
-    const edited = applyTwColourEdits(withLevels, readTwColourEditsFromPopup());
+    const withTw = applyTwColourEdits(withLevels, readTwColourEditsFromPopup());
+    const edited = applyRgbColourEdits(withTw, readRgbColourEditsFromPopup());
     levelsState.definition = edited;
     levelsState.saving = true;
     const saveBtn = levelsPopup.querySelector('.scene-levels-save');

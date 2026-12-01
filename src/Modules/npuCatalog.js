@@ -42,6 +42,8 @@ const DEMO_SCENES = DEMO_AREAS.flatMap((area) => scenesForArea(area.number));
 let catalogSource = 'demo';
 let liveAreas = [];
 let liveScenes = [];
+/** Inferred circuit types from Info levels SCN*RGB* / SCN*TW* rows (names have no type codes). */
+let liveCircuitTypes = [];
 let catalogStatus = { loaded: false, error: '', at: 0 };
 let refreshInFlight = null;
 
@@ -61,11 +63,22 @@ export function getSceneCatalogStatus() {
     return { ...catalogStatus, source: catalogSource };
 }
 
+function cloneCircuitType(entry) {
+    return {
+        family: String(entry.family || 'CHAN').toUpperCase(),
+        addr: Number(entry.addr),
+        devcode: Number(entry.devcode),
+        chan: Number(entry.chan),
+        circuit: String(entry.circuit || 'dim'),
+    };
+}
+
 /** Demo mode: Day/Evening/Night/Off fake house catalog. */
 export function useDemoSceneCatalog() {
     catalogSource = 'demo';
     liveAreas = [];
     liveScenes = [];
+    liveCircuitTypes = [];
     catalogStatus = { loaded: true, error: '', at: Date.now() };
 }
 
@@ -77,16 +90,19 @@ export function useEmptySceneCatalog(error = '') {
     catalogSource = 'empty';
     liveAreas = [];
     liveScenes = [];
+    liveCircuitTypes = [];
     catalogStatus = { loaded: false, error: String(error || ''), at: Date.now() };
 }
 
 /**
  * Install a live NPU levels catalog. Area/Scene `number` values are the same
  * numeric ids used by !SCNSTATE / scene button dataset.area / dataset.scene.
+ * Also keeps SCN*RGB* / SCN*TW* circuit-type hints for catalog lights.
  */
 export function setLiveSceneCatalog(catalog, meta = {}) {
     const areas = Array.isArray(catalog && catalog.areas) ? catalog.areas : [];
     const scenes = Array.isArray(catalog && catalog.scenes) ? catalog.scenes : [];
+    const circuitTypes = Array.isArray(catalog && catalog.circuitTypes) ? catalog.circuitTypes : [];
     liveAreas = areas
         .map((area) => ({
             number: Number(area.number),
@@ -107,13 +123,71 @@ export function setLiveSceneCatalog(catalog, meta = {}) {
             && scene.area >= 0
         ))
         .map(cloneScene);
+    liveCircuitTypes = circuitTypes
+        .map(cloneCircuitType)
+        .filter((entry) => (
+            Number.isInteger(entry.addr)
+            && entry.addr >= 1
+            && Number.isInteger(entry.devcode)
+            && entry.devcode >= 1
+            && Number.isInteger(entry.chan)
+            && entry.chan >= 1
+            && entry.circuit
+            && entry.circuit !== 'dim'
+        ));
     catalogSource = 'live';
     catalogStatus = {
         loaded: Boolean(meta.loaded ?? true),
         error: String(meta.error || ''),
         at: meta.at || Date.now(),
     };
-    return { areas: listAreas(), scenes: liveScenes.map(cloneScene) };
+    if (typeof document !== 'undefined') {
+        document.dispatchEvent(new CustomEvent('npu-levels-catalog', {
+            detail: { source: catalogSource, circuitTypes: listCircuitTypes() },
+        }));
+    }
+    return {
+        areas: listAreas(),
+        scenes: liveScenes.map(cloneScene),
+        circuitTypes: listCircuitTypes(),
+    };
+}
+
+/** Circuit types inferred from the latest live Info levels export. */
+export function listCircuitTypes() {
+    return liveCircuitTypes.map(cloneCircuitType);
+}
+
+/**
+ * Look up dim/tw/rgb/rgbw for a catalog channel from Info levels colour rows.
+ * Returns `dim` when unknown (names CSV never carries type codes).
+ */
+export function lookupLiveCircuitType(light) {
+    if (catalogSource !== 'live' || !liveCircuitTypes.length) {
+        return 'dim';
+    }
+    const family = String(
+        (light && light.family)
+        || (String((light && light.channel) || '').toLowerCase().startsWith('dmx') ? 'DMX' : 'CHAN')
+    ).toUpperCase();
+    const addr = Number(light && (light.addr != null ? light.addr : light.module));
+    const devcode = Number(light && (light.devcode != null ? light.devcode : light.deviceId));
+    let chan = Number(light && light.chan);
+    if (!Number.isFinite(chan) && light) {
+        const channelText = String(light.channel || '').trim().toLowerCase();
+        const dmx = channelText.match(/^dmx(\d+)$/);
+        chan = dmx ? Number(dmx[1]) : Number(channelText);
+    }
+    if (!Number.isFinite(addr) || !Number.isFinite(devcode) || !Number.isFinite(chan)) {
+        return 'dim';
+    }
+    const found = liveCircuitTypes.find((entry) => (
+        entry.family === family
+        && entry.addr === addr
+        && entry.devcode === devcode
+        && entry.chan === chan
+    ));
+    return found ? found.circuit : 'dim';
 }
 
 export function listAreas() {

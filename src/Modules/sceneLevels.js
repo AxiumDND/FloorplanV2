@@ -2,10 +2,13 @@
 // Query programmed levels with ?SCNSET / ?SCNSETNAMES, then save with
 // $SCNSET … $SCNCHAN/$SCNDALI/$SCNDMX … $SCNEND in one transaction.
 //
-// Colour / TW / sequence entries are preserved on save; only level entries
-// (CHAN / DALI / DMX, including DALI virtual BST / Gxx) get brightness sliders.
+// Colour / TW channels have dual sides on the same addr/devcode/chan
+// (Vol 1 §6.5 / §7.5): brightness (CHAN/DMX/DALI) + colour (RGB/TW).
+// Scene UI groups brightness under its colour/TW sibling. Static RGB and
+// TW values are editable. RGBPLAY is animation types (e.g. ripples) —
+// deferred; parse/preserve only, no edit UI for now.
 
-import { clampLevel, levelToPercent, percentToLevel } from './lightChannel.js';
+import { clampLevel, formatWrgb, levelToPercent, parseWrgb, percentToLevel } from './lightChannel.js';
 import { findArea, findScene } from './npuCatalog.js';
 import { sceneNumber } from './sceneButton.js';
 
@@ -21,6 +24,111 @@ const COLOUR_KINDS = new Set([
     'CHANTWCOLR',
     'DMXTWCOLR',
 ]);
+
+export function isTwColourKind(kind) {
+    const token = String(kind || '').toUpperCase();
+    return token === 'CHANTWCOLR' || token === 'DMXTWCOLR';
+}
+
+/** Static RGB / RGBW colour side (editable). */
+export function isRgbColourKind(kind) {
+    const token = String(kind || '').toUpperCase();
+    return token === 'CHANRGBCOLR' || token === 'DMXRGBCOLR';
+}
+
+/** RGBPLAY animation side (e.g. ripples) — deferred; preserved on save only. */
+export function isRgbPlayKind(kind) {
+    const token = String(kind || '').toUpperCase();
+    return token === 'CHANRGBPLAY' || token === 'DMXRGBPLAY';
+}
+
+export function isColourSideKind(kind) {
+    return COLOUR_KINDS.has(String(kind || '').toUpperCase());
+}
+
+/** Level family that pairs with a colour/TW kind (CHANRGB* → CHAN, DMX* → DMX). */
+export function levelKindForColourSide(kind) {
+    const token = String(kind || '').toUpperCase();
+    if (token.startsWith('DMX')) {
+        return 'DMX';
+    }
+    if (token.startsWith('DALI')) {
+        return 'DALI';
+    }
+    return 'CHAN';
+}
+
+function sameChannelAddress(a, b) {
+    if (!a || !b) {
+        return false;
+    }
+    if (Number(a.addr) !== Number(b.addr) || Number(a.devcode) !== Number(b.devcode)) {
+        return false;
+    }
+    if (a.daliId || b.daliId) {
+        return String(a.daliId || '').toUpperCase() === String(b.daliId || '').toUpperCase();
+    }
+    return Number(a.chan) === Number(b.chan);
+}
+
+function definitionSlices(items) {
+    const list = items || [];
+    return {
+        levels: list.filter((item) => LEVEL_KINDS.has(item.kind)),
+        twColours: list.filter((item) => isTwColourKind(item.kind)),
+        rgbColours: list.filter((item) => isRgbColourKind(item.kind)),
+        rgbPlays: list.filter((item) => isRgbPlayKind(item.kind)),
+    };
+}
+
+/**
+ * Order scene rows for the levels popup: colour/TW first, then its paired
+ * brightness underneath. Unpaired brightness rows follow in original order.
+ * @returns {Array<{ colour: object|null, level: object|null }>}
+ */
+export function groupSceneChannelRows(definition) {
+    const items = (definition && definition.items) || [];
+    const levels = items.filter((item) => LEVEL_KINDS.has(item.kind));
+    const colourSides = items.filter((item) => isColourSideKind(item.kind));
+    const usedLevelKeys = new Set();
+    const groups = [];
+
+    for (const colour of colourSides) {
+        const wantKind = levelKindForColourSide(colour.kind);
+        const level = levels.find(
+            (entry) => entry.kind === wantKind
+                && sameChannelAddress(entry, colour)
+                && !usedLevelKeys.has(itemKey(entry))
+        ) || null;
+        if (level) {
+            usedLevelKeys.add(itemKey(level));
+        }
+        groups.push({ colour, level });
+    }
+
+    for (const level of levels) {
+        if (usedLevelKeys.has(itemKey(level))) {
+            continue;
+        }
+        groups.push({ colour: null, level });
+    }
+
+    return groups;
+}
+
+/** Normalize a scene RGB value to a gateway #rrggbb / #wwrrggbb token. */
+export function formatRgbCommandValue(value, { rgbw = false, white } = {}) {
+    const circuit = rgbw ? 'rgbw' : 'rgb';
+    const parsed = parseWrgb(value);
+    if (!parsed) {
+        return null;
+    }
+    if (rgbw) {
+        const w = white !== undefined ? white : parsed.w;
+        return formatWrgb(circuit, parsed.hex, { white: w });
+    }
+    return formatWrgb(circuit, parsed.hex);
+}
 
 export function sceneSetQuery(button) {
     const scene = sceneNumber(button);
@@ -288,11 +396,6 @@ function itemKey(item) {
     return `${item.kind}:${item.addr}:${item.devcode}:${token}`;
 }
 
-export function isTwColourKind(kind) {
-    const token = String(kind || '').toUpperCase();
-    return token === 'CHANTWCOLR' || token === 'DMXTWCOLR';
-}
-
 export function assembleSceneDefinition(messages, nameMessages = []) {
     let scene = null;
     let fadeMs = null;
@@ -352,8 +455,7 @@ export function assembleSceneDefinition(messages, nameMessages = []) {
         scene,
         fadeMs,
         items,
-        levels: items.filter((item) => LEVEL_KINDS.has(item.kind)),
-        twColours: items.filter((item) => isTwColourKind(item.kind)),
+        ...definitionSlices(items),
     };
 }
 
@@ -371,8 +473,7 @@ export function applyLevelEdits(definition, edits) {
     return {
         ...definition,
         items: nextItems,
-        levels: nextItems.filter((item) => LEVEL_KINDS.has(item.kind)),
-        twColours: nextItems.filter((item) => isTwColourKind(item.kind)),
+        ...definitionSlices(nextItems),
     };
 }
 
@@ -391,8 +492,39 @@ export function applyTwColourEdits(definition, edits) {
     return {
         ...definition,
         items: nextItems,
-        levels: nextItems.filter((item) => LEVEL_KINDS.has(item.kind)),
-        twColours: nextItems.filter((item) => isTwColourKind(item.kind)),
+        ...definitionSlices(nextItems),
+    };
+}
+
+/** Apply RGB / RGBW hex edits keyed like levelEditKey for static colour rows. */
+export function applyRgbColourEdits(definition, edits) {
+    const nextItems = (definition.items || []).map((item) => {
+        if (!isRgbColourKind(item.kind)) {
+            return { ...item };
+        }
+        const key = itemKey(item);
+        if (!Object.prototype.hasOwnProperty.call(edits, key)) {
+            return { ...item };
+        }
+        const existing = parseWrgb(item.value);
+        const incoming = parseWrgb(edits[key]);
+        const rgbw = Boolean(
+            (existing && existing.hex.length === 9)
+            || (incoming && incoming.hex.length === 9)
+        );
+        const white = incoming && incoming.hex.length === 9
+            ? incoming.w
+            : (existing && existing.hex.length === 9 ? existing.w : undefined);
+        const next = formatRgbCommandValue(edits[key], { rgbw, white });
+        if (!next) {
+            return { ...item };
+        }
+        return { ...item, value: next };
+    });
+    return {
+        ...definition,
+        items: nextItems,
+        ...definitionSlices(nextItems),
     };
 }
 
@@ -450,19 +582,41 @@ const DEMO_ROOM_CHANNELS = {
         chan(1, 21, 'Utility cupboard'),
     ],
     // First floor — addr 2
-    6: [ // Master bedroom — includes a DBM tuneable-white colour entry for the orange→blue slider.
+    6: [ // Master bedroom — DBM TW + brightness pair (same addr/devcode/chan) and an RGB pair.
         chan(2, 1, 'Master downlights'),
         chan(2, 2, 'Master bedside L'),
         chan(2, 3, 'Master bedside R'),
         chan(2, 4, 'Master wardrobe'),
         chan(2, 5, 'Master wall wash'),
         {
+            kind: 'CHAN',
+            addr: 2,
+            devcode: 18,
+            chan: 1,
+            name: 'Master ambient',
+        },
+        {
             kind: 'CHANTWCOLR',
             addr: 2,
             devcode: 18,
             chan: 1,
-            name: 'Master ambient TW',
+            name: 'Master ambient',
             value: '#2700K',
+        },
+        {
+            kind: 'DMX',
+            addr: 3,
+            devcode: 15,
+            chan: 1,
+            name: 'Master coffer',
+        },
+        {
+            kind: 'DMXRGBCOLR',
+            addr: 3,
+            devcode: 15,
+            chan: 1,
+            name: 'Master coffer',
+            value: '#80FF0000',
         },
     ],
     7: [ // Bathroom
@@ -529,8 +683,7 @@ function cloneDefinition(definition) {
     return {
         ...definition,
         items,
-        levels: items.filter((item) => item.kind === 'CHAN' || item.kind === 'DALI' || item.kind === 'DMX'),
-        twColours: items.filter((item) => isTwColourKind(item.kind)),
+        ...definitionSlices(items),
         demo: true,
     };
 }
@@ -566,15 +719,16 @@ export function demoSceneDefinition(button) {
     const channels = DEMO_ROOM_CHANNELS[areaNumber] || fallbackDemoChannels(area);
 
     const levelChannels = channels.filter((channel) => LEVEL_KINDS.has(channel.kind));
-    const twChannels = channels.filter((channel) => isTwColourKind(channel.kind));
+    const colourChannels = channels.filter((channel) => isColourSideKind(channel.kind));
     const items = [
         ...levelChannels.map((channel, index) => ({
             ...channel,
             level: demoLevelForScene(meta, index, levelChannels.length),
         })),
-        ...twChannels.map((channel) => ({
+        ...colourChannels.map((channel) => ({
             ...channel,
-            value: channel.value || '#2700K',
+            value: channel.value
+                || (isTwColourKind(channel.kind) ? '#2700K' : '#FF7F00'),
         })),
     ];
 
@@ -582,8 +736,7 @@ export function demoSceneDefinition(button) {
         scene,
         fadeMs: 1000,
         items,
-        levels: items.filter((item) => LEVEL_KINDS.has(item.kind)),
-        twColours: items.filter((item) => isTwColourKind(item.kind)),
+        ...definitionSlices(items),
         demo: true,
     };
 }

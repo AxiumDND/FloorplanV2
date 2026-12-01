@@ -61,6 +61,8 @@ test('live catalog exposes numeric Area/Scene ids from Info levels', async () =>
         setLiveSceneCatalog,
         getCatalogSource,
         useDemoSceneCatalog,
+        listCircuitTypes,
+        lookupLiveCircuitType,
     } = await load();
 
     setLiveSceneCatalog({
@@ -68,6 +70,10 @@ test('live catalog exposes numeric Area/Scene ids from Info levels', async () =>
         scenes: [
             { number: 41, name: 'Day', area: 4 },
             { number: 42, name: 'Evening', area: 4 },
+        ],
+        circuitTypes: [
+            { family: 'CHAN', addr: 2, devcode: 18, chan: 1, circuit: 'tw' },
+            { family: 'DMX', addr: 3, devcode: 15, chan: 1, circuit: 'rgbw' },
         ],
     });
     assert.equal(getCatalogSource(), 'live');
@@ -78,6 +84,12 @@ test('live catalog exposes numeric Area/Scene ids from Info levels', async () =>
     );
     assert.deepEqual(findScene(41), { number: 41, name: 'Day', area: 4 });
     assert.deepEqual(findArea(4), { number: 4, name: 'Hall' });
+    assert.equal(listCircuitTypes().length, 2);
+    assert.equal(lookupLiveCircuitType({ module: '2', deviceId: '18', channel: '1' }), 'tw');
+    assert.equal(lookupLiveCircuitType({
+        module: '3', deviceId: '15', channel: 'dmx1', family: 'DMX',
+    }), 'rgbw');
+    assert.equal(lookupLiveCircuitType({ module: '9', deviceId: '9', channel: '1' }), 'dim');
     // Kitchen demo area must not leak into live lookups.
     assert.equal(findArea(1), null);
 
