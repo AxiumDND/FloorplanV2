@@ -5,7 +5,8 @@
 // Colour / TW channels have dual sides on the same addr/devcode/chan
 // (Vol 1 §6.5 / §7.5): brightness (CHAN/DMX/DALI) + colour (RGB/TW).
 // Scene UI groups brightness under its colour/TW sibling. Static RGB and
-// TW values are editable; RGBPLAY sequences are preserved read-only.
+// TW values are editable. RGBPLAY is animation types (e.g. ripples) —
+// deferred; parse/preserve only, no edit UI for now.
 
 import { clampLevel, formatWrgb, levelToPercent, parseWrgb, percentToLevel } from './lightChannel.js';
 import { findArea, findScene } from './npuCatalog.js';
@@ -35,7 +36,7 @@ export function isRgbColourKind(kind) {
     return token === 'CHANRGBCOLR' || token === 'DMXRGBCOLR';
 }
 
-/** Colour sequence side — preserved on save, not edited in Floorplan. */
+/** RGBPLAY animation side (e.g. ripples) — deferred; preserved on save only. */
 export function isRgbPlayKind(kind) {
     const token = String(kind || '').toUpperCase();
     return token === 'CHANRGBPLAY' || token === 'DMXRGBPLAY';

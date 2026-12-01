@@ -750,7 +750,7 @@ function appendRgbPlayRow(list, item) {
     row.innerHTML = `
         <span class="scene-levels-row-name"></span>
         <span class="scene-levels-row-value"></span>
-        <span class="scene-levels-row-meta">Colour sequence (read-only)</span>
+        <span class="scene-levels-row-meta">Animation (deferred)</span>
     `;
     row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
     row.querySelector('.scene-levels-row-value').textContent = String(item.value || '');
