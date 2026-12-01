@@ -14,6 +14,7 @@ import {
     HOLD_MS,
     QUERY_TIMEOUT_MS,
     applyLevelEdits,
+    applyTwColourEdits,
     assembleSceneDefinition,
     buildSceneSetSaveCommand,
     clearDemoSceneLevels,
@@ -28,6 +29,16 @@ import {
     sceneSetNamesQuery,
     sceneSetQuery,
 } from './sceneLevels.js';
+import {
+    enhanceRangeWithPip,
+    formatTwCommandValue,
+    parseTwKelvin,
+    SLIDER_VARIANT_LEVEL,
+    SLIDER_VARIANT_TW,
+    TW_KELVIN_MAX,
+    TW_KELVIN_MIN,
+    TW_KELVIN_STEP,
+} from './valuePipSlider.js';
 import {
     ensureNpuSceneCatalog,
     findArea,
@@ -564,7 +575,7 @@ async function loadSceneDefinition(button) {
     }
 
     const definition = assembleSceneDefinition(setMessages, nameMessages);
-    if (!definition.levels.length) {
+    if (!definition.levels.length && !(definition.twColours && definition.twColours.length)) {
         throw new Error('This scene has no editable channel levels (or is not editable).');
     }
     return definition;
@@ -619,31 +630,57 @@ function setLevelsStatus(text, kind = '') {
 function renderLevelsList(definition) {
     const list = levelsPopup.querySelector('.scene-levels-list');
     list.innerHTML = '';
-    definition.levels.forEach((item) => {
+
+    (definition.levels || []).forEach((item) => {
         const row = document.createElement('label');
         row.className = 'scene-levels-row';
         const key = levelEditKey(item);
         const percent = levelToPercent(item.level);
         row.innerHTML = `
             <span class="scene-levels-row-name"></span>
-            <span class="scene-levels-row-value">${percent}%</span>
-            <input type="range" class="scene-levels-slider" min="0" max="100" step="1" />
+            <input type="range" class="scene-levels-slider" min="0" max="100" step="1" aria-label="Brightness" />
         `;
         row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
         const slider = row.querySelector('.scene-levels-slider');
         slider.value = String(percent);
         slider.dataset.key = key;
-        slider.addEventListener('input', () => {
-            row.querySelector('.scene-levels-row-value').textContent = `${slider.value}%`;
-        });
+        slider.dataset.kind = 'level';
+        enhanceRangeWithPip(slider, { variant: SLIDER_VARIANT_LEVEL });
+        list.appendChild(row);
+    });
+
+    (definition.twColours || []).forEach((item) => {
+        const row = document.createElement('label');
+        row.className = 'scene-levels-row scene-levels-row--tw';
+        const key = levelEditKey(item);
+        const kelvin = parseTwKelvin(item.value);
+        row.innerHTML = `
+            <span class="scene-levels-row-name"></span>
+            <span class="scene-levels-row-meta">Tuneable white</span>
+            <input type="range" class="scene-levels-slider scene-levels-slider--tw" min="${TW_KELVIN_MIN}" max="${TW_KELVIN_MAX}" step="${TW_KELVIN_STEP}" aria-label="Colour temperature" />
+        `;
+        row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
+        const slider = row.querySelector('.scene-levels-slider');
+        slider.value = String(kelvin);
+        slider.dataset.key = key;
+        slider.dataset.kind = 'tw';
+        enhanceRangeWithPip(slider, { variant: SLIDER_VARIANT_TW });
         list.appendChild(row);
     });
 }
 
 function readLevelEditsFromPopup() {
     const edits = {};
-    levelsPopup.querySelectorAll('.scene-levels-slider').forEach((slider) => {
+    levelsPopup.querySelectorAll('.scene-levels-slider[data-kind="level"]').forEach((slider) => {
         edits[slider.dataset.key] = percentToLevel(slider.value);
+    });
+    return edits;
+}
+
+function readTwColourEditsFromPopup() {
+    const edits = {};
+    levelsPopup.querySelectorAll('.scene-levels-slider[data-kind="tw"]').forEach((slider) => {
+        edits[slider.dataset.key] = formatTwCommandValue(slider.value);
     });
     return edits;
 }
@@ -674,10 +711,13 @@ async function openSceneLevelsPopup(button) {
         levelsState.definition = definition;
         renderLevelsList(definition);
         popup.querySelector('.scene-levels-save').disabled = false;
+        const twCount = (definition.twColours || []).length;
+        const levelCount = (definition.levels || []).length;
+        const twNote = twCount ? ` · ${twCount} TW` : '';
         setLevelsStatus(
             definition.demo
-                ? `${definition.levels.length} demo channels — Save stays local.`
-                : `${definition.levels.length} channels`
+                ? `${levelCount} demo channels${twNote} — Save stays local.`
+                : `${levelCount} channels${twNote}`
         );
         positionLevelsPopup(button);
     } catch (error) {
@@ -713,7 +753,8 @@ async function saveSceneLevelsFromPopup() {
         return;
     }
     const { button, definition } = levelsState;
-    const edited = applyLevelEdits(definition, readLevelEditsFromPopup());
+    const withLevels = applyLevelEdits(definition, readLevelEditsFromPopup());
+    const edited = applyTwColourEdits(withLevels, readTwColourEditsFromPopup());
     levelsState.definition = edited;
     levelsState.saving = true;
     const saveBtn = levelsPopup.querySelector('.scene-levels-save');

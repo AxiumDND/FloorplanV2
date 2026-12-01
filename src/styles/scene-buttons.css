@@ -131,17 +131,18 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: min(42vh, 320px);
-  overflow: auto;
+  max-height: min(50vh, 420px);
+  overflow-x: hidden;
+  overflow-y: auto;
   margin: 0 0 14px;
   padding-right: 4px;
 }
 
 .scene-levels-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr;
   grid-template-rows: auto auto;
-  gap: 4px 10px;
+  gap: 6px;
   align-items: center;
 }
 
@@ -153,17 +154,25 @@
   white-space: nowrap;
 }
 
-.scene-levels-row-value {
-  font-size: 0.82rem;
-  font-variant-numeric: tabular-nums;
+.scene-levels-row-meta {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--settings-muted, #9aa8b8);
+  margin-top: -4px;
+}
+
+.scene-levels-row--tw .scene-levels-row-meta {
+  color: #8ec8ff;
 }
 
 .scene-levels-slider {
-  grid-column: 1 / -1;
   width: 100%;
   margin: 0;
-  accent-color: var(--settings-accent, #3db8e8);
+}
+
+.scene-levels-row .mf-slider {
+  grid-column: 1 / -1;
 }
 
 .scene-levels-actions {

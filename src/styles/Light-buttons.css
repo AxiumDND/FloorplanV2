@@ -107,12 +107,6 @@
   color: var(--settings-muted, #9aa8b8);
 }
 
-.light-level-value {
-  font-size: 0.82rem;
-  color: var(--settings-text, #e8eef6);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Shown while hovered, focused, or held open by JS (delayed leave). */
 .light:hover .LightHoverMenu,
 .light:focus-within .LightHoverMenu,
@@ -333,40 +327,9 @@ input:checked + .slider:before {
   background-color: #041018;
 }
 
-/* Range Slider */
-.LightHoverMenu input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-  outline: none;
-  opacity: 1;
-}
-
-.LightHoverMenu input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  background: var(--settings-accent, #3db8e8);
-  border-radius: 50%;
-  cursor: pointer;
-  border: none;
-}
-
-.LightHoverMenu input[type="range"]::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  background: var(--settings-accent, #3db8e8);
-  border-radius: 50%;
-  cursor: pointer;
-  border: none;
-}
-
-.LightHoverMenu input[type="range"]:disabled {
-  opacity: 0.45;
+/* Brightness range uses shared .mf-slider (see sliders.css). */
+.LightHoverMenu .mf-slider {
+  margin-top: 2px;
 }
 
 /* Nudge Container */

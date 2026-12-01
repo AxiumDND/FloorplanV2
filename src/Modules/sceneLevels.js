@@ -288,6 +288,11 @@ function itemKey(item) {
     return `${item.kind}:${item.addr}:${item.devcode}:${token}`;
 }
 
+export function isTwColourKind(kind) {
+    const token = String(kind || '').toUpperCase();
+    return token === 'CHANTWCOLR' || token === 'DMXTWCOLR';
+}
+
 export function assembleSceneDefinition(messages, nameMessages = []) {
     let scene = null;
     let fadeMs = null;
@@ -348,6 +353,7 @@ export function assembleSceneDefinition(messages, nameMessages = []) {
         fadeMs,
         items,
         levels: items.filter((item) => LEVEL_KINDS.has(item.kind)),
+        twColours: items.filter((item) => isTwColourKind(item.kind)),
     };
 }
 
@@ -366,6 +372,27 @@ export function applyLevelEdits(definition, edits) {
         ...definition,
         items: nextItems,
         levels: nextItems.filter((item) => LEVEL_KINDS.has(item.kind)),
+        twColours: nextItems.filter((item) => isTwColourKind(item.kind)),
+    };
+}
+
+/** Apply Kelvin edits keyed like levelEditKey for TW colour rows. */
+export function applyTwColourEdits(definition, edits) {
+    const nextItems = (definition.items || []).map((item) => {
+        if (!isTwColourKind(item.kind)) {
+            return { ...item };
+        }
+        const key = itemKey(item);
+        if (!Object.prototype.hasOwnProperty.call(edits, key)) {
+            return { ...item };
+        }
+        return { ...item, value: String(edits[key]) };
+    });
+    return {
+        ...definition,
+        items: nextItems,
+        levels: nextItems.filter((item) => LEVEL_KINDS.has(item.kind)),
+        twColours: nextItems.filter((item) => isTwColourKind(item.kind)),
     };
 }
 
@@ -423,12 +450,20 @@ const DEMO_ROOM_CHANNELS = {
         chan(1, 21, 'Utility cupboard'),
     ],
     // First floor — addr 2
-    6: [ // Master bedroom
+    6: [ // Master bedroom — includes a DBM tuneable-white colour entry for the orange→blue slider.
         chan(2, 1, 'Master downlights'),
         chan(2, 2, 'Master bedside L'),
         chan(2, 3, 'Master bedside R'),
         chan(2, 4, 'Master wardrobe'),
         chan(2, 5, 'Master wall wash'),
+        {
+            kind: 'CHANTWCOLR',
+            addr: 2,
+            devcode: 18,
+            chan: 1,
+            name: 'Master ambient TW',
+            value: '#2700K',
+        },
     ],
     7: [ // Bathroom
         chan(2, 6, 'Bath downlight'),
@@ -495,6 +530,7 @@ function cloneDefinition(definition) {
         ...definition,
         items,
         levels: items.filter((item) => item.kind === 'CHAN' || item.kind === 'DALI' || item.kind === 'DMX'),
+        twColours: items.filter((item) => isTwColourKind(item.kind)),
         demo: true,
     };
 }
@@ -529,16 +565,25 @@ export function demoSceneDefinition(button) {
     const area = findArea(areaNumber);
     const channels = DEMO_ROOM_CHANNELS[areaNumber] || fallbackDemoChannels(area);
 
-    const items = channels.map((channel, index) => ({
-        ...channel,
-        level: demoLevelForScene(meta, index, channels.length),
-    }));
+    const levelChannels = channels.filter((channel) => LEVEL_KINDS.has(channel.kind));
+    const twChannels = channels.filter((channel) => isTwColourKind(channel.kind));
+    const items = [
+        ...levelChannels.map((channel, index) => ({
+            ...channel,
+            level: demoLevelForScene(meta, index, levelChannels.length),
+        })),
+        ...twChannels.map((channel) => ({
+            ...channel,
+            value: channel.value || '#2700K',
+        })),
+    ];
 
     return {
         scene,
         fadeMs: 1000,
         items,
-        levels: items.slice(),
+        levels: items.filter((item) => LEVEL_KINDS.has(item.kind)),
+        twColours: items.filter((item) => isTwColourKind(item.kind)),
         demo: true,
     };
 }

@@ -45,6 +45,7 @@ import {
     useDemoNamesCatalog,
 } from './npuInfoNames.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
+import { enhanceRangeWithPip, SLIDER_VARIANT_LEVEL } from './valuePipSlider.js';
 
 const MANUAL_MODULE_VALUE = '__manual__';
 
@@ -320,8 +321,12 @@ function resetLightLevel(light) {
     delete light.dataset.lastLevel;
     light.classList.remove('on', 'channel-error');
     const menu = light.querySelector('.LightHoverMenu');
-    menu.querySelector('.light-level-slider').value = '0';
-    menu.querySelector('.light-level-value').textContent = '0%';
+    const slider = menu.querySelector('.light-level-slider');
+    if (slider && slider._pipSlider) {
+        slider._pipSlider.setValue(0);
+    } else if (slider) {
+        slider.value = '0';
+    }
     menu.querySelector('.light-power-toggle').checked = false;
     refreshChannelDisplay(light);
 }
@@ -335,8 +340,12 @@ function setLightLevel(light, level) {
     const menu = light.querySelector('.LightHoverMenu');
     if (menu) {
         const percent = levelToPercent(level);
-        menu.querySelector('.light-level-slider').value = String(percent);
-        menu.querySelector('.light-level-value').textContent = `${percent}%`;
+        const slider = menu.querySelector('.light-level-slider');
+        if (slider && slider._pipSlider) {
+            slider._pipSlider.setValue(percent);
+        } else if (slider) {
+            slider.value = String(percent);
+        }
         menu.querySelector('.light-power-toggle').checked = level > 0;
     }
     refreshChannelDisplay(light);
@@ -461,7 +470,6 @@ function buildLightMenu(light) {
                     <input type="checkbox" class="light-power-toggle" />
                     <span class="slider"></span>
                 </label>
-                <span class="light-level-value">0%</span>
             </div>
             <input type="range" class="light-level-slider" min="0" max="100" step="1" value="0" aria-label="Brightness" />
             <div class="light-colour-slot"></div>
@@ -490,9 +498,7 @@ function buildLightMenu(light) {
     colourSlot.appendChild(wheel.root);
     menu._colourWheel = wheel;
 
-    slider.addEventListener('input', () => {
-        menu.querySelector('.light-level-value').textContent = `${slider.value}%`;
-    });
+    enhanceRangeWithPip(slider, { variant: SLIDER_VARIANT_LEVEL });
     slider.addEventListener('change', () => {
         sendLightLevel(light, percentToLevel(slider.value));
     });

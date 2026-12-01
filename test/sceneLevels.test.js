@@ -18,6 +18,7 @@ test('SCNSET replies assemble channel levels and names', async () => {
         '!SCNFADE,00003,00001000;',
         '!SCNCHAN,00003,002,21,005,255;',
         '!SCNCHANRGBCOLR,00003,002,21,005,#FF7F00;',
+        '!SCNCHANTWCOLR,00003,002,18,001,#2700K;',
         '!SCNDALI,00003,003,17,BST,200;',
         '!SCNEND,00003;',
     ];
@@ -26,6 +27,7 @@ test('SCNSET replies assemble channel levels and names', async () => {
         '!SCNSETNAMES,00003;',
         '!SCNCHANNAME,00003,002,21,005,Downlights;',
         '!SCNCHANRGBCOLRNAME,00003,002,21,005,Downlights;',
+        '!SCNCHANTWCOLRNAME,00003,002,18,001,Ambient;',
         '!SCNDALINAME,00003,003,17,BST,All;',
         '!SCNSETNAMESEND,00003;',
     ];
@@ -56,6 +58,16 @@ test('SCNSET replies assemble channel levels and names', async () => {
         name: 'All',
     });
     assert.strictEqual(definition.items.some((item) => item.kind === 'CHANRGBCOLR'), true);
+    assert.strictEqual(definition.twColours.length, 1);
+    assert.deepStrictEqual(definition.twColours[0], {
+        kind: 'CHANTWCOLR',
+        addr: 2,
+        devcode: 18,
+        chan: 1,
+        daliId: null,
+        value: '#2700K',
+        name: 'Ambient',
+    });
 });
 
 test('save command rewrites the full SCNSET transaction including colour entries', async () => {
@@ -107,6 +119,11 @@ test('demo scene definitions invent many per-room channel sliders', async () => 
     const landingNight = demoSceneDefinition({ scene: '103', area: '10' });
     assert.ok(landingNight.levels.length >= 4);
     assert.ok(landingNight.levels.every((item) => item.level > 0 && item.level < 100));
+
+    const masterDay = demoSceneDefinition({ scene: '61', area: '6' });
+    assert.ok(masterDay.twColours.length >= 1);
+    assert.strictEqual(masterDay.twColours[0].kind, 'CHANTWCOLR');
+    assert.strictEqual(masterDay.twColours[0].devcode, 18);
 
     // Save sticks in-session for demo reopen.
     const key = levelEditKey(hallEvening.levels[0]);
