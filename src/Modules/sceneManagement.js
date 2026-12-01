@@ -12,7 +12,12 @@ import {
 } from './sceneButton.js';
 import { findArea, findScene, listAreas, listScenesForArea } from './npuCatalog.js';
 import { nextFreePlanPosition } from './planPlacement.js';
-import { clearSceneAreaBoxes, syncSceneAreaBoxes } from './sceneAreaBoxes.js';
+import {
+    clearSceneAreaBoxes,
+    clampGroupAxisDelta,
+    collectSceneDragPeers,
+    syncSceneAreaBoxes,
+} from './sceneAreaBoxes.js';
 
 let editingButton = null;
 
@@ -237,28 +242,41 @@ function attachSceneInteractions(button) {
         }
 
         event.preventDefault();
-        // Match light drag: client coords + parent origin so the grab point stays under the cursor.
+        // Shared Area boxes move as one unit: peers keep spacing via a common clamped delta.
         const parent = button.parentElement;
-        const rect = button.getBoundingClientRect();
         const parentRect = parent.getBoundingClientRect();
-        const shiftX = event.clientX - rect.left;
-        const shiftY = event.clientY - rect.top;
+        const peers = collectSceneDragPeers(button, parent);
+        const starts = peers.map((peer) => ({
+            element: peer,
+            left: parseFloat(peer.style.left) || 0,
+            top: parseFloat(peer.style.top) || 0,
+        }));
+        const originX = event.clientX;
+        const originY = event.clientY;
 
         function onMouseMove(moveEvent) {
             const width = parent.clientWidth || parentRect.width;
             const height = parent.clientHeight || parentRect.height;
-            const left = ((moveEvent.clientX - shiftX - parentRect.left) / width) * 100;
-            const top = ((moveEvent.clientY - shiftY - parentRect.top) / height) * 100;
-            button.style.left = `${Math.min(100, Math.max(0, left))}%`;
-            button.style.top = `${Math.min(100, Math.max(0, top))}%`;
+            if (!width || !height) {
+                return;
+            }
+            const rawDx = ((moveEvent.clientX - originX) / width) * 100;
+            const rawDy = ((moveEvent.clientY - originY) / height) * 100;
+            const dx = clampGroupAxisDelta(starts.map((item) => item.left), rawDx);
+            const dy = clampGroupAxisDelta(starts.map((item) => item.top), rawDy);
+            starts.forEach((item) => {
+                item.element.style.left = `${item.left + dx}%`;
+                item.element.style.top = `${item.top + dy}%`;
+            });
             syncSceneAreaBoxes();
         }
 
         document.addEventListener('mousemove', onMouseMove);
         document.addEventListener('mouseup', () => {
             document.removeEventListener('mousemove', onMouseMove);
-            persistScene(button);
-            syncSceneAreaBoxes();
+            Promise.all(peers.map((peer) => persistScene(peer))).finally(() => {
+                syncSceneAreaBoxes();
+            });
         }, { once: true });
     });
 

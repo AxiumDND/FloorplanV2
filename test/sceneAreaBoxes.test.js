@@ -59,3 +59,33 @@ test('missing groupByArea defaults to sharing the area box', async () => {
     assert.equal(groups.length, 1);
     assert.equal(groups[0].label, 'Kitchen');
 });
+
+test('dragging a shared-area scene returns every peer in that box', async () => {
+    const { peerIdsForSceneDrag } = await loadBoxes();
+    const buttons = [
+        { id: 1, floor: 1, area: '4', groupByArea: true },
+        { id: 2, floor: 1, area: '4', groupByArea: true },
+        { id: 3, floor: 1, area: '4', groupByArea: true },
+        { id: 9, floor: 1, area: '1', groupByArea: true },
+    ];
+    assert.deepEqual(peerIdsForSceneDrag(buttons[1], buttons), [1, 2, 3]);
+});
+
+test('ungrouped or unassigned scenes drag alone', async () => {
+    const { peerIdsForSceneDrag } = await loadBoxes();
+    const buttons = [
+        { id: 4, floor: 2, area: '10', groupByArea: true },
+        { id: 5, floor: 2, area: '10', groupByArea: false },
+        { id: 6, floor: 2, area: '0', groupByArea: true },
+    ];
+    assert.deepEqual(peerIdsForSceneDrag(buttons[1], buttons), [5]);
+    assert.deepEqual(peerIdsForSceneDrag(buttons[2], buttons), [6]);
+});
+
+test('group drag delta keeps spacing and stays in bounds', async () => {
+    const { clampGroupAxisDelta } = await loadBoxes();
+    assert.equal(clampGroupAxisDelta([10, 25, 40], 5), 5);
+    assert.equal(clampGroupAxisDelta([10, 25, 40], -20), -10);
+    assert.equal(clampGroupAxisDelta([10, 25, 95], 10), 5);
+    assert.equal(clampGroupAxisDelta([0, 50, 100], 3), 0);
+});
