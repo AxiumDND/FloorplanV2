@@ -41,6 +41,7 @@ import {
     refreshNpuCircuitCatalog,
     getCachedCatalog,
 } from './npuInfoNames.js';
+import { requirePlanUnlockedToAdd } from './planUnlock.js';
 
 let editingLight = null;
 let selectedIcon = 'general';
@@ -94,6 +95,10 @@ export function initializeLights(settingsData) {
 }
 
 export async function addLightToCurrentFloor() {
+    if (!requirePlanUnlockedToAdd()) {
+        return;
+    }
+
     const floor = getCurrentFloor();
     const stage = getFloorStage(floor);
     if (!stage) {
@@ -117,17 +122,14 @@ export async function addLightToCurrentFloor() {
         isOn: false,
     });
 
-    const unlocked = document.body.dataset.lightsLocked === 'false';
-    lightElement.classList.toggle('locked', !unlocked);
+    lightElement.classList.toggle('locked', false);
 
     stage.appendChild(lightElement);
     attachLightInteractions(lightElement);
     await persistLight(lightElement);
 
     // Unlocked plans are for placing and naming; open the editor so the light can be named immediately.
-    if (unlocked) {
-        openLightEditor(lightElement);
-    }
+    openLightEditor(lightElement);
 }
 
 export function bindLightEditor() {
