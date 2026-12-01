@@ -287,8 +287,8 @@ async function fetchNpuInfoNames(filters = {}) {
     return fetchAndParseNames(settings, filters || {});
 }
 
-async function saveGeneralSettings(ip, username, password, connectionType, clearPassword) {
-    getStore().saveGeneral(ip, username, password, connectionType, clearPassword);
+async function saveGeneralSettings(ip, username, password, connectionType, clearPassword, hosts) {
+    getStore().saveGeneral(ip, username, password, connectionType, clearPassword, hosts);
     if (!allowLiveNpu()) {
         stayOfflineInDemo();
         return sessionView();

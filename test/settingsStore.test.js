@@ -128,11 +128,18 @@ test('migration keeps floors, lights, scene buttons and page buttons and moves t
     ]);
     assert.deepStrictEqual(view.scenes, [{ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12', area: '0', groupByArea: true }]);
     assert.deepStrictEqual(view.pages, [{ id: 1, floor: 1, x: 10.5, y: 90, name: 'Upstairs', target: '2' }]);
-    assert.deepStrictEqual(view.connection, { type: 'tcp', host: '10.0.0.5', username: 'admin', hasPassword: true });
+    assert.deepStrictEqual(view.connection, {
+        type: 'tcp',
+        host: '10.0.0.5',
+        hosts: ['10.0.0.5'],
+        username: 'admin',
+        hasPassword: true,
+    });
 
     assert.deepStrictEqual(store.getConnectionSettings(), {
         type: 'tcp',
         host: '10.0.0.5',
+        hosts: ['10.0.0.5'],
         username: 'admin',
         password: 'hunter2',
     });
@@ -381,4 +388,50 @@ test('testConnection reuses a saved password and reports ok from a clear !OK;', 
         await new Promise((resolve) => server.close(resolve));
         server.closeAllConnections?.();
     }
+}));
+
+test('connection can store multiple NPU IPs with one shared username', withDir((dir) => {
+    const store = createSettingsStore({ dir, secrets: fakeSecrets() });
+    store.load();
+    const view = store.saveGeneral(
+        '10.2.5.104',
+        'site-user',
+        'secret',
+        'http',
+        false,
+        ['10.2.5.103', '10.2.5.104', '10.2.5.105']
+    );
+    assert.equal(view.connection.host, '10.2.5.104');
+    assert.deepStrictEqual(view.connection.hosts, ['10.2.5.103', '10.2.5.104', '10.2.5.105']);
+    assert.equal(view.connection.username, 'site-user');
+
+    const reloaded = createSettingsStore({ dir, secrets: fakeSecrets() }).load();
+    assert.equal(reloaded.connection.host, '10.2.5.104');
+    assert.deepStrictEqual(reloaded.connection.hosts, ['10.2.5.103', '10.2.5.104', '10.2.5.105']);
+    assert.equal(reloaded.connection.username, 'site-user');
+
+    const live = createSettingsStore({ dir, secrets: fakeSecrets() });
+    live.load();
+    assert.deepStrictEqual(live.getConnectionSettings(), {
+        type: 'http',
+        host: '10.2.5.104',
+        hosts: ['10.2.5.103', '10.2.5.104', '10.2.5.105'],
+        username: 'site-user',
+        password: 'secret',
+    });
+}));
+
+test('legacy single-host connection upgrades to a hosts list on load', withDir((dir) => {
+    fs.writeFileSync(path.join(dir, 'settings.json'), `${JSON.stringify({
+        version: 1,
+        connection: { type: 'tcp', host: '192.168.1.20', username: 'npu', password: null },
+        floors: { count: 1, names: ['Floor 1'] },
+        lights: [],
+        scenes: [],
+        pages: [],
+    }, null, 2)}\n`);
+    const view = createSettingsStore({ dir, secrets: fakeSecrets() }).load();
+    assert.equal(view.connection.host, '192.168.1.20');
+    assert.deepStrictEqual(view.connection.hosts, ['192.168.1.20']);
+    assert.equal(view.connection.username, 'npu');
 }));

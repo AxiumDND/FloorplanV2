@@ -21,6 +21,8 @@ export function setSettingsOpen(open) {
     if (open) {
         setEditOpen(false);
         closeAllEditors();
+    } else {
+        setConnectionModalOpen(false);
     }
     setPanelOpen('settings-page', 'settings-backdrop', open);
 }
@@ -33,6 +35,7 @@ export function setEditOpen(open) {
     if (open) {
         setSettingsOpen(false);
         closeAllEditors();
+        setConnectionModalOpen(false);
     }
     setPanelOpen('footer-bar', 'edit-backdrop', open);
 }
@@ -41,9 +44,34 @@ export function isEditOpen() {
     return isPanelOpen('footer-bar');
 }
 
+export function setConnectionModalOpen(open) {
+    const modal = document.getElementById('connection-modal');
+    const backdrop = document.getElementById('connection-modal-backdrop');
+    if (!modal || !backdrop) {
+        return;
+    }
+    modal.classList.toggle('is-open', open);
+    backdrop.classList.toggle('is-open', open);
+    modal.hidden = !open;
+    backdrop.hidden = !open;
+    modal.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+        const firstField = modal.querySelector('select, input, button:not(#close-connection-modal-btn)');
+        if (firstField && !firstField.disabled) {
+            firstField.focus();
+        }
+    }
+}
+
+export function isConnectionModalOpen() {
+    const modal = document.getElementById('connection-modal');
+    return Boolean(modal && modal.classList.contains('is-open'));
+}
+
 export function openEditor(panelId) {
     setSettingsOpen(false);
     setEditOpen(false);
+    setConnectionModalOpen(false);
     EDITOR_IDS.forEach((id) => {
         if (id !== panelId) {
             setPanelOpen(id, 'editor-backdrop', false);

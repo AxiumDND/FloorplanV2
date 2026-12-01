@@ -24,13 +24,23 @@ function ensureProjectExtension(filePath) {
     return isProjectPath(filePath) ? filePath : `${filePath}${PROJECT_EXTENSION}`;
 }
 
-// Packaged projects never carry machine-bound passwords.
+// Packaged projects keep IPs + username, but never machine-bound passwords.
 function exportableSettings(raw) {
     const settings = JSON.parse(JSON.stringify(raw || {}));
     if (!settings.connection || typeof settings.connection !== 'object') {
-        settings.connection = { type: 'http', host: '', username: '', password: null };
+        settings.connection = { type: 'http', host: '', hosts: [], username: '', password: null };
     } else {
-        settings.connection.password = null;
+        const connection = settings.connection;
+        const hosts = Array.isArray(connection.hosts)
+            ? connection.hosts.map((host) => String(host || '').trim()).filter(Boolean)
+            : [];
+        const host = String(connection.host || '').trim();
+        if (host && !hosts.includes(host)) {
+            hosts.unshift(host);
+        }
+        connection.hosts = hosts;
+        connection.host = host || hosts[0] || '';
+        connection.password = null;
     }
     settings.legacyPasswordPending = false;
     return settings;

@@ -48,7 +48,13 @@ function withDir(fn) {
 test('exportable settings strip machine-bound passwords', () => {
     const exported = exportableSettings({
         version: 1,
-        connection: { type: 'http', host: '10.0.0.1', username: 'admin', password: { encrypted: 'abc' } },
+        connection: {
+            type: 'http',
+            host: '10.0.0.1',
+            hosts: ['10.0.0.1', '10.0.0.2'],
+            username: 'admin',
+            password: { encrypted: 'abc' },
+        },
         legacyPasswordPending: true,
         floors: { count: 1, names: ['One'] },
         lights: [],
@@ -58,6 +64,8 @@ test('exportable settings strip machine-bound passwords', () => {
     assert.equal(exported.connection.password, null);
     assert.equal(exported.legacyPasswordPending, false);
     assert.equal(exported.connection.host, '10.0.0.1');
+    assert.deepEqual(exported.connection.hosts, ['10.0.0.1', '10.0.0.2']);
+    assert.equal(exported.connection.username, 'admin');
 });
 
 test('pack and unpack a .modefloorplan project with images', withDir((dir) => {
@@ -142,7 +150,7 @@ test('openProject loads packaged settings and Save writes back', withDir(async (
     clearFloorImages(dir);
     fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({
         version: 1,
-        connection: { type: 'http', host: '', username: '', password: null },
+        connection: { type: 'http', host: '', hosts: [], username: '', password: null },
         floors: { count: 1, names: ['Scratch'] },
         lights: [],
         scenes: [],
@@ -155,12 +163,52 @@ test('openProject loads packaged settings and Save writes back', withDir(async (
     assert.equal(opened.floors.count, 2);
     assert.equal(fs.readFileSync(path.join(dir, 'floor-1-image.png'), 'utf8'), 'demo-1');
 
-    await main.saveGeneralSettings('10.1.2.3', '', '', 'http', false);
+    await main.saveGeneralSettings('10.1.2.3', 'installer', '', 'http', false, ['10.1.2.3', '10.1.2.4']);
     const saved = await main.saveProject();
     assert.equal(saved.project.projectPath, projectPath);
 
     const reopened = unpackProject(projectPath, path.join(dir, 'verify'));
     assert.equal(reopened.settings.connection.host, '10.1.2.3');
+    assert.deepEqual(reopened.settings.connection.hosts, ['10.1.2.3', '10.1.2.4']);
+    assert.equal(reopened.settings.connection.username, 'installer');
+    assert.equal(reopened.settings.connection.password, null);
+}));
+
+test('opening a saved project restores multiple NPU IPs and username without password', withDir(async (dir) => {
+    const demoDir = path.join(dir, 'demo');
+    fs.mkdirSync(demoDir);
+    fs.writeFileSync(path.join(demoDir, 'floor-1-image.png'), Buffer.from('demo-1'));
+
+    main.setDataDir(dir);
+    main.setDemoAssetsDir(demoDir);
+    main.setSecretStore(fakeSecrets());
+    main.setConnectionStatusHandler(() => {});
+
+    await main.newProject();
+    await main.saveGeneralSettings(
+        '10.9.9.2',
+        'site-admin',
+        'do-not-pack',
+        'tcp',
+        false,
+        ['10.9.9.1', '10.9.9.2']
+    );
+    const projectPath = path.join(dir, `multi-npu${PROJECT_EXTENSION}`);
+    await main.saveProject(projectPath);
+
+    await main.loadDemo();
+    assert.equal(main.getSettings().connection.username, 'test');
+
+    const opened = await main.openProject(projectPath);
+    assert.equal(opened.connection.host, '10.9.9.2');
+    assert.deepEqual(opened.connection.hosts, ['10.9.9.1', '10.9.9.2']);
+    assert.equal(opened.connection.username, 'site-admin');
+    assert.equal(opened.connection.type, 'tcp');
+    assert.equal(opened.connection.hasPassword, false);
+
+    const packed = unpackProject(projectPath, path.join(dir, 'check-pack'));
+    assert.equal(packed.settings.connection.password, null);
+    assert.ok(!JSON.stringify(packed.settings).includes('do-not-pack'));
 }));
 
 test('Save without a project path asks for Save As by throwing', withDir(async (dir) => {
