@@ -142,9 +142,11 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
     assert.deepEqual(ten.columns[1].stack, [5, 6, 7, 8]);
     assert.equal(ten.columns[1].bottom, 10);
     const five = plateColumnLayout('5');
-    assert.equal(five.columns.length, 1);
+    assert.equal(five.columns.length, 2);
     assert.deepEqual(five.columns[0].stack, [1, 2, 3, 4]);
     assert.equal(five.columns[0].bottom, 9);
+    assert.deepEqual(five.columns[1].stack, []);
+    assert.equal(five.columns[1].bottom, null);
     const seven = plateColumnLayout('7');
     assert.equal(seven.columns.length, 2);
     assert.deepEqual(seven.columns[0].stack, [1, 2, 3, 4]);
@@ -152,7 +154,9 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
     assert.deepEqual(seven.columns[1].stack, [6, 8]);
     assert.equal(seven.columns[1].bottom, null);
     const two = plateColumnLayout('2');
-    assert.equal(two.columns.length, 1);
+    assert.equal(two.columns.length, 2);
     assert.deepEqual(two.columns[0].stack, [1]);
     assert.equal(two.columns[0].bottom, 9);
+    assert.deepEqual(two.columns[1].stack, []);
+    assert.equal(two.columns[1].bottom, null);
 });

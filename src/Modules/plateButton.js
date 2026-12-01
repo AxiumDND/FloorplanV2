@@ -158,14 +158,14 @@ export function buttonPotColour(paletteCode) {
 }
 
 /**
- * Left column stack + bottom (OFF), then right stack + bottom (icon).
- * Empty stack slots preserve photo positions (e.g. 2-btn top+OFF; 7-btn right 2nd+4th).
+ * Always two columns so 2/5-btn keys sit on the left like the 10-btn left column
+ * (not a centred single column). Empty slots preserve photo positions:
+ * 2 = left top + OFF; 5 = full left; 7 = left + right 2nd/4th.
  */
 export function plateColumnLayout(layoutId) {
     const active = new Set(layoutButtons(layoutId));
     const leftStack = [1, 2, 3, 4].filter((btn) => active.has(btn));
     const rightStack = [5, 6, 7, 8].filter((btn) => active.has(btn));
-    const showRight = rightStack.length > 0 || active.has(10);
     return {
         columns: [
             {
@@ -175,15 +175,13 @@ export function plateColumnLayout(layoutId) {
                 stackSlots: [1, 2, 3, 4],
                 bottom: active.has(9) ? 9 : null,
             },
-            ...(showRight
-                ? [{
-                    id: 'right',
-                    stack: rightStack,
-                    // Empty 5/7 slots put active 6/8 on the 2nd and 4th photo rows.
-                    stackSlots: [5, 6, 7, 8],
-                    bottom: active.has(10) ? 10 : null,
-                }]
-                : []),
+            {
+                id: 'right',
+                stack: rightStack,
+                // Empty 5/7 slots put active 6/8 on the 2nd and 4th photo rows.
+                stackSlots: [5, 6, 7, 8],
+                bottom: active.has(10) ? 10 : null,
+            },
         ],
     };
 }
