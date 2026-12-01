@@ -4,6 +4,7 @@ import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagemen
 import { showConnectionStatus } from './connectionStatus.js';
 import { populateSettingsForm } from './settingsManagement.js';
 import { applySessionView } from './sessionView.js';
+import { resetDemoSceneLevels } from './sceneManagement.js';
 import { getCurrentFloor, renderFloors, setFloorBackground, updateFloorNameInputs } from './floorManagement.js';
 import {
     setSettingsOpen,
@@ -229,6 +230,7 @@ export function addEventListeners() {
     });
 
     document.getElementById('show-demo-btn').addEventListener('click', async () => {
+        resetDemoSceneLevels();
         const result = await window.myAPI.loadDemo();
         await handleProjectResult(result, 'load demo data');
     });

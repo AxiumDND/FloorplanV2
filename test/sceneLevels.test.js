@@ -79,16 +79,45 @@ test('save command rewrites the full SCNSET transaction including colour entries
     assert.ok(command.endsWith('$SCNEND,3;'));
 });
 
-test('demo scene definitions invent room channel sliders', async () => {
-    const { demoSceneDefinition } = await load();
+test('demo scene definitions invent many per-room channel sliders', async () => {
+    const {
+        clearDemoSceneLevels,
+        demoSceneDefinition,
+        levelEditKey,
+        applyLevelEdits,
+        saveDemoSceneDefinition,
+    } = await load();
+    clearDemoSceneLevels();
+
     const hallEvening = demoSceneDefinition({ scene: '42', area: '4' });
     assert.ok(hallEvening);
     assert.strictEqual(hallEvening.demo, true);
-    assert.ok(hallEvening.levels.length >= 2);
+    assert.ok(hallEvening.levels.length >= 4, 'hall should invent several channels');
     assert.ok(hallEvening.levels.every((item) => item.level > 0));
+    assert.ok(hallEvening.levels.every((item) => /Hall|Entrance/.test(item.name || '')));
+
+    const kitchenDay = demoSceneDefinition({ scene: '11', area: '1' });
+    assert.ok(kitchenDay.levels.length >= 5);
+    assert.ok(kitchenDay.levels[0].name.toLowerCase().includes('kitchen'));
+    assert.strictEqual(kitchenDay.levels[0].level, 255);
 
     const hallOff = demoSceneDefinition({ scene: '44', area: '4' });
     assert.ok(hallOff.levels.every((item) => item.level === 0));
+
+    const landingNight = demoSceneDefinition({ scene: '103', area: '10' });
+    assert.ok(landingNight.levels.length >= 4);
+    assert.ok(landingNight.levels.every((item) => item.level > 0 && item.level < 100));
+
+    // Save sticks in-session for demo reopen.
+    const key = levelEditKey(hallEvening.levels[0]);
+    const edited = applyLevelEdits(hallEvening, { [key]: 42 });
+    saveDemoSceneDefinition(edited);
+    const reopened = demoSceneDefinition({ scene: '42', area: '4' });
+    assert.strictEqual(reopened.levels[0].level, 42);
+
+    clearDemoSceneLevels();
+    const afterClear = demoSceneDefinition({ scene: '42', area: '4' });
+    assert.notStrictEqual(afterClear.levels[0].level, 42);
 
     assert.strictEqual(demoSceneDefinition({ scene: '0' }), null);
 });

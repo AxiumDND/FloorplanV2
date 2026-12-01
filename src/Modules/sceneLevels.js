@@ -383,49 +383,80 @@ export function formatLevelLabel(item) {
 
 export { levelToPercent, percentToLevel };
 
-// Demo / offline: invent room channels so press-and-hold still shows sliders.
+// Demo / offline: invent several channels per room so press-and-hold still
+// shows a useful slider list with no NPU. Names follow the demo house rooms.
+function chan(addr, number, name) {
+    return { kind: 'CHAN', addr, devcode: 12, chan: number, name };
+}
+
 const DEMO_ROOM_CHANNELS = {
+    // Ground floor — addr 1
     1: [ // Kitchen
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 1, name: 'Kitchen downlights' },
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 2, name: 'Kitchen undercabinet' },
+        chan(1, 1, 'Kitchen downlights'),
+        chan(1, 2, 'Kitchen undercabinet'),
+        chan(1, 3, 'Kitchen island pendant'),
+        chan(1, 4, 'Kitchen plinth'),
+        chan(1, 5, 'Kitchen sink spot'),
     ],
-    2: [
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 3, name: 'Dining pendant' },
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 4, name: 'Dining coffer' },
+    2: [ // Dining
+        chan(1, 6, 'Dining pendant'),
+        chan(1, 7, 'Dining coffer'),
+        chan(1, 8, 'Dining wall wash'),
+        chan(1, 9, 'Dining table spots'),
     ],
-    3: [
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 5, name: 'Living downlights' },
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 6, name: 'Living wall wash' },
+    3: [ // Living
+        chan(1, 10, 'Living downlights'),
+        chan(1, 11, 'Living wall wash'),
+        chan(1, 12, 'Living floor lamp'),
+        chan(1, 13, 'Living TV backlight'),
+        chan(1, 14, 'Living reading light'),
     ],
-    4: [
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 7, name: 'Hall downlights' },
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 8, name: 'Hall pendant' },
+    4: [ // Hall
+        chan(1, 15, 'Hall downlights'),
+        chan(1, 16, 'Hall pendant'),
+        chan(1, 17, 'Hall picture lights'),
+        chan(1, 18, 'Entrance spot'),
     ],
-    5: [
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 9, name: 'Utility downlight' },
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 10, name: 'Utility task light' },
+    5: [ // Utility
+        chan(1, 19, 'Utility downlight'),
+        chan(1, 20, 'Utility task light'),
+        chan(1, 21, 'Utility cupboard'),
     ],
-    6: [
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 1, name: 'Master downlights' },
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 2, name: 'Master bedside' },
+    // First floor — addr 2
+    6: [ // Master bedroom
+        chan(2, 1, 'Master downlights'),
+        chan(2, 2, 'Master bedside L'),
+        chan(2, 3, 'Master bedside R'),
+        chan(2, 4, 'Master wardrobe'),
+        chan(2, 5, 'Master wall wash'),
     ],
-    7: [
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 3, name: 'Bath downlight' },
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 4, name: 'Bath mirror' },
+    7: [ // Bathroom
+        chan(2, 6, 'Bath downlight'),
+        chan(2, 7, 'Bath mirror'),
+        chan(2, 8, 'Bath shower'),
+        chan(2, 9, 'Bath vanity'),
     ],
-    8: [
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 5, name: 'Bedroom 2 downlights' },
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 6, name: 'Bedroom 2 wall light' },
+    8: [ // Bedroom 2
+        chan(2, 10, 'Bedroom 2 downlights'),
+        chan(2, 11, 'Bedroom 2 wall light'),
+        chan(2, 12, 'Bedroom 2 desk'),
+        chan(2, 13, 'Bedroom 2 wardrobe'),
     ],
-    9: [
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 7, name: 'Bedroom 3 downlights' },
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 8, name: 'Bedroom 3 wall light' },
+    9: [ // Bedroom 3
+        chan(2, 14, 'Bedroom 3 downlights'),
+        chan(2, 15, 'Bedroom 3 wall light'),
+        chan(2, 16, 'Bedroom 3 bedside'),
     ],
-    10: [
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 9, name: 'Landing downlights' },
-        { kind: 'CHAN', addr: 2, devcode: 12, chan: 10, name: 'Landing wall wash' },
+    10: [ // Landing
+        chan(2, 17, 'Landing downlights'),
+        chan(2, 18, 'Landing wall wash'),
+        chan(2, 19, 'Stair lights'),
+        chan(2, 20, 'Landing pendant'),
     ],
 };
+
+// Session-only demo edits so Save sticks until reload / Show demo data.
+const demoLevelStore = new Map();
 
 function demoLevelForScene(sceneMeta, index, total) {
     const key = sceneMeta && sceneMeta.name ? String(sceneMeta.name).toLowerCase() : '';
@@ -433,17 +464,53 @@ function demoLevelForScene(sceneMeta, index, total) {
         return 0;
     }
     if (key === 'night') {
-        return index === 0 ? 64 : 32;
+        // First channel low, accents lower still.
+        return index === 0 ? 56 : Math.max(16, 48 - (index * 8));
     }
     if (key === 'evening') {
-        return index === 0 ? 180 : 120;
+        return index === 0 ? 180 : Math.max(64, 160 - (index * 20));
     }
     if (key === 'day') {
-        return 255;
+        // Day: mains high, accents a touch lower.
+        return index === 0 ? 255 : Math.max(200, 255 - (index * 10));
     }
     // Unknown scenes: stepped brightness across the room channels.
-    const step = total <= 1 ? 1 : index / (total - 1);
-    return clampLevel(Math.round(80 + (175 * (1 - step))));
+    const step = total <= 1 ? 0 : index / (total - 1);
+    return clampLevel(Math.round(220 - (140 * step)));
+}
+
+function fallbackDemoChannels(area) {
+    const label = area && area.name ? area.name : 'Room';
+    return [
+        chan(1, 1, `${label} downlights`),
+        chan(1, 2, `${label} wall wash`),
+        chan(1, 3, `${label} pendant`),
+        chan(1, 4, `${label} feature`),
+    ];
+}
+
+function cloneDefinition(definition) {
+    const items = (definition.items || []).map((item) => ({ ...item }));
+    return {
+        ...definition,
+        items,
+        levels: items.filter((item) => item.kind === 'CHAN' || item.kind === 'DALI' || item.kind === 'DMX'),
+        demo: true,
+    };
+}
+
+export function clearDemoSceneLevels() {
+    demoLevelStore.clear();
+}
+
+export function saveDemoSceneDefinition(definition) {
+    const scene = definition && definition.scene;
+    if (!Number.isFinite(scene) || scene < 1) {
+        return null;
+    }
+    const saved = cloneDefinition({ ...definition, scene, demo: true });
+    demoLevelStore.set(scene, saved);
+    return cloneDefinition(saved);
 }
 
 export function demoSceneDefinition(button) {
@@ -451,14 +518,16 @@ export function demoSceneDefinition(button) {
     if (scene === null) {
         return null;
     }
+
+    const cached = demoLevelStore.get(scene);
+    if (cached) {
+        return cloneDefinition(cached);
+    }
+
     const meta = findScene(scene);
     const areaNumber = Number((button && button.area) || (meta && meta.area) || 0);
     const area = findArea(areaNumber);
-    const channels = DEMO_ROOM_CHANNELS[areaNumber] || [
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 1, name: area ? `${area.name} lights` : 'Channel 1' },
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 2, name: area ? `${area.name} accent` : 'Channel 2' },
-        { kind: 'CHAN', addr: 1, devcode: 12, chan: 3, name: area ? `${area.name} feature` : 'Channel 3' },
-    ];
+    const channels = DEMO_ROOM_CHANNELS[areaNumber] || fallbackDemoChannels(area);
 
     const items = channels.map((channel, index) => ({
         ...channel,

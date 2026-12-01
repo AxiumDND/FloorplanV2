@@ -16,6 +16,7 @@ import {
     applyLevelEdits,
     assembleSceneDefinition,
     buildSceneSetSaveCommand,
+    clearDemoSceneLevels,
     demoSceneDefinition,
     formatLevelLabel,
     isSceneSetComplete,
@@ -23,6 +24,7 @@ import {
     levelEditKey,
     levelToPercent,
     percentToLevel,
+    saveDemoSceneDefinition,
     sceneSetNamesQuery,
     sceneSetQuery,
 } from './sceneLevels.js';
@@ -44,6 +46,10 @@ export function clearSceneButtons() {
     closeSceneLevelsPopup();
     document.querySelectorAll('.floor-pane .scene-button').forEach((element) => element.remove());
     clearSceneAreaBoxes();
+}
+
+export function resetDemoSceneLevels() {
+    clearDemoSceneLevels();
 }
 
 export function initializeSceneButtons(settingsData) {
@@ -609,6 +615,7 @@ async function saveSceneLevelsFromPopup() {
 
     try {
         if (isDemoMode() || edited.demo) {
+            saveDemoSceneDefinition(edited);
             setLevelsStatus('Saved (demo).', 'ok');
             levelsState.saving = false;
             saveBtn.disabled = false;
