@@ -6,7 +6,14 @@ const assert = require('node:assert/strict');
 const load = () => import('../src/Modules/npuCatalog.js');
 
 test('demo catalog lists areas each with Day Evening Night Off', async () => {
-    const { listAreas, listScenesForArea } = await load();
+    const {
+        listAreas,
+        listScenesForArea,
+        useDemoSceneCatalog,
+        getCatalogSource,
+    } = await load();
+    useDemoSceneCatalog();
+    assert.equal(getCatalogSource(), 'demo');
     const areas = listAreas();
     assert.ok(areas.length >= 4);
     assert.ok(areas.some((area) => area.name === 'Kitchen'));
@@ -19,8 +26,61 @@ test('demo catalog lists areas each with Day Evening Night Off', async () => {
     assert.equal(new Set(kitchen.map((scene) => scene.number)).size, 4);
 });
 
-test('scene numbers are unique across areas', async () => {
-    const { listAreas, listScenesForArea } = await load();
+test('scene numbers are unique across areas in demo catalog', async () => {
+    const { listAreas, listScenesForArea, useDemoSceneCatalog } = await load();
+    useDemoSceneCatalog();
     const numbers = listAreas().flatMap((area) => listScenesForArea(area.number).map((scene) => scene.number));
     assert.equal(new Set(numbers).size, numbers.length);
+});
+
+test('empty catalog does not invent demo areas for real projects', async () => {
+    const {
+        listAreas,
+        listScenesForArea,
+        findArea,
+        findScene,
+        useEmptySceneCatalog,
+        useDemoSceneCatalog,
+        getCatalogSource,
+    } = await load();
+    useEmptySceneCatalog('not connected');
+    assert.equal(getCatalogSource(), 'empty');
+    assert.deepEqual(listAreas(), []);
+    assert.deepEqual(listScenesForArea(1), []);
+    assert.equal(findArea(1), null);
+    assert.equal(findScene(11), null);
+    useDemoSceneCatalog();
+});
+
+test('live catalog exposes numeric Area/Scene ids from Info levels', async () => {
+    const {
+        listAreas,
+        listScenesForArea,
+        findArea,
+        findScene,
+        setLiveSceneCatalog,
+        getCatalogSource,
+        useDemoSceneCatalog,
+    } = await load();
+
+    setLiveSceneCatalog({
+        areas: [{ number: 4, name: 'Hall' }],
+        scenes: [
+            { number: 41, name: 'Day', area: 4 },
+            { number: 42, name: 'Evening', area: 4 },
+        ],
+    });
+    assert.equal(getCatalogSource(), 'live');
+    assert.deepEqual(listAreas(), [{ number: 4, name: 'Hall' }]);
+    assert.deepEqual(
+        listScenesForArea(4).map((scene) => scene.number),
+        [41, 42]
+    );
+    assert.deepEqual(findScene(41), { number: 41, name: 'Day', area: 4 });
+    assert.deepEqual(findArea(4), { number: 4, name: 'Hall' });
+    // Kitchen demo area must not leak into live lookups.
+    assert.equal(findArea(1), null);
+
+    useDemoSceneCatalog();
+    assert.ok(findArea(1));
 });

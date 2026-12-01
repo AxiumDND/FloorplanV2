@@ -1,6 +1,8 @@
 // The main process owns settings.json and sends the renderer a view of it. The view never holds
 // the password, only whether one is saved.
 
+import { getCatalogSource, useDemoSceneCatalog, useEmptySceneCatalog } from './npuCatalog.js';
+
 const MAX_FLOORS = 6;
 
 function position(value) {
@@ -284,6 +286,13 @@ export function updateProjectChrome(settings) {
 
     document.body.dataset.demoMode = isDemo ? 'true' : 'false';
     document.body.dataset.untitledProject = isUntitled ? 'true' : 'false';
+    // Scene Area/Scene pickers: demo keeps the fake house list; real projects stay
+    // empty until Vol 3 Info levels fills numeric Area/Scene ids (never invent names).
+    if (isDemo) {
+        useDemoSceneCatalog();
+    } else if (getCatalogSource() === 'demo') {
+        useEmptySceneCatalog();
+    }
     setConnectionControlsEnabled(!isDemo);
 }
 

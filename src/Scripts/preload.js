@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('myAPI', {
     pathForFile: (file) => webUtils.getPathForFile(file),
     sendCommand: (command) => ipcRenderer.invoke('sendCommand', command),
     fetchNpuInfoNames: (filters) => ipcRenderer.invoke('fetchNpuInfoNames', filters || {}),
+    fetchNpuInfoLevels: (filters) => ipcRenderer.invoke('fetchNpuInfoLevels', filters || {}),
     loadDemo: () => ipcRenderer.invoke('loadDemo'),
     newProject: () => ipcRenderer.invoke('newProject'),
     openProject: () => ipcRenderer.invoke('openProject'),

@@ -397,8 +397,7 @@ function getEventMonitorStatus() {
     return eventMonitor.getStatus();
 }
 
-// Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
-async function fetchNpuInfoNames(filters = {}) {
+async function getInfoConnectionSettings() {
     if (!allowLiveNpu()) {
         throw new Error('Demo mode — fake data only (no NPU Info)');
     }
@@ -414,8 +413,21 @@ async function fetchNpuInfoNames(filters = {}) {
     if (!settings.host) {
         throw new Error('No IP address set.');
     }
+    return settings;
+}
+
+// Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
+async function fetchNpuInfoNames(filters = {}) {
+    const settings = await getInfoConnectionSettings();
     const { fetchAndParseNames } = require('./npuInfoService');
     return fetchAndParseNames(settings, filters || {});
+}
+
+// Vol 3 Info web service: GET /info?what=levels — areas + scenes for plan pickers.
+async function fetchNpuInfoLevels(filters = {}) {
+    const settings = await getInfoConnectionSettings();
+    const { fetchAndParseLevels } = require('./npuInfoService');
+    return fetchAndParseLevels(settings, filters || {});
 }
 
 async function saveGeneralSettings(ip, username, password, connectionType, clearPassword, hosts) {
@@ -603,6 +615,7 @@ module.exports = {
     setGatewayTestPorts,
     sendCommand,
     fetchNpuInfoNames,
+    fetchNpuInfoLevels,
     saveFloorSettings,
     saveGeneralSettings,
     saveLight,
