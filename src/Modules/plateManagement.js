@@ -696,12 +696,19 @@ function facesForPlate(plate) {
 }
 
 function filmStripIconSvg() {
+    // Horizontal film strip with side sprockets — closer to the SGP legend icon.
     return `
-        <svg viewBox="0 0 24 12" fill="currentColor" aria-hidden="true">
-            <rect x="1" y="1" width="22" height="10" rx="1.2"/>
-            <rect x="4.5" y="3" width="3.2" height="6" fill="#17191c"/>
-            <rect x="10.4" y="3" width="3.2" height="6" fill="#17191c"/>
-            <rect x="16.3" y="3" width="3.2" height="6" fill="#17191c"/>
+        <svg viewBox="0 0 28 14" fill="currentColor" aria-hidden="true">
+            <rect x="1" y="1.5" width="26" height="11" rx="1.4"/>
+            <rect x="1.8" y="2.6" width="1.4" height="1.5" fill="#17191c"/>
+            <rect x="1.8" y="5.5" width="1.4" height="1.5" fill="#17191c"/>
+            <rect x="1.8" y="8.4" width="1.4" height="1.5" fill="#17191c"/>
+            <rect x="24.8" y="2.6" width="1.4" height="1.5" fill="#17191c"/>
+            <rect x="24.8" y="5.5" width="1.4" height="1.5" fill="#17191c"/>
+            <rect x="24.8" y="8.4" width="1.4" height="1.5" fill="#17191c"/>
+            <rect x="5.2" y="3.2" width="5" height="7.6" rx="0.4" fill="#17191c"/>
+            <rect x="11.5" y="3.2" width="5" height="7.6" rx="0.4" fill="#17191c"/>
+            <rect x="17.8" y="3.2" width="5" height="7.6" rx="0.4" fill="#17191c"/>
         </svg>
     `;
 }
