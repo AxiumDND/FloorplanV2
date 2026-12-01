@@ -1,22 +1,78 @@
-// Shared range control: gradient track + value shown on a floating pip.
+// Shared range control: gradient track + colour pip (no text on the thumb).
 // Variants: level (dark grey → bright yellow), tw (warm orange → cool blue).
+// Callers show % / Kelvin in a separate label via onValue.
 
 export const SLIDER_VARIANT_LEVEL = 'level';
 export const SLIDER_VARIANT_TW = 'tw';
 
-const DEFAULTS = {
-    [SLIDER_VARIANT_LEVEL]: {
-        format: (value) => `${Math.round(Number(value))}%`,
-    },
-    [SLIDER_VARIANT_TW]: {
-        format: (value) => `${Math.round(Number(value))}K`,
-    },
-};
+const LEVEL_STOPS = [
+    { at: 0, colour: [58, 65, 76] },
+    { at: 0.42, colour: [138, 122, 58] },
+    { at: 0.78, colour: [255, 216, 74] },
+    { at: 1, colour: [255, 229, 102] },
+];
+
+const TW_STOPS = [
+    { at: 0, colour: [255, 138, 61] },
+    { at: 0.28, colour: [255, 179, 71] },
+    { at: 0.5, colour: [242, 230, 216] },
+    { at: 0.78, colour: [142, 200, 255] },
+    { at: 1, colour: [79, 157, 255] },
+];
+
+function mixRgb(a, b, t) {
+    return [
+        Math.round(a[0] + (b[0] - a[0]) * t),
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t),
+    ];
+}
+
+function rgbCss(rgb) {
+    return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+/** Sample a multi-stop gradient at ratio 0..1. */
+export function sampleGradientColour(stops, ratio) {
+    const t = Math.min(1, Math.max(0, Number(ratio) || 0));
+    if (!stops || !stops.length) {
+        return 'rgb(200, 200, 200)';
+    }
+    if (t <= stops[0].at) {
+        return rgbCss(stops[0].colour);
+    }
+    for (let i = 1; i < stops.length; i += 1) {
+        const prev = stops[i - 1];
+        const next = stops[i];
+        if (t <= next.at) {
+            const span = next.at - prev.at || 1;
+            return rgbCss(mixRgb(prev.colour, next.colour, (t - prev.at) / span));
+        }
+    }
+    return rgbCss(stops[stops.length - 1].colour);
+}
+
+export function pipColourForVariant(variant, ratio) {
+    const stops = variant === SLIDER_VARIANT_TW ? TW_STOPS : LEVEL_STOPS;
+    return sampleGradientColour(stops, ratio);
+}
+
+export function formatLevelPipLabel(value) {
+    return `${Math.round(Number(value))}%`;
+}
+
+export function formatTwPipLabel(value) {
+    return `${Math.round(Number(value))}K`;
+}
 
 /**
- * Wrap an existing <input type="range"> with gradient track + value pip.
+ * Wrap an existing <input type="range"> with gradient track + colour-only pip.
  * @param {HTMLInputElement} input
- * @param {{ variant?: 'level'|'tw', format?: (value: string|number) => string }} [options]
+ * @param {{
+ *   variant?: 'level'|'tw',
+ *   onValue?: (value: string, formatted: string) => void,
+ *   format?: (value: string|number) => string,
+ * }} [options]
  * @returns {{ root: HTMLElement, input: HTMLInputElement, setValue: Function, destroy: Function }}
  */
 export function enhanceRangeWithPip(input, options = {}) {
@@ -27,7 +83,8 @@ export function enhanceRangeWithPip(input, options = {}) {
     const variant = options.variant === SLIDER_VARIANT_TW ? SLIDER_VARIANT_TW : SLIDER_VARIANT_LEVEL;
     const format = typeof options.format === 'function'
         ? options.format
-        : DEFAULTS[variant].format;
+        : (variant === SLIDER_VARIANT_TW ? formatTwPipLabel : formatLevelPipLabel);
+    const onValue = typeof options.onValue === 'function' ? options.onValue : null;
 
     const root = document.createElement('div');
     root.className = `mf-slider mf-slider--${variant}`;
@@ -62,7 +119,11 @@ export function enhanceRangeWithPip(input, options = {}) {
     function sync() {
         const ratio = progressRatio();
         root.style.setProperty('--mf-progress', String(ratio));
-        pip.textContent = format(input.value);
+        pip.textContent = '';
+        pip.style.backgroundColor = pipColourForVariant(variant, ratio);
+        if (onValue) {
+            onValue(String(input.value), format(input.value));
+        }
     }
 
     function onInput() {

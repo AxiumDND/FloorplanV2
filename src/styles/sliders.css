@@ -1,8 +1,8 @@
-/* Shared gradient range sliders with a value pip on the thumb. */
+/* Shared gradient range sliders with a colour-only pip (values live in a separate label). */
 
 .mf-slider {
   --mf-progress: 0;
-  --mf-thumb-w: 36px;
+  --mf-thumb-w: 18px;
   --mf-track-h: 10px;
   position: relative;
   display: block;
@@ -77,15 +77,15 @@
   border: none;
 }
 
-/* Invisible native thumb — hit target under the pip. */
+/* Invisible native thumb — hit target under the colour pip. */
 .mf-slider-input::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: var(--mf-thumb-w);
-  height: 22px;
-  margin-top: calc((var(--mf-track-h) - 22px) / 2);
+  height: var(--mf-thumb-w);
+  margin-top: calc((var(--mf-track-h) - var(--mf-thumb-w)) / 2);
   border: none;
-  border-radius: 999px;
+  border-radius: 50%;
   background: transparent;
   box-shadow: none;
   cursor: pointer;
@@ -93,9 +93,9 @@
 
 .mf-slider-input::-moz-range-thumb {
   width: var(--mf-thumb-w);
-  height: 22px;
+  height: var(--mf-thumb-w);
   border: none;
-  border-radius: 999px;
+  border-radius: 50%;
   background: transparent;
   box-shadow: none;
   cursor: pointer;
@@ -109,28 +109,17 @@
   );
   z-index: 3;
   transform: translate(-50%, -50%);
-  min-width: var(--mf-thumb-w);
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(12, 16, 22, 0.92);
-  color: #f4f7fb;
-  font-size: 0.68rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.25;
-  text-align: center;
+  width: var(--mf-thumb-w);
+  height: var(--mf-thumb-w);
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: #8a7a3a;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
   pointer-events: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  white-space: nowrap;
-}
-
-.mf-slider--level .mf-slider-pip {
-  border-color: rgba(255, 214, 74, 0.45);
-}
-
-.mf-slider--tw .mf-slider-pip {
-  border-color: rgba(142, 200, 255, 0.5);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 
 .mf-slider-input:disabled + .mf-slider-pip {

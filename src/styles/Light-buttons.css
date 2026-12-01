@@ -176,6 +176,12 @@
   margin-bottom: 10px;
 }
 
+.light-level-value {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--settings-text, #e8eef6);
+}
+
 .LightHoverMenu .light-level-slider {
   width: 100%;
   margin: 0;
