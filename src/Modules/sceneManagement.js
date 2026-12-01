@@ -5,6 +5,7 @@ import {
     ENABLE_SCENE_EVENTS,
     activateCommand,
     describeScene,
+    masterLevelActivateCommand,
     parseSceneMessage,
     reportMatchesScene,
     sceneNumber,
@@ -35,7 +36,7 @@ import {
     sceneSetNamesQuery,
     sceneSetQuery,
 } from './sceneLevels.js';
-import { parseWrgb } from './lightChannel.js';
+import { clampLevel, parseWrgb } from './lightChannel.js';
 import {
     enhanceRangeWithPip,
     formatTwCommandValue,
@@ -294,6 +295,13 @@ function applySceneReport(report) {
     document.querySelectorAll('.scene-button').forEach((button) => {
         if (reportMatchesScene(button.dataset, enriched)) {
             button.classList.toggle('active', report.active);
+            if (Number.isFinite(report.level)) {
+                button.dataset.level = String(clampLevel(report.level));
+                if (report.level > 0) {
+                    button.dataset.lastLevel = String(clampLevel(report.level));
+                }
+            }
+            syncSceneMasterSlider(button);
             refreshSceneDisplay(button);
         }
     });
@@ -317,7 +325,13 @@ function activateScene(button) {
             if (String(peer.dataset.area || '0') !== area) {
                 return;
             }
-            peer.classList.toggle('active', peer === button);
+            const on = peer === button;
+            peer.classList.toggle('active', on);
+            peer.dataset.level = on ? '255' : '0';
+            if (on) {
+                peer.dataset.lastLevel = '255';
+            }
+            syncSceneMasterSlider(peer);
             refreshSceneDisplay(peer);
         });
         return;
@@ -328,8 +342,100 @@ function activateScene(button) {
     }
 }
 
+function sendSceneMasterLevel(button, level) {
+    const next = clampLevel(level);
+    button.dataset.level = String(next);
+    if (next > 0) {
+        button.dataset.lastLevel = String(next);
+    }
+    button.classList.toggle('active', next > 0);
+    syncSceneMasterSlider(button);
+    refreshSceneDisplay(button);
+
+    if (isDemoMode()) {
+        // Keep one active highlight among peers when dimming up from off in demo.
+        if (next > 0) {
+            const area = String(button.dataset.area || '0');
+            document.querySelectorAll('.scene-button').forEach((peer) => {
+                if (peer === button || String(peer.dataset.area || '0') !== area) {
+                    return;
+                }
+                peer.classList.remove('active');
+                peer.dataset.level = '0';
+                syncSceneMasterSlider(peer);
+                refreshSceneDisplay(peer);
+            });
+        }
+        return;
+    }
+
+    const command = masterLevelActivateCommand(button.dataset, next);
+    if (command) {
+        window.myAPI.sendCommand(command);
+    }
+}
+
+function syncSceneMasterSlider(button) {
+    const menu = button.querySelector('.SceneHoverMenu');
+    if (!menu) {
+        return;
+    }
+    const slider = menu.querySelector('.scene-master-slider');
+    const valueLabel = menu.querySelector('.scene-master-value');
+    const assigned = sceneNumber(button.dataset) !== null;
+    const percent = levelToPercent(Number(button.dataset.level) || 0);
+    if (slider) {
+        slider.disabled = !assigned;
+        if (slider._pipSlider) {
+            slider._pipSlider.setValue(percent);
+        } else {
+            slider.value = String(percent);
+        }
+    }
+    if (valueLabel && !(slider && slider._pipSlider)) {
+        valueLabel.textContent = `${percent}%`;
+    }
+}
+
+function buildSceneHoverMenu(button) {
+    const menu = document.createElement('div');
+    menu.className = 'SceneHoverMenu';
+    menu.innerHTML = `
+        <div class="SceneHoverMenu-panel">
+            <p class="scene-menu-eyebrow">Scene</p>
+            <strong class="scene-menu-name"></strong>
+            <div class="scene-menu-controls">
+                <span class="scene-menu-level-label">Master</span>
+                <span class="scene-master-value">0%</span>
+            </div>
+            <input type="range" class="scene-master-slider" min="0" max="100" step="1" value="0" aria-label="Scene master level" />
+            <p class="scene-menu-hint">Press and hold to edit channel levels</p>
+        </div>
+    `;
+    const nameEl = menu.querySelector('.scene-menu-name');
+    nameEl.textContent = button.dataset.name || 'Scene';
+    const slider = menu.querySelector('.scene-master-slider');
+    const valueLabel = menu.querySelector('.scene-master-value');
+    enhanceRangeWithPip(slider, {
+        variant: SLIDER_VARIANT_LEVEL,
+        onValue: (_raw, formatted) => {
+            valueLabel.textContent = formatted;
+        },
+    });
+    slider.addEventListener('pointerdown', (event) => event.stopPropagation());
+    slider.addEventListener('click', (event) => event.stopPropagation());
+    slider.addEventListener('change', () => {
+        sendSceneMasterLevel(button, percentToLevel(slider.value));
+    });
+    menu.addEventListener('pointerdown', (event) => event.stopPropagation());
+    menu.addEventListener('click', (event) => event.stopPropagation());
+    return menu;
+}
+
 function resetSceneState(button) {
     button.classList.remove('active');
+    button.dataset.level = '0';
+    syncSceneMasterSlider(button);
     refreshSceneDisplay(button);
 }
 
@@ -337,11 +443,18 @@ function refreshSceneDisplay(button) {
     const assigned = sceneNumber(button.dataset) !== null;
     button.classList.toggle('unassigned', !assigned);
     button.querySelector('.scene-button-name').textContent = button.dataset.name;
+    const menuName = button.querySelector('.scene-menu-name');
+    if (menuName) {
+        menuName.textContent = button.dataset.name || 'Scene';
+    }
     const parts = [button.dataset.name, describeSceneButton(button.dataset)];
     if (assigned) {
         parts.push(button.classList.contains('active') ? 'Active' : 'Inactive');
+        const percent = levelToPercent(Number(button.dataset.level) || 0);
+        parts.push(`Master ${percent}%`);
     }
     button.title = parts.join(' - ');
+    syncSceneMasterSlider(button);
 }
 
 function describeSceneButton(data) {
@@ -373,11 +486,13 @@ function createSceneElement(button) {
     element.dataset.scene = button.scene;
     element.dataset.area = String(button.area || '0');
     element.dataset.groupByArea = button.groupByArea === false ? 'false' : 'true';
+    element.dataset.level = '0';
 
     const label = document.createElement('span');
     label.className = 'scene-button-name';
     element.appendChild(label);
     element.appendChild(buildSceneEditButton(element));
+    element.appendChild(buildSceneHoverMenu(element));
     refreshSceneDisplay(element);
     return element;
 }
@@ -419,6 +534,7 @@ function attachSceneInteractions(button) {
             event.button !== 0
             || event.target.closest('.plan-edit-btn')
             || event.target.closest('.scene-levels-popup')
+            || event.target.closest('.SceneHoverMenu')
         ) {
             return;
         }
@@ -501,7 +617,11 @@ function attachSceneInteractions(button) {
 
     // A locked plan is for using the buttons; unlock to move or edit them.
     button.addEventListener('click', (event) => {
-        if (event.target.closest('.plan-edit-btn') || event.target.closest('.scene-levels-popup')) {
+        if (
+            event.target.closest('.plan-edit-btn')
+            || event.target.closest('.scene-levels-popup')
+            || event.target.closest('.SceneHoverMenu')
+        ) {
             return;
         }
         if (suppressClick || holdOpened) {
@@ -522,7 +642,11 @@ function attachSceneInteractions(button) {
 
     button.addEventListener('dblclick', (event) => {
         event.stopPropagation();
-        if (event.target.closest('.plan-edit-btn') || event.target.closest('.scene-levels-popup')) {
+        if (
+            event.target.closest('.plan-edit-btn')
+            || event.target.closest('.scene-levels-popup')
+            || event.target.closest('.SceneHoverMenu')
+        ) {
             return;
         }
         if (!button.classList.contains('locked')) {
@@ -648,8 +772,21 @@ function colourPickerHex(value) {
     return `#${toHex(parsed.r)}${toHex(parsed.g)}${toHex(parsed.b)}`;
 }
 
+function nudgeLevelSlider(slider, deltaPercent) {
+    if (!slider || slider.disabled) {
+        return;
+    }
+    const next = Math.min(100, Math.max(0, Math.round(Number(slider.value) || 0) + deltaPercent));
+    if (slider._pipSlider) {
+        slider._pipSlider.setValue(next);
+    } else {
+        slider.value = String(next);
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+}
+
 function appendLevelRow(list, item, { nested = false } = {}) {
-    const row = document.createElement('label');
+    const row = document.createElement('div');
     row.className = nested
         ? 'scene-levels-row scene-levels-row--level scene-levels-row--nested'
         : 'scene-levels-row scene-levels-row--level';
@@ -659,7 +796,11 @@ function appendLevelRow(list, item, { nested = false } = {}) {
         <span class="scene-levels-row-name"></span>
         <span class="scene-levels-row-value">${percent}%</span>
         <span class="scene-levels-row-meta">${nested ? 'Brightness' : ''}</span>
-        <input type="range" class="scene-levels-slider" min="0" max="100" step="1" aria-label="Brightness" />
+        <div class="scene-levels-level-controls">
+            <button type="button" class="scene-levels-nudge" data-dir="-1" aria-label="Nudge brightness down 1 percent">−</button>
+            <input type="range" class="scene-levels-slider" min="0" max="100" step="1" aria-label="Brightness" />
+            <button type="button" class="scene-levels-nudge" data-dir="1" aria-label="Nudge brightness up 1 percent">+</button>
+        </div>
     `;
     row.querySelector('.scene-levels-row-name').textContent = nested
         ? 'Brightness'
@@ -678,6 +819,14 @@ function appendLevelRow(list, item, { nested = false } = {}) {
         onValue: (_raw, formatted) => {
             valueLabel.textContent = formatted;
         },
+    });
+    row.querySelectorAll('.scene-levels-nudge').forEach((button) => {
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const dir = Number(button.dataset.dir) || 0;
+            nudgeLevelSlider(slider, dir);
+        });
     });
     list.appendChild(row);
 }

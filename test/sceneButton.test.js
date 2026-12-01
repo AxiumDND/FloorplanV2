@@ -17,13 +17,39 @@ test('a scene button recalls its scene with the documented $SCNRECALL command', 
     assert.strictEqual(describeScene(button), 'Scene 8');
 });
 
+test('master slider uses $SCNRECALLX then queries state', async () => {
+    const {
+        masterLevelCommand,
+        masterLevelActivateCommand,
+        SCENE_MASTER_FADE_MS,
+    } = await loadScene();
+    const button = { scene: '008' };
+    assert.strictEqual(masterLevelCommand(button, 128), `$SCNRECALLX,8,128,${SCENE_MASTER_FADE_MS};`);
+    assert.strictEqual(masterLevelCommand(button, 300, 0), '$SCNRECALLX,8,255,0;');
+    assert.strictEqual(
+        masterLevelActivateCommand(button, 64),
+        `$SCNRECALLX,8,64,${SCENE_MASTER_FADE_MS};?SCN,8;`
+    );
+    assert.strictEqual(masterLevelCommand({ scene: '0' }, 128), null);
+});
+
 test('buttons without a valid scene number send nothing', async () => {
-    const { sceneNumber, recallCommand, stateQuery, activateCommand, describeScene } = await loadScene();
+    const {
+        sceneNumber,
+        recallCommand,
+        stateQuery,
+        activateCommand,
+        masterLevelCommand,
+        masterLevelActivateCommand,
+        describeScene,
+    } = await loadScene();
     for (const button of [{ scene: '0' }, { scene: '' }, { scene: 'a' }, { scene: '8;' }, { scene: '8,9' }, { scene: '100000' }, { scene: '-1' }, {}, null]) {
         assert.strictEqual(sceneNumber(button), null);
         assert.strictEqual(recallCommand(button), null);
         assert.strictEqual(stateQuery(button), null);
         assert.strictEqual(activateCommand(button), null);
+        assert.strictEqual(masterLevelCommand(button, 128), null);
+        assert.strictEqual(masterLevelActivateCommand(button, 128), null);
         assert.strictEqual(describeScene(button), 'No scene assigned');
     }
     assert.strictEqual(sceneNumber({ scene: '99999' }), 99999);
