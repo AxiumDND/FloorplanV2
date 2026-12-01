@@ -174,7 +174,8 @@
       <label class="settings-field" for="edit-light-circuit">Circuit</label>
       <select id="edit-light-circuit">
         <option value="dim">Normal dimming</option>
-        <option value="rgb">Colour (RGB / RGBW)</option>
+        <option value="rgb">RGB</option>
+        <option value="rgbw">RGBW</option>
       </select>
       <label class="settings-field" for="edit-light-module">Address</label>
       <input type="text" id="edit-light-module" inputmode="numeric" maxlength="3" placeholder="001" pattern="[0-9]{3}" title="Three-digit MBus address (001–511)" />
@@ -182,6 +183,8 @@
       <select id="edit-light-device-id"></select>
       <label class="settings-field" for="edit-light-channel">Channel</label>
       <input type="text" id="edit-light-channel" inputmode="numeric" />
+      <label class="settings-field" for="edit-light-channel-select" id="edit-light-channel-select-label" hidden>Channel</label>
+      <select id="edit-light-channel-select" hidden></select>
       <button type="button" id="save-light-button" class="settings-primary-btn">Save</button>
     </div>
   </aside>

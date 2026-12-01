@@ -1,4 +1,11 @@
-import { clampLevel, displayColour, normalizeCircuit, parseWrgb } from './lightChannel.js';
+import {
+    clampLevel,
+    displayColour,
+    formatWrgb,
+    isColourCircuit,
+    normalizeCircuit,
+    parseWrgb,
+} from './lightChannel.js';
 
 const OFF_GREY = '#8b95a3';
 const DIM_YELLOW = { r: 255, g: 196, b: 0 };
@@ -42,7 +49,7 @@ export function lightAppearance({ circuit = 'dim', level = 0, colour = '' } = {}
         };
     }
 
-    if (kind === 'rgb') {
+    if (isColourCircuit(kind)) {
         const fill = displayColour(colour || '#FF6A00', clamped) || dimAppearanceColour(clamped);
         return {
             circuit: kind,
@@ -63,14 +70,15 @@ export function lightAppearance({ circuit = 'dim', level = 0, colour = '' } = {}
     };
 }
 
-export function isColourCircuit(value) {
-    return normalizeCircuit(value) === 'rgb';
-}
+export { isColourCircuit };
 
 export function defaultColourForCircuit(circuit, existing) {
     if (!isColourCircuit(circuit)) {
         return '';
     }
     const parsed = parseWrgb(existing);
-    return parsed ? parsed.hex : '#FF6A00';
+    if (parsed) {
+        return formatWrgb(circuit, parsed.hex);
+    }
+    return formatWrgb(circuit, '#FF6A00');
 }
