@@ -89,3 +89,113 @@ test('group drag delta keeps spacing and stays in bounds', async () => {
     assert.equal(clampGroupAxisDelta([10, 25, 95], 10), 5);
     assert.equal(clampGroupAxisDelta([0, 50, 100], 3), 0);
 });
+
+test('pack closes vertical gaps after a middle scene is removed', async () => {
+    const { packSharedAreaPositions, SCENE_STACK_STEP_Y } = await loadBoxes();
+    // Hall-style stack with the middle Day button gone (gap 45 → 61).
+    const packed = packSharedAreaPositions([
+        { id: 1, left: 56, top: 45 },
+        { id: 2, left: 56, top: 61 },
+    ]);
+    assert.deepEqual(packed, [
+        { id: 1, left: 56, top: 45 },
+        { id: 2, left: 56, top: 45 + SCENE_STACK_STEP_Y },
+    ]);
+});
+
+test('pack appends a newcomer onto the existing column without jumping the group', async () => {
+    const { packSharedAreaPositions, SCENE_STACK_STEP_Y } = await loadBoxes();
+    const packed = packSharedAreaPositions([
+        { id: 1, left: 56, top: 45 },
+        { id: 3, left: 56, top: 53 },
+        // Fresh add parked far away before Area was assigned.
+        { id: 9, left: 45, top: 35 },
+    ]);
+    assert.deepEqual(packed, [
+        { id: 1, left: 56, top: 45 },
+        { id: 3, left: 56, top: 45 + SCENE_STACK_STEP_Y },
+        { id: 9, left: 56, top: 45 + (2 * SCENE_STACK_STEP_Y) },
+    ]);
+});
+
+test('pack wraps into a second column after max rows', async () => {
+    const { packSharedAreaPositions, SCENE_STACK_STEP_X, SCENE_STACK_STEP_Y } = await loadBoxes();
+    const items = [1, 2, 3, 4, 5].map((id, index) => ({
+        id,
+        left: 50,
+        top: 40 + (index * SCENE_STACK_STEP_Y),
+    }));
+    const packed = packSharedAreaPositions(items, { maxRows: 4, stepY: SCENE_STACK_STEP_Y });
+    assert.equal(packed.length, 5);
+    assert.deepEqual(
+        packed.map((item) => [item.id, item.left, item.top]),
+        [
+            [1, 50, 40],
+            [2, 50, 40 + SCENE_STACK_STEP_Y],
+            [3, 50, 40 + (2 * SCENE_STACK_STEP_Y)],
+            [4, 50, 40 + (3 * SCENE_STACK_STEP_Y)],
+            [5, 50 + SCENE_STACK_STEP_X, 40],
+        ],
+    );
+});
+
+test('inferSceneStackStepY reads the median gap from a stack', async () => {
+    const { inferSceneStackStepY } = await loadBoxes();
+    assert.equal(
+        inferSceneStackStepY([
+            { top: 45 },
+            { top: 53 },
+            { top: 61 },
+        ]),
+        8,
+    );
+    assert.equal(inferSceneStackStepY([{ top: 10 }]), 8);
+});
+
+test('reflowSharedSceneAreaGroups packs DOM peers and leaves solos alone', async () => {
+    const { reflowSharedSceneAreaGroups } = await loadBoxes();
+
+    function button({ id, floor, area, left, top, groupByArea = true }) {
+        return {
+            className: 'scene-button',
+            style: { left: `${left}%`, top: `${top}%` },
+            dataset: {
+                id: String(id),
+                floor: String(floor),
+                area: String(area),
+                groupByArea: groupByArea ? 'true' : 'false',
+            },
+        };
+    }
+
+    const hallA = button({ id: 1, floor: 1, area: 4, left: 56, top: 45 });
+    const hallB = button({ id: 2, floor: 1, area: 4, left: 56, top: 61 });
+    const solo = button({ id: 8, floor: 1, area: 1, left: 20, top: 20, groupByArea: false });
+
+    const stage = {
+        querySelectorAll(selector) {
+            if (selector === ':scope > .scene-button') {
+                return [hallA, hallB, solo];
+            }
+            return [];
+        },
+    };
+    const root = {
+        querySelectorAll(selector) {
+            if (selector === '.floor-pane .floor-stage') {
+                return [stage];
+            }
+            return [];
+        },
+    };
+
+    const moved = reflowSharedSceneAreaGroups(root);
+    assert.equal(moved.length, 1);
+    assert.equal(moved[0], hallB);
+    assert.equal(hallA.style.left, '56.0000%');
+    assert.equal(hallA.style.top, '45.0000%');
+    assert.equal(hallB.style.left, '56.0000%');
+    assert.equal(hallB.style.top, '53.0000%');
+    assert.equal(solo.style.left, '20%');
+    assert.equal(solo.style.top, '20%');
+});

@@ -35,6 +35,7 @@ import {
     clearSceneAreaBoxes,
     clampGroupAxisDelta,
     collectSceneDragPeers,
+    reflowSharedSceneAreaGroups,
     syncSceneAreaBoxes,
 } from './sceneAreaBoxes.js';
 
@@ -138,7 +139,8 @@ export function bindSceneEditor() {
             ? 'true'
             : 'false';
         resetSceneState(editingButton);
-        syncSceneAreaBoxes();
+        // Area / group membership may have changed — pack peers, then frame them.
+        await reflowPersistAndSyncSceneAreaBoxes();
 
         const saved = await persistScene(editingButton);
         if (saved) {
@@ -811,8 +813,22 @@ async function removeScene(button) {
         return false;
     }
     button.remove();
-    syncSceneAreaBoxes();
+    // Collapse remaining same-area peers onto a tidy grid so the outer box shrinks.
+    await reflowPersistAndSyncSceneAreaBoxes();
     return true;
+}
+
+/**
+ * Re-pack shared area stacks after membership/count changes, persist moved peers,
+ * then rebuild outer frames to fit the new layout.
+ */
+async function reflowPersistAndSyncSceneAreaBoxes(root = document) {
+    const moved = reflowSharedSceneAreaGroups(root);
+    if (moved.length) {
+        await Promise.all(moved.map((element) => persistScene(element)));
+    }
+    syncSceneAreaBoxes(root);
+    return moved;
 }
 
 function nextSceneId() {

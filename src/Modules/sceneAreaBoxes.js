@@ -8,6 +8,13 @@ const BOX_SELECTOR = `.floor-pane .${BOX_CLASS}`;
 const PAD_PX = 10;
 const LABEL_EXTRA_PX = 14;
 
+/** Default % pitch between stacked scene buttons (matches demo Hall/Landing). */
+export const SCENE_STACK_STEP_Y = 8;
+/** Default % pitch when wrapping into another column. */
+export const SCENE_STACK_STEP_X = 14;
+/** Wrap to another column after this many rows so tall stacks stay tidy. */
+export const SCENE_STACK_MAX_ROWS = 4;
+
 export function hasAssignedArea(button) {
     const area = String((button && button.area) ?? '').trim();
     return Boolean(area && area !== '0' && /^\d+$/.test(area));
@@ -151,6 +158,192 @@ export function clearSceneAreaBoxes(root = document) {
         return;
     }
     root.querySelectorAll(BOX_SELECTOR).forEach((element) => element.remove());
+}
+
+function formatStackPercent(value) {
+    return `${Number(value).toFixed(4)}%`;
+}
+
+function readStackPosition(element) {
+    return {
+        id: element?.dataset?.id,
+        left: parseFloat(element?.style?.left),
+        top: parseFloat(element?.style?.top),
+    };
+}
+
+/**
+ * Infer a vertical step from existing member tops; falls back to the demo pitch.
+ */
+export function inferSceneStackStepY(positions, fallback = SCENE_STACK_STEP_Y) {
+    const tops = (positions || [])
+        .map((item) => Number(item.top))
+        .filter((value) => Number.isFinite(value))
+        .sort((a, b) => a - b);
+    const gaps = [];
+    for (let index = 1; index < tops.length; index += 1) {
+        const gap = tops[index] - tops[index - 1];
+        if (gap > 0.5) {
+            gaps.push(gap);
+        }
+    }
+    if (!gaps.length) {
+        return fallback;
+    }
+    gaps.sort((a, b) => a - b);
+    const median = gaps[Math.floor((gaps.length - 1) / 2)];
+    // A single oversized gap usually means a deleted middle button — snap to the
+    // demo pitch so the stack collapses instead of preserving the hole.
+    if (gaps.length === 1 && median > fallback * 1.35) {
+        return fallback;
+    }
+    return median;
+}
+
+function medianNumber(values) {
+    const sorted = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+    if (!sorted.length) {
+        return 0;
+    }
+    const mid = Math.floor(sorted.length / 2);
+    if (sorted.length % 2) {
+        return sorted[mid];
+    }
+    return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function compareStackOrder(a, b) {
+    return a.top - b.top || a.left - b.left || String(a.id).localeCompare(String(b.id));
+}
+
+/**
+ * Pack shared-area scene positions onto a tidy grid anchored on the existing column.
+ * Natives near the median left keep the group from jumping when a newcomer joins;
+ * outliers append after natives. Wraps columns after SCENE_STACK_MAX_ROWS.
+ *
+ * @param {Array<{id:*, left:number, top:number}>} positions
+ * @param {{ stepY?: number, stepX?: number, maxRows?: number, columns?: number }} [options]
+ * @returns {Array<{id:*, left:number, top:number}>}
+ */
+export function packSharedAreaPositions(positions, options = {}) {
+    const items = (positions || [])
+        .map((item) => ({
+            id: item.id,
+            left: Number(item.left),
+            top: Number(item.top),
+        }))
+        .filter((item) => item.id != null && Number.isFinite(item.left) && Number.isFinite(item.top));
+
+    if (!items.length) {
+        return [];
+    }
+
+    const stepX = Number.isFinite(options.stepX) && options.stepX > 0
+        ? options.stepX
+        : SCENE_STACK_STEP_X;
+    const maxRows = Number.isFinite(options.maxRows) && options.maxRows > 0
+        ? Math.floor(options.maxRows)
+        : SCENE_STACK_MAX_ROWS;
+    // Fill down each column, then wrap — matches demo Hall/Landing stacks.
+    const rowsPerColumn = Number.isFinite(options.columns) && options.columns > 0
+        ? Math.ceil(items.length / Math.floor(options.columns))
+        : maxRows;
+
+    const medianLeft = medianNumber(items.map((item) => item.left));
+    const columnTolerance = Math.max(stepX / 2, 2);
+    let natives = items.filter((item) => Math.abs(item.left - medianLeft) <= columnTolerance);
+    let newcomers = items.filter((item) => Math.abs(item.left - medianLeft) > columnTolerance);
+    // Need a clear majority column; otherwise pack everyone from the bbox origin.
+    if (natives.length < Math.ceil(items.length / 2)) {
+        natives = [...items];
+        newcomers = [];
+    }
+
+    natives.sort(compareStackOrder);
+    newcomers.sort(compareStackOrder);
+    const ordered = [...natives, ...newcomers];
+
+    const stepY = Number.isFinite(options.stepY) && options.stepY > 0
+        ? options.stepY
+        : inferSceneStackStepY(natives.length >= 2 ? natives : items);
+
+    const originLeft = medianNumber(natives.map((item) => item.left));
+    const originTop = Math.min(...natives.map((item) => item.top));
+
+    return ordered.map((item, index) => {
+        const column = Math.floor(index / rowsPerColumn);
+        const row = index % rowsPerColumn;
+        return {
+            id: item.id,
+            left: originLeft + (column * stepX),
+            top: originTop + (row * stepY),
+        };
+    });
+}
+
+/**
+ * Re-pack every shared area group under `root` onto a tidy grid.
+ * Call only on membership/count changes (add/delete/area/group toggle) — not during drag.
+ * @returns {Element[]} elements whose left/top changed
+ */
+export function reflowSharedSceneAreaGroups(root = document) {
+    if (!root || typeof root.querySelectorAll !== 'function') {
+        return [];
+    }
+
+    const changed = [];
+    const stages = root.querySelectorAll('.floor-pane .floor-stage');
+
+    stages.forEach((stage) => {
+        const buttons = [...stage.querySelectorAll(':scope > .scene-button')];
+        if (!buttons.length) {
+            return;
+        }
+
+        const descriptors = buttons.map((button) => ({
+            ...descriptorFromSceneElement(button),
+            element: button,
+        }));
+        const groups = buildSceneAreaGroups(descriptors);
+        const byId = new Map(descriptors.map((item) => [String(item.id), item.element]));
+
+        groups.forEach((group) => {
+            if (!group.shared || group.ids.length < 2) {
+                return;
+            }
+
+            const members = group.ids
+                .map((id) => byId.get(String(id)))
+                .filter(Boolean);
+            if (members.length < 2) {
+                return;
+            }
+
+            const packed = packSharedAreaPositions(members.map(readStackPosition));
+            packed.forEach((point) => {
+                const element = byId.get(String(point.id));
+                if (!element) {
+                    return;
+                }
+                const prevLeft = parseFloat(element.style.left);
+                const prevTop = parseFloat(element.style.top);
+                const nextLeft = formatStackPercent(point.left);
+                const nextTop = formatStackPercent(point.top);
+                const moved =
+                    !Number.isFinite(prevLeft)
+                    || !Number.isFinite(prevTop)
+                    || Math.abs(prevLeft - point.left) > 0.0001
+                    || Math.abs(prevTop - point.top) > 0.0001;
+                element.style.left = nextLeft;
+                element.style.top = nextTop;
+                if (moved) {
+                    changed.push(element);
+                }
+            });
+        });
+    });
+
+    return changed;
 }
 
 let stageResizeObserver = null;
