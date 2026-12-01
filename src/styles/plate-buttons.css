@@ -176,7 +176,7 @@
 
 /* Square brushed stainless plate face — two columns with bottom OFF/icon gap */
 .plate-popup-face {
-  --sgp-gap: 14px;
+  --sgp-gap: 7px;
   --sgp-col-gap: 22px;
   --sgp-btn-radius: 3px;
   --sgp-btn-gap: 2px;
@@ -334,7 +334,7 @@
   }
 
   .plate-popup-face {
-    --sgp-gap: 12px;
+    --sgp-gap: 6px;
     --sgp-col-gap: 16px;
     width: min(300px, 100%);
     padding: 15% 13%;
