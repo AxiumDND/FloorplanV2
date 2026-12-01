@@ -2,6 +2,7 @@
 // the password, only whether one is saved.
 
 import { getCatalogSource, useDemoSceneCatalog, useEmptySceneCatalog } from './npuCatalog.js';
+import { clearCachedCatalog, useDemoNamesCatalog } from './npuInfoNames.js';
 import { setConnectionModalOpen } from './panelControls.js';
 
 const MAX_FLOORS = 6;
@@ -289,10 +290,13 @@ export function updateProjectChrome(settings) {
     document.body.dataset.untitledProject = isUntitled ? 'true' : 'false';
     // Scene Area/Scene pickers: demo keeps the fake house list; real projects stay
     // empty until Vol 3 Info levels fills numeric Area/Scene ids (never invent names).
+    // Light Address picker uses the same Vol 3 names catalog (MODULE/CHAN rows).
     if (isDemo) {
         useDemoSceneCatalog();
+        useDemoNamesCatalog();
     } else if (getCatalogSource() === 'demo') {
         useEmptySceneCatalog();
+        clearCachedCatalog();
     }
     setConnectionControlsEnabled(!isDemo);
 }

@@ -1,6 +1,6 @@
 import { loadLightData } from './settingsManagement.js';
 import { getCurrentFloor, getFloorStage } from './floorManagement.js';
-import { openEditor, closeEditor } from './panelControls.js';
+import { openEditor, closeEditor, setLightManualModalOpen } from './panelControls.js';
 import {
     LIGHT_ICONS,
     guessIconFromName,
@@ -19,7 +19,6 @@ import {
     describeChannel,
     fadeCommand,
     formatWrgb,
-    isDeviceSpecificChannelValue,
     levelQuery,
     levelToPercent,
     normalizeCircuit,
@@ -38,13 +37,21 @@ import { nextFreePlanPosition } from './planPlacement.js';
 import {
     circuitsToChannelOptions,
     listCachedCircuits,
+    listCachedModules,
     refreshNpuCircuitCatalog,
     getCachedCatalog,
+    moduleSelectValue,
+    parseModuleSelectValue,
+    useDemoNamesCatalog,
 } from './npuInfoNames.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
 
+const MANUAL_MODULE_VALUE = '__manual__';
+
 let editingLight = null;
 let selectedIcon = 'general';
+/** Manual override when the light’s module is not in the Info catalog. */
+let manualModuleSelection = null;
 const menuHideTimers = new WeakMap();
 const MENU_HIDE_DELAY_MS = 220;
 let namesRefreshInFlight = null;
@@ -66,6 +73,10 @@ function resolveChannelOptions(deviceId, moduleAddr) {
 }
 
 async function ensureNpuNamesCatalog() {
+    if (isDemoMode()) {
+        useDemoNamesCatalog();
+        return { ok: true, catalog: getCachedCatalog(), skipped: 'demo' };
+    }
     if (namesRefreshInFlight) {
         return namesRefreshInFlight;
     }
@@ -80,6 +91,7 @@ async function ensureNpuNamesCatalog() {
 /** After Open/New chrome update — same race as scene catalog (connect while still demo). */
 export function refreshCircuitCatalogForProject() {
     if (isDemoMode()) {
+        useDemoNamesCatalog();
         return Promise.resolve({ ok: true, skipped: 'demo' });
     }
     return ensureNpuNamesCatalog();
@@ -142,25 +154,40 @@ export async function addLightToCurrentFloor() {
 
 export function bindLightEditor() {
     ensureIconPicker();
-    ensureDeviceIdOptions();
+    ensureManualDeviceIdOptions();
 
-    const addressInput = document.getElementById('edit-light-module');
-    addressInput.addEventListener('blur', () => {
-        const padded = formatAddress(addressInput.value);
-        if (padded) {
-            addressInput.value = padded;
+    const moduleSelect = document.getElementById('edit-light-module-select');
+    moduleSelect.addEventListener('change', () => {
+        if (moduleSelect.value === MANUAL_MODULE_VALUE) {
+            // Select value is already __manual__; seed from the light / prior manual override.
+            openManualModuleModal(seedForManualModal());
+            return;
         }
+        manualModuleSelection = null;
+        const selected = parseModuleSelectValue(moduleSelect.value);
+        const channel = readChannelEditorValue();
+        syncChannelFieldForDevice(
+            selected ? String(selected.devcode) : '',
+            channel,
+            selected ? formatAddress(selected.addr) : ''
+        );
+        syncModuleHint();
     });
 
-    const deviceSelect = document.getElementById('edit-light-device-id');
-    deviceSelect.addEventListener('change', () => {
-        const addr = formatAddress(document.getElementById('edit-light-module').value)
-            || document.getElementById('edit-light-module').value.trim();
-        syncChannelFieldForDevice(deviceSelect.value, readChannelEditorValue(), addr);
+    document.getElementById('close-light-manual-modal-btn').addEventListener('click', () => {
+        cancelLightManualModal();
     });
-    addressInput.addEventListener('change', () => {
-        const addr = formatAddress(addressInput.value) || addressInput.value.trim();
-        syncChannelFieldForDevice(deviceSelect.value, readChannelEditorValue(), addr);
+    document.getElementById('light-manual-modal-backdrop').addEventListener('click', () => {
+        cancelLightManualModal();
+    });
+    document.getElementById('manual-light-device-id').addEventListener('change', () => {
+        syncManualChannelField(
+            document.getElementById('manual-light-device-id').value,
+            readManualChannelValue()
+        );
+    });
+    document.getElementById('apply-light-manual-btn').addEventListener('click', () => {
+        applyManualModuleModal();
     });
 
     document.getElementById('save-light-button').addEventListener('click', async () => {
@@ -168,22 +195,37 @@ export function bindLightEditor() {
             return;
         }
 
-        const address = formatAddress(document.getElementById('edit-light-module').value);
-        const deviceId = document.getElementById('edit-light-device-id').value.trim();
-        if (document.getElementById('edit-light-module').value.trim() && !address) {
+        const binding = readEditorModuleBinding();
+        if (!binding) {
+            window.alert('Choose a module address from the list, or Add manually.');
+            moduleSelect.focus();
+            return;
+        }
+        const address = formatAddress(binding.addr);
+        const deviceId = String(binding.devcode || '').trim();
+        if (!address) {
             window.alert('Address must be a three-digit number from 001 to 511.');
-            addressInput.focus();
+            openManualModuleModal({
+                addr: binding.addr,
+                deviceId,
+                channel: readChannelEditorValue(),
+            });
             return;
         }
         if (deviceId && !isKnownDeviceCode(deviceId)) {
             window.alert('Choose a Device ID from the list.');
-            document.getElementById('edit-light-device-id').focus();
+            openManualModuleModal({ addr: address, deviceId, channel: readChannelEditorValue() });
             return;
         }
 
         const channel = readChannelEditorValue() || '0';
         const options = resolveChannelOptions(deviceId, address);
-        if (options && deviceId && !options.some((item) => item.value === channel)) {
+        if (
+            options
+            && deviceId
+            && channel !== '0'
+            && !options.some((item) => channelValuesMatch(item.value, channel))
+        ) {
             window.alert(channelSelectPrompt(deviceId));
             document.getElementById('edit-light-channel-select').focus();
             return;
@@ -622,79 +664,200 @@ function attachLightInteractions(light) {
 
 function openLightEditor(light) {
     editingLight = light;
-    ensureDeviceIdOptions();
+    manualModuleSelection = null;
+    setLightManualModalOpen(false);
     document.getElementById('edit-light-name').value = light.dataset.name || '';
-    document.getElementById('edit-light-module').value = formatAddress(light.dataset.module) || light.dataset.module || '';
-    const deviceSelect = document.getElementById('edit-light-device-id');
-    const deviceId = String(light.dataset.deviceId || '').trim();
-    if (deviceId && isKnownDeviceCode(deviceId)) {
-        deviceSelect.value = String(Number(deviceId));
-    } else {
-        deviceSelect.value = '';
-    }
-    const moduleAddr = formatAddress(light.dataset.module) || light.dataset.module || '';
-    syncChannelFieldForDevice(deviceSelect.value, light.dataset.channel || '', moduleAddr);
     document.getElementById('edit-light-circuit').value = normalizeCircuit(light.dataset.circuit);
     selectedIcon = normalizeLightIcon(light.dataset.icon || guessIconFromName(light.dataset.name));
     ensureIconPicker();
     syncIconPickerSelection();
+
+    const moduleAddr = formatAddress(light.dataset.module) || '';
+    const deviceId = String(light.dataset.deviceId || '').trim();
+    const channel = light.dataset.channel || '';
+    if (moduleAddr && deviceId && Number(deviceId) > 0) {
+        const key = moduleSelectValue({ addr: Number(moduleAddr), devcode: Number(deviceId) });
+        const inCatalog = listCachedModules().some((module) => moduleSelectValue(module) === key);
+        if (!inCatalog && Number(moduleAddr) > 0) {
+            manualModuleSelection = {
+                addr: Number(moduleAddr),
+                devcode: Number(deviceId),
+                channel,
+            };
+        }
+    }
+
+    populateModuleSelect(moduleAddr, deviceId);
+    syncChannelFieldForDevice(deviceId, channel, moduleAddr);
+    syncModuleHint();
+
     openEditor('lighteditmenu');
     document.getElementById('edit-light-name').focus();
-    // Refresh names in the background; re-sync the channel list when the catalog arrives.
+    // Refresh names in the background; re-sync module + channel lists when the catalog arrives.
     ensureNpuNamesCatalog().then((result) => {
         if (!editingLight || editingLight !== light || !result || !result.ok) {
             return;
         }
+        const binding = readEditorModuleBinding() || {
+            addr: formatAddress(light.dataset.module) || light.dataset.module,
+            devcode: light.dataset.deviceId,
+        };
+        const addr = formatAddress(binding.addr) || '';
+        const device = String(binding.devcode || '').trim();
+        if (manualModuleSelection) {
+            const key = moduleSelectValue(manualModuleSelection);
+            const nowListed = listCachedModules().some((module) => moduleSelectValue(module) === key);
+            if (nowListed) {
+                manualModuleSelection = null;
+            }
+        }
+        populateModuleSelect(addr, device);
         syncChannelFieldForDevice(
-            deviceSelect.value,
+            device,
             readChannelEditorValue() || light.dataset.channel || '',
-            formatAddress(document.getElementById('edit-light-module').value)
-                || document.getElementById('edit-light-module').value.trim()
+            addr
         );
+        syncModuleHint();
     });
 }
 
 function readChannelEditorValue() {
     const select = document.getElementById('edit-light-channel-select');
-    const input = document.getElementById('edit-light-channel');
-    if (select && !select.hidden) {
-        return select.value.trim();
-    }
-    return input ? input.value.trim() : '';
+    return select ? select.value.trim() : '';
 }
 
-function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
-    const input = document.getElementById('edit-light-channel');
-    const select = document.getElementById('edit-light-channel-select');
-    const selectLabel = document.getElementById('edit-light-channel-select-label');
-    const inputLabel = document.querySelector('label[for="edit-light-channel"]');
-    const options = resolveChannelOptions(deviceId, moduleAddr);
+function readEditorModuleBinding() {
+    if (manualModuleSelection && manualModuleSelection.addr != null) {
+        return {
+            addr: manualModuleSelection.addr,
+            devcode: manualModuleSelection.devcode,
+        };
+    }
+    const select = document.getElementById('edit-light-module-select');
+    if (!select || !select.value || select.value === MANUAL_MODULE_VALUE) {
+        return null;
+    }
+    return parseModuleSelectValue(select.value);
+}
 
-    if (!input || !select) {
+function populateModuleSelect(currentAddr = '', currentDeviceId = '') {
+    const select = document.getElementById('edit-light-module-select');
+    if (!select) {
         return;
     }
-
-    if (!options) {
-        select.hidden = true;
-        if (selectLabel) {
-            selectLabel.hidden = true;
-        }
-        input.hidden = false;
-        if (inputLabel) {
-            inputLabel.hidden = false;
-        }
-        if (currentValue && !isDeviceSpecificChannelValue(currentValue)) {
-            input.value = currentValue;
-        } else if (!input.value) {
-            input.value = currentValue || '';
-        }
-        return;
-    }
+    const modules = listCachedModules().slice().sort((a, b) => (
+        a.addr - b.addr || a.devcode - b.devcode
+    ));
+    const areas = new Map((getCachedCatalog().areas || []).map((area) => [area.number, area.name]));
+    const desiredKey = currentAddr && currentDeviceId && Number(currentDeviceId) > 0
+        ? moduleSelectValue({ addr: Number(currentAddr), devcode: Number(currentDeviceId) })
+        : '';
 
     select.innerHTML = '';
     const blank = document.createElement('option');
     blank.value = '';
-    blank.textContent = 'Select channel…';
+    blank.textContent = modules.length ? 'Select module…' : 'No modules in Info catalog…';
+    select.appendChild(blank);
+
+    modules.forEach((module) => {
+        const option = document.createElement('option');
+        option.value = moduleSelectValue(module);
+        option.textContent = formatModuleOptionLabel(module, areas.get(module.area) || '');
+        select.appendChild(option);
+    });
+
+    if (manualModuleSelection) {
+        const manualKey = moduleSelectValue(manualModuleSelection);
+        if (manualKey && !modules.some((module) => moduleSelectValue(module) === manualKey)) {
+            const option = document.createElement('option');
+            option.value = manualKey;
+            option.textContent = formatManualModuleLabel(manualModuleSelection);
+            select.appendChild(option);
+        }
+    }
+
+    const addManual = document.createElement('option');
+    addManual.value = MANUAL_MODULE_VALUE;
+    addManual.textContent = 'Add manually…';
+    select.appendChild(addManual);
+
+    if (desiredKey && [...select.options].some((option) => option.value === desiredKey)) {
+        select.value = desiredKey;
+    } else if (manualModuleSelection) {
+        const manualKey = moduleSelectValue(manualModuleSelection);
+        select.value = [...select.options].some((option) => option.value === manualKey)
+            ? manualKey
+            : MANUAL_MODULE_VALUE;
+    } else {
+        select.value = '';
+    }
+}
+
+function formatModuleOptionLabel(module, areaName = '') {
+    const addr = formatAddress(module.addr) || String(module.addr);
+    const named = String(module.name || '').trim();
+    const device = DEVICE_CODES.find((item) => item.code === Number(module.devcode));
+    const deviceText = device
+        ? formatDeviceOption(device)
+        : String(module.devcode).padStart(2, '0');
+    const base = named || `Module ${addr}`;
+    const area = String(areaName || '').trim();
+    return area ? `${addr} — ${base} (${area}) · ${deviceText}` : `${addr} — ${base} · ${deviceText}`;
+}
+
+function formatManualModuleLabel(selection) {
+    const addr = formatAddress(selection.addr) || String(selection.addr || '');
+    const device = DEVICE_CODES.find((item) => item.code === Number(selection.devcode));
+    const deviceText = device
+        ? formatDeviceOption(device)
+        : String(selection.devcode || '').padStart(2, '0');
+    return `${addr} — Manual · ${deviceText}`;
+}
+
+function syncModuleHint() {
+    const hint = document.getElementById('edit-light-module-hint');
+    if (!hint) {
+        return;
+    }
+    if (manualModuleSelection) {
+        const addr = formatAddress(manualModuleSelection.addr) || String(manualModuleSelection.addr || '');
+        hint.hidden = false;
+        hint.textContent = `Manual address ${addr}. Choose “Add manually…” to change it.`;
+        return;
+    }
+    const modules = listCachedModules();
+    if (!modules.length && !isDemoMode()) {
+        hint.hidden = false;
+        hint.textContent = 'No MODULE rows from NPU Info yet — use Add manually, or connect so names can load.';
+        return;
+    }
+    hint.hidden = true;
+    hint.textContent = '';
+}
+
+function channelValuesMatch(a, b) {
+    const left = String(a ?? '').trim();
+    const right = String(b ?? '').trim();
+    if (!left || !right) {
+        return left === right;
+    }
+    if (/^\d+$/.test(left) && /^\d+$/.test(right)) {
+        return Number(left) === Number(right);
+    }
+    return left.toLowerCase() === right.toLowerCase();
+}
+
+function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
+    const select = document.getElementById('edit-light-channel-select');
+    if (!select) {
+        return;
+    }
+    const options = resolveChannelOptions(deviceId, moduleAddr) || [];
+
+    select.innerHTML = '';
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = options.length ? 'Select channel…' : (deviceId ? 'No channels for this module…' : 'Select a module first…');
     select.appendChild(blank);
     options.forEach((item) => {
         const option = document.createElement('option');
@@ -703,20 +866,25 @@ function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
         select.appendChild(option);
     });
 
-    const match = options.some((item) => item.value === String(currentValue || ''));
-    select.value = match ? String(currentValue) : '';
-    select.hidden = false;
-    if (selectLabel) {
-        selectLabel.hidden = false;
+    const current = String(currentValue || '');
+    const matched = options.find((item) => channelValuesMatch(item.value, current));
+    if (matched) {
+        select.value = matched.value;
+    } else if (current) {
+        // Preserve a current value even when it is not in the catalog list (e.g. mid-edit).
+        const orphan = document.createElement('option');
+        orphan.value = current;
+        orphan.textContent = `Current (${current})`;
+        select.appendChild(orphan);
+        select.value = current;
+    } else {
+        select.value = '';
     }
-    input.hidden = true;
-    if (inputLabel) {
-        inputLabel.hidden = true;
-    }
+    select.disabled = !deviceId;
 }
 
-function ensureDeviceIdOptions() {
-    const select = document.getElementById('edit-light-device-id');
+function ensureManualDeviceIdOptions() {
+    const select = document.getElementById('manual-light-device-id');
     if (!select || select.dataset.ready === 'true') {
         return;
     }
@@ -735,9 +903,170 @@ function ensureDeviceIdOptions() {
     select.dataset.ready = 'true';
 }
 
+function seedForManualModal() {
+    if (manualModuleSelection) {
+        return {
+            addr: manualModuleSelection.addr,
+            deviceId: manualModuleSelection.devcode,
+            channel: manualModuleSelection.channel || readChannelEditorValue(),
+        };
+    }
+    if (editingLight) {
+        return {
+            addr: editingLight.dataset.module,
+            deviceId: editingLight.dataset.deviceId,
+            channel: readChannelEditorValue() || editingLight.dataset.channel || '',
+        };
+    }
+    return {
+        channel: readChannelEditorValue(),
+    };
+}
+
+function openManualModuleModal(seed = null) {
+    ensureManualDeviceIdOptions();
+    const binding = seed || readEditorModuleBinding() || seedForManualModal();
+    const addressInput = document.getElementById('manual-light-module');
+    const deviceSelect = document.getElementById('manual-light-device-id');
+    addressInput.value = formatAddress(binding.addr) || (binding.addr ? String(binding.addr) : '');
+    const deviceId = String(binding.deviceId ?? binding.devcode ?? '').trim();
+    deviceSelect.value = deviceId && isKnownDeviceCode(deviceId) ? String(Number(deviceId)) : '';
+    const channelSeed = binding.channel != null && binding.channel !== ''
+        ? binding.channel
+        : (readChannelEditorValue() || '');
+    syncManualChannelField(deviceSelect.value, channelSeed);
+    setLightManualModalOpen(true);
+}
+
+/** Close the Add manually popup and restore the Address select (Escape / backdrop / X). */
+export function cancelLightManualModal() {
+    if (!isLightManualModalOpenSafe()) {
+        setLightManualModalOpen(false);
+        return;
+    }
+    setLightManualModalOpen(false);
+    // Restore the previous module selection if the user backed out of Add manually.
+    const binding = manualModuleSelection || (editingLight && {
+        addr: editingLight.dataset.module,
+        devcode: editingLight.dataset.deviceId,
+    });
+    populateModuleSelect(
+        binding ? formatAddress(binding.addr) || binding.addr : '',
+        binding ? String(binding.devcode || '') : ''
+    );
+    syncModuleHint();
+}
+
+function isLightManualModalOpenSafe() {
+    const modal = document.getElementById('light-manual-modal');
+    return Boolean(modal && modal.classList.contains('is-open'));
+}
+
+function applyManualModuleModal() {
+    const addressInput = document.getElementById('manual-light-module');
+    const deviceSelect = document.getElementById('manual-light-device-id');
+    const address = formatAddress(addressInput.value);
+    const deviceId = deviceSelect.value.trim();
+    if (!address) {
+        window.alert('Address must be a three-digit number from 001 to 511.');
+        addressInput.focus();
+        return;
+    }
+    if (!deviceId || !isKnownDeviceCode(deviceId)) {
+        window.alert('Choose a Device ID from the list.');
+        deviceSelect.focus();
+        return;
+    }
+    const channel = readManualChannelValue();
+    const options = resolveChannelOptions(deviceId, address);
+    if (options && channel && !options.some((item) => channelValuesMatch(item.value, channel))) {
+        window.alert(channelSelectPrompt(deviceId));
+        const channelSelect = document.getElementById('manual-light-channel-select');
+        if (channelSelect && !channelSelect.hidden) {
+            channelSelect.focus();
+        } else {
+            document.getElementById('manual-light-channel').focus();
+        }
+        return;
+    }
+
+    manualModuleSelection = {
+        addr: Number(address),
+        devcode: Number(deviceId),
+        channel: channel || '',
+    };
+    // If the catalog already lists this module, prefer the catalog entry.
+    const key = moduleSelectValue(manualModuleSelection);
+    if (listCachedModules().some((module) => moduleSelectValue(module) === key)) {
+        manualModuleSelection = null;
+    }
+
+    populateModuleSelect(address, deviceId);
+    syncChannelFieldForDevice(deviceId, channel || '', address);
+    syncModuleHint();
+    setLightManualModalOpen(false);
+}
+
+function readManualChannelValue() {
+    const select = document.getElementById('manual-light-channel-select');
+    const input = document.getElementById('manual-light-channel');
+    if (select && !select.hidden) {
+        return select.value.trim();
+    }
+    return input ? input.value.trim() : '';
+}
+
+function syncManualChannelField(deviceId, currentValue = '') {
+    const select = document.getElementById('manual-light-channel-select');
+    const selectLabel = document.getElementById('manual-light-channel-select-label');
+    const input = document.getElementById('manual-light-channel');
+    const inputLabel = document.getElementById('manual-light-channel-label');
+    if (!select || !input) {
+        return;
+    }
+    const options = channelOptionsForDevice(deviceId);
+
+    if (!options) {
+        select.hidden = true;
+        if (selectLabel) {
+            selectLabel.hidden = true;
+        }
+        input.hidden = false;
+        if (inputLabel) {
+            inputLabel.hidden = false;
+        }
+        input.value = currentValue || '';
+        return;
+    }
+
+    select.innerHTML = '';
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = 'Select channel…';
+    select.appendChild(blank);
+    options.forEach((item) => {
+        const option = document.createElement('option');
+        option.value = item.value;
+        option.textContent = item.label;
+        select.appendChild(option);
+    });
+    const matched = options.find((item) => channelValuesMatch(item.value, currentValue));
+    select.value = matched ? matched.value : '';
+    select.hidden = false;
+    if (selectLabel) {
+        selectLabel.hidden = false;
+    }
+    input.hidden = true;
+    if (inputLabel) {
+        inputLabel.hidden = true;
+    }
+}
+
 function closeLightEditor() {
+    setLightManualModalOpen(false);
     closeEditor('lighteditmenu');
     editingLight = null;
+    manualModuleSelection = null;
 }
 
 function ensureIconPicker() {

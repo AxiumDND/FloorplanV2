@@ -63,3 +63,39 @@ test('cache helpers store catalog for shared consumers', async () => {
     clearCachedCatalog();
     assert.strictEqual(listCachedCircuits({ deviceCode: 17 }).length, 0);
 });
+
+test('listModules and module select values round-trip addr|devcode', async () => {
+    const {
+        parseNamesFile,
+        listModules,
+        moduleSelectValue,
+        parseModuleSelectValue,
+    } = await load();
+    const modules = listModules(parseNamesFile(SAMPLE));
+    assert.strictEqual(modules.length, 2);
+    assert.deepStrictEqual(
+        modules.map((module) => moduleSelectValue(module)),
+        ['1|12', '3|17']
+    );
+    assert.deepStrictEqual(parseModuleSelectValue('3|17'), { addr: 3, devcode: 17 });
+    assert.strictEqual(parseModuleSelectValue('nope'), null);
+});
+
+test('useDemoNamesCatalog installs modules for demo light addresses', async () => {
+    const {
+        useDemoNamesCatalog,
+        listCachedModules,
+        listCachedCircuits,
+        clearCachedCatalog,
+        moduleSelectValue,
+    } = await load();
+    clearCachedCatalog();
+    useDemoNamesCatalog();
+    const modules = listCachedModules();
+    assert.ok(modules.some((module) => moduleSelectValue(module) === '1|12'));
+    assert.ok(modules.some((module) => moduleSelectValue(module) === '2|12'));
+    assert.ok(modules.some((module) => moduleSelectValue(module) === '3|15'));
+    assert.ok(listCachedCircuits({ addr: 1, deviceCode: 12 }).length >= 8);
+    assert.ok(listCachedCircuits({ addr: 3, deviceCode: 15 }).some((c) => c.family === 'DMX'));
+    clearCachedCatalog();
+});
