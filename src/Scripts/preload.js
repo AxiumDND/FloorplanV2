@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('myAPI', {
         ipcRenderer.invoke('saveGeneralSettings', ip, username, password, connectionType, clearPassword),
     getConnectionStatus: () => ipcRenderer.invoke('getConnectionStatus'),
     reconnect: () => ipcRenderer.invoke('reconnect'),
+    testConnection: (ip, username, password, connectionType) =>
+        ipcRenderer.invoke('testConnection', ip, username, password, connectionType),
     saveLight: (light) => ipcRenderer.invoke('saveLight', light),
     saveSceneButton: (button) => ipcRenderer.invoke('saveSceneButton', button),
     savePageButton: (button) => ipcRenderer.invoke('savePageButton', button),

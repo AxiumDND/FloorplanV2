@@ -254,3 +254,56 @@ test('TCP: onTraffic logs redacted TX login and RX gateway messages', async () =
     gateway.server.close();
     gateway.server.closeAllConnections?.();
 });
+
+test('connectAndWait: HTTP success requires USERERR ok plus a clear !OK;', async () => {
+    const gateway = await httpGateway();
+    const { connection, traffic } = tracker();
+    const status = await connection.connectAndWait({
+        type: 'http',
+        host: '127.0.0.1',
+        httpPort: gateway.port,
+        username: USER,
+        password: PASS,
+    });
+
+    assert.strictEqual(status.state, 'connected');
+    assert.strictEqual(status.user, USER);
+    const rx = traffic.find((entry) => entry.direction === 'rx');
+    assert.ok(rx);
+    assert.match(rx.text, /!USERERR,[^,]+,0;/);
+    assert.match(rx.text, /!OK;/);
+
+    connection.disconnect();
+    gateway.server.close();
+    gateway.server.closeAllConnections?.();
+});
+
+test('connectAndWait: HTTP wrong password resolves login-failed (USERERR alone is not success)', async () => {
+    const gateway = await httpGateway();
+    const { connection, traffic } = tracker();
+    const status = await connection.connectAndWait({
+        type: 'http',
+        host: '127.0.0.1',
+        httpPort: gateway.port,
+        username: USER,
+        password: 'nope',
+    });
+
+    assert.strictEqual(status.state, 'login-failed');
+    const rx = traffic.find((entry) => entry.direction === 'rx');
+    assert.ok(rx);
+    assert.match(rx.text, /!USERERR,[^,]+,1;/);
+    assert.ok(!/!USERERR,[^,]+,0;/.test(rx.text));
+
+    connection.disconnect();
+    gateway.server.close();
+    gateway.server.closeAllConnections?.();
+});
+
+test('connectAndWait: missing IP resolves as error', async () => {
+    const { connection } = tracker();
+    const status = await connection.connectAndWait({ type: 'http', host: '', username: USER, password: PASS });
+    assert.strictEqual(status.state, 'error');
+    assert.match(status.message, /IP address/i);
+    connection.disconnect();
+});

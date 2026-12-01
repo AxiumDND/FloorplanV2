@@ -62,6 +62,8 @@ function redactCredentials(text) {
         .replace(/!OK,USER,([^,]*),([^;]*);/gi, '!OK,USER,$1,***;');
 }
 
+const TERMINAL_STATES = new Set(['connected', 'login-failed', 'error']);
+
 function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, onTraffic = () => {}, log = () => {} } = {}) {
     let settings = null;
     let socket = null;
@@ -71,6 +73,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
     let readyTimer = null;
     let generation = 0;
     let status = { state: 'disconnected', type: 'http', host: '', user: '', message: '' };
+    let statusWaiter = null;
 
     function emitTraffic(direction, text) {
         onTraffic({
@@ -90,6 +93,15 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
         return true;
     }
 
+    function settleWaiter(nextStatus) {
+        if (!statusWaiter || !TERMINAL_STATES.has(nextStatus.state)) {
+            return;
+        }
+        const resolve = statusWaiter;
+        statusWaiter = null;
+        resolve({ ...nextStatus });
+    }
+
     function setStatus(state, extra = {}) {
         status = {
             state,
@@ -99,7 +111,9 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
             message: '',
             ...extra,
         };
-        onStatus({ ...status });
+        const snapshot = { ...status };
+        onStatus(snapshot);
+        settleWaiter(snapshot);
     }
 
     function clearTimers() {
@@ -371,7 +385,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
         };
 
         if (!settings.host) {
-            setStatus('disconnected', { message: 'No IP address set.' });
+            setStatus('error', { message: 'No IP address set.' });
             return;
         }
         const problem = validateSettings(settings);
@@ -387,7 +401,56 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
         }
     }
 
+    // Same connect path as live traffic; resolves on connected / login-failed / error.
+    function connectAndWait(next, timeoutMs = CONNECT_TIMEOUT_MS + 2500) {
+        return new Promise((resolve) => {
+            if (statusWaiter) {
+                const previous = statusWaiter;
+                statusWaiter = null;
+                previous({
+                    state: 'error',
+                    type: status.type,
+                    host: status.host,
+                    user: '',
+                    message: 'Connection test superseded.',
+                });
+            }
+
+            const timer = setTimeout(() => {
+                if (!statusWaiter) {
+                    return;
+                }
+                statusWaiter = null;
+                resolve({
+                    state: 'error',
+                    type: settings ? settings.type : 'http',
+                    host: settings ? settings.host : '',
+                    user: '',
+                    message: 'Connection timed out.',
+                });
+            }, timeoutMs);
+
+            statusWaiter = (nextStatus) => {
+                clearTimeout(timer);
+                resolve(nextStatus);
+            };
+
+            connect(next);
+        });
+    }
+
     function disconnect() {
+        if (statusWaiter) {
+            const resolve = statusWaiter;
+            statusWaiter = null;
+            resolve({
+                state: 'error',
+                type: status.type,
+                host: status.host,
+                user: '',
+                message: 'Connection closed.',
+            });
+        }
         teardown();
         setStatus('disconnected');
     }
@@ -407,6 +470,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
 
     return {
         connect,
+        connectAndWait,
         disconnect,
         send,
         getStatus: () => ({ ...status }),

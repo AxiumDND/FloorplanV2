@@ -172,6 +172,49 @@ async function connectFromSettings() {
     return connection.getStatus();
 }
 
+// Probe with the form values over the live gateway path (same TX/RX as normal traffic).
+// Blank password keeps the saved one when the username still matches.
+async function testConnection(ip, username, password, connectionType, options = {}) {
+    const host = String(ip || '').trim();
+    const user = String(username || '');
+    let resolvedPassword = String(password || '');
+
+    if (!resolvedPassword && user) {
+        try {
+            const saved = getStore().getConnectionSettings();
+            if (saved.username === user) {
+                resolvedPassword = saved.password || '';
+            }
+        } catch (error) {
+            if (error.code !== SECRET_ERROR) {
+                throw error;
+            }
+            connectionProblem = {
+                state: 'error',
+                type: connectionType === 'tcp' ? 'tcp' : 'http',
+                host,
+                message: error.message,
+            };
+            onConnectionStatus(connectionProblem);
+            return { ok: false, status: connectionProblem };
+        }
+    }
+
+    connectionProblem = null;
+    const status = await connection.connectAndWait({
+        type: connectionType,
+        host,
+        username: user,
+        password: resolvedPassword,
+        httpPort: options.httpPort,
+        tcpPort: options.tcpPort,
+    });
+    if (status.state !== 'connected') {
+        connectionProblem = status.state === 'disconnected' ? null : { ...status };
+    }
+    return { ok: status.state === 'connected', status };
+}
+
 function sendCommand(command) {
     return connection.send(command);
 }
@@ -330,6 +373,7 @@ module.exports = {
     getSettings,
     getProjectInfo,
     connectFromSettings,
+    testConnection,
     getConnectionStatus,
     sendCommand,
     saveFloorSettings,

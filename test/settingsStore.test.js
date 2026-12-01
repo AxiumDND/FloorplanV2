@@ -309,3 +309,51 @@ test('first-run demo floor images copy from assets/demo when missing', withDir((
     const again = main.seedDemoFloorImages(demoDir);
     assert.deepStrictEqual(again, []);
 }));
+
+test('testConnection reuses a saved password and reports ok from a clear !OK;', withDir(async (dir) => {
+    const http = require('http');
+    const user = 'lab';
+    const pass = 'secret';
+    const requests = [];
+    const server = http.createServer((req, res) => {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+            requests.push(body);
+            let out = '';
+            for (const command of body.match(/[$?][^;]*;/g) || []) {
+                const parts = command.slice(1, -1).split(',');
+                const id = parts[0].toUpperCase();
+                if (id === 'USER' && parts.length === 3) {
+                    out += `!OK,USER,${parts[1]},***;\r\n`;
+                    out += `!USERERR,${parts[1]},${parts[1] === user && parts[2] === pass ? 0 : 1};\r\n`;
+                } else if (id === 'OK') {
+                    out += '!OK;\r\n';
+                }
+            }
+            res.end(out);
+        });
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+
+    main.setDataDir(dir);
+    main.setSecretStore(fakeSecrets());
+    main.setConnectionStatusHandler(() => {});
+    const store = createSettingsStore({ dir, secrets: fakeSecrets() });
+    store.load();
+    store.saveGeneral('127.0.0.1', user, pass, 'http', false);
+
+    try {
+        const result = await main.testConnection('127.0.0.1', user, '', 'http', { httpPort: port });
+        assert.strictEqual(result.ok, true);
+        assert.strictEqual(result.status.state, 'connected');
+        assert.strictEqual(result.status.user, user);
+        assert.ok(requests.some((body) => body === `$USER,${user},${pass};$OK;`));
+    } finally {
+        main.setConnectionStatusHandler(() => {});
+        main.setSecretStore(null);
+        await new Promise((resolve) => server.close(resolve));
+        server.closeAllConnections?.();
+    }
+}));
