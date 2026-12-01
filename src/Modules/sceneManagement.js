@@ -193,6 +193,37 @@ function resyncSceneButtons() {
     }
 }
 
+/**
+ * Load (or clear) the Area/Scene catalog for the current project chrome.
+ * Open/New can finish gateway connect while the renderer still has demoMode=true,
+ * so the connect edge never loads Info levels — call this after applySessionView.
+ * Info levels only needs host/credentials (not a live gateway session).
+ */
+export function refreshSceneCatalogForProject() {
+    if (isDemoMode()) {
+        useDemoSceneCatalog();
+        invalidateAreaOptions();
+        return Promise.resolve({ ok: true, source: 'demo' });
+    }
+    return ensureNpuSceneCatalog()
+        .then((result) => {
+            invalidateAreaOptions();
+            if (editingButton) {
+                syncSceneEditorFields(editingButton);
+            }
+            document.querySelectorAll('.scene-button').forEach((button) => refreshSceneDisplay(button));
+            return result;
+        })
+        .catch((error) => {
+            invalidateAreaOptions();
+            return {
+                ok: false,
+                error: error.message || String(error),
+                source: getCatalogSource(),
+            };
+        });
+}
+
 export function bindSceneFeedback() {
     document.addEventListener('tcp-message', (event) => {
         applySceneReport(parseSceneMessage(event.detail));
@@ -217,11 +248,8 @@ export function bindSceneFeedback() {
         // Seed / re-seed active state over the control path (HTTP when preferred).
         if (connected && !wasConnected) {
             resyncSceneButtons();
-            // Vol 3 Info levels catalog — same Area/Scene numeric ids as !SCNSTATE matching.
-            ensureNpuSceneCatalog().then(() => {
-                invalidateAreaOptions();
-                document.querySelectorAll('.scene-button').forEach((button) => refreshSceneDisplay(button));
-            });
+            // Vol 3 Info levels — same Area/Scene numeric ids as !SCNSTATE matching.
+            refreshSceneCatalogForProject();
         }
         const listening = status.liveEvents === 'listening';
         if (listening && !wasListening) {
@@ -776,16 +804,16 @@ function openSceneEditor(button) {
 
     if (!isDemoMode()) {
         // Prefer live Info levels; rebuild Area/Scene picks when the catalog arrives.
-        ensureNpuSceneCatalog().then((result) => {
+        refreshSceneCatalogForProject().then((result) => {
             if (!editingButton || editingButton !== button) {
                 return;
             }
             if (result && result.ok) {
-                invalidateAreaOptions();
-                syncSceneEditorFields(button);
-            } else if (getCatalogSource() === 'empty') {
+                return;
+            }
+            if (getCatalogSource() === 'empty') {
                 const err = document.getElementById('edit-scene-error');
-                if (err && !err.textContent) {
+                if (err) {
                     err.textContent = (result && result.error)
                         || 'NPU scene catalog unavailable — connect to load areas/scenes.';
                 }
