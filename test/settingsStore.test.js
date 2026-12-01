@@ -63,6 +63,13 @@ test('a first launch writes a default settings.json', withDir((dir) => {
     assert.ok(view.lights.length >= 10);
     assert.ok(view.lights.some((light) => light.floor === 1));
     assert.ok(view.lights.some((light) => light.floor === 2));
+    const masterCoffer = view.lights.find((light) => light.name === 'Master coffer');
+    assert.ok(masterCoffer);
+    assert.strictEqual(masterCoffer.floor, 2);
+    assert.strictEqual(masterCoffer.icon, 'coffer');
+    assert.strictEqual(masterCoffer.circuit, 'rgbw');
+    assert.strictEqual(masterCoffer.deviceId, '15');
+    assert.strictEqual(masterCoffer.channel, 'dmx1');
     assert.ok(view.scenes.length >= 1);
     assert.ok(view.pages.length >= 2);
     assert.equal(view.connection.host, '10.2.5.103');
