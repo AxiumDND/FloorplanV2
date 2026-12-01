@@ -13,6 +13,7 @@ const {
     clearNpuDebugLog,
     getSettings,
     connectFromSettings,
+    testConnection,
     getConnectionStatus,
     sendCommand,
     saveFloorSettings,
@@ -246,6 +247,9 @@ function registerIpc() {
     );
     handle('getConnectionStatus', () => getConnectionStatus());
     handle('reconnect', () => connectFromSettings());
+    handle('testConnection', (ip, username, password, connectionType) =>
+        testConnection(ip, username, password, connectionType)
+    );
     handle('saveLight', (light) => saveLight(light));
     handle('saveSceneButton', (button) => saveSceneButton(button));
     handle('savePageButton', (button) => savePageButton(button));

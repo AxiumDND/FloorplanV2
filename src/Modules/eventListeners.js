@@ -107,6 +107,40 @@ export function addEventListeners() {
         populateSettingsForm(result.data);
     });
 
+    document.getElementById('test-connection-btn').addEventListener('click', async () => {
+        const button = document.getElementById('test-connection-btn');
+        const connectionType = document.getElementById('connection-type').value;
+        const ip = document.getElementById('ip-address').value.trim();
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+
+        button.disabled = true;
+        button.dataset.result = 'pending';
+        button.textContent = 'Testing…';
+        showConnectionStatus({
+            state: 'connecting',
+            type: connectionType,
+            host: ip,
+            message: '',
+        });
+
+        const result = await window.myAPI.testConnection(ip, username, password, connectionType);
+        button.disabled = false;
+
+        if (!result.success) {
+            button.dataset.result = 'fail';
+            button.textContent = 'Test connection';
+            showConnectionStatus({ state: 'error', type: connectionType, host: ip, message: result.error });
+            return;
+        }
+
+        const payload = result.data || {};
+        const status = payload.status || { state: 'error', message: 'No response from connection test.' };
+        button.dataset.result = payload.ok ? 'ok' : 'fail';
+        button.textContent = 'Test connection';
+        showConnectionStatus(status);
+    });
+
     document.getElementById('number-of-Floors').addEventListener('change', (event) => {
         const numFloors = parseInt(event.target.value, 10);
         updateFloorNameInputs(numFloors);

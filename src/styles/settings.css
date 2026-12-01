@@ -251,6 +251,43 @@
   margin-bottom: 0;
 }
 
+.connection-test-row {
+  margin: 0 0 12px;
+}
+
+.settings-test-btn {
+  flex: 0 1 auto;
+  min-width: 140px;
+  font-weight: 600;
+}
+
+.settings-test-btn[data-result="pending"] {
+  opacity: 0.85;
+  cursor: wait;
+}
+
+.settings-test-btn[data-result="ok"] {
+  background: rgba(60, 207, 110, 0.22);
+  border-color: rgba(60, 207, 110, 0.65);
+  color: #8dffb3;
+}
+
+.settings-test-btn[data-result="ok"]:hover {
+  background: rgba(60, 207, 110, 0.3);
+  border-color: rgba(60, 207, 110, 0.8);
+}
+
+.settings-test-btn[data-result="fail"] {
+  background: rgba(255, 77, 77, 0.2);
+  border-color: rgba(255, 77, 77, 0.65);
+  color: #ffb0b0;
+}
+
+.settings-test-btn[data-result="fail"]:hover {
+  background: rgba(255, 77, 77, 0.28);
+  border-color: rgba(255, 77, 77, 0.8);
+}
+
 .connection-status-text {
   width: 100%;
   min-height: 1.2em;
