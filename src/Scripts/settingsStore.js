@@ -94,7 +94,13 @@ function normalizeLightIcon(value) {
 
 function normalizeCircuit(value) {
     const text = String(value || '').trim().toLowerCase();
-    return text === 'rgb' || text === 'rgbw' || text === 'colour' || text === 'color' ? 'rgb' : 'dim';
+    if (text === 'rgbw') {
+        return 'rgbw';
+    }
+    if (text === 'rgb' || text === 'colour' || text === 'color') {
+        return 'rgb';
+    }
+    return 'dim';
 }
 
 function normalizeLight(light) {

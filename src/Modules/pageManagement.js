@@ -3,6 +3,7 @@ import { getCurrentFloor, getFloorNames, getFloorStage, goToFloor } from './floo
 import { describeTarget, targetPage } from './pageButton.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import { nextFreePlanPosition } from './planPlacement.js';
+import { requirePlanUnlockedToAdd } from './planUnlock.js';
 
 let editingButton = null;
 
@@ -24,6 +25,10 @@ export function initializePageButtons(settingsData) {
 }
 
 export async function addPageButtonToCurrentFloor() {
+    if (!requirePlanUnlockedToAdd()) {
+        return;
+    }
+
     const floor = getCurrentFloor();
     const stage = getFloorStage(floor);
     if (!stage) {
@@ -40,14 +45,11 @@ export async function addPageButtonToCurrentFloor() {
         name: 'New Page',
         target: '0',
     });
-    const unlocked = document.body.dataset.lightsLocked === 'false';
-    element.classList.toggle('locked', !unlocked);
+    element.classList.toggle('locked', false);
     stage.appendChild(element);
     attachPageInteractions(element);
     await persistPage(element);
-    if (unlocked) {
-        openPageEditor(element);
-    }
+    openPageEditor(element);
 }
 
 // Floor names or the number of floors may have changed in settings.

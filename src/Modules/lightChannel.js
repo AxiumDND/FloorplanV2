@@ -1,24 +1,39 @@
 // A light on the plan is one lighting channel of the connected eDIN+ system.
-// It is identified by the three values the gateway Channel API uses: <addr>,<devcode>,<chan-num>
-// (light.module = MBus address, light.deviceId = module device code, light.channel = channel number).
+// It is identified by the three values the gateway Channel / DALI / DMX APIs use:
+// <addr>,<devcode>,<chan-or-dali-or-zone>
+// (light.module = MBus address, light.deviceId = module device code,
+//  light.channel = channel number, daliN, or Extra DMX zone dmxN).
 //
-// Only documented gateway messages are used (docs/gateway-interface.md 7.2/7.3, vol 2 chapters 3 and 6):
-//   $CHANFADE,<addr>,<devcode>,<chan-num>,<level>,<fadetime(ms)>;   set level (0-255)
-//   ?CHANLEVELX,<addr>,<devcode>,<chan-num>;                         query live level
-//   !CHANLEVELX / !CHANLEVEL,<addr>,<devcode>,<chan-num>,<level>,<power>,<wattage>;  level reply
-//   !CHANFADE,<addr>,<devcode>,<chan-num>,<level>,<fadetime(ms)>;    output event ($EVTOUT,1;)
-//   !CHANSTOP,<addr>,<devcode>,<chan-num>;                           output event ($EVTOUT,1;)
-//   !CHANERR,<addr>,<devcode>,<chan-num>,<status-code>;              channel health
+// Documented gateway messages (docs/gateway-interface.md 7.2/7.3/7.5, vol 2 chapters 3 and 6):
+//   $CHANFADE / $DALIFADE / $DMXFADE,<addr>,<devcode>,<n>,<level>,<fadetime(ms)>;
+//   $CHANRGBCOLRFADE / $DMXRGBCOLRFADE,<addr>,<devcode>,<n>,#<wrgb>,<fadetime(ms)>;
+//   ?CHANLEVELX / ?DALILEVELX / ?DMXLEVELX,<addr>,<devcode>,<n>;
+//   ?CHANRGB / ?DMXRGB,<addr>,<devcode>,<n>;
+//   !CHAN* / !DALI* / !DMX* level, stop, err, and colour events
 
 export const MAX_LEVEL = 255;
 export const DEFAULT_FADE_MS = 500;
 export const ENABLE_OUTPUT_EVENTS = '$EVTOUT,1;';
+export const DIN_INT_DEVICE_CODE = 15;
+export const UBC_DEVICE_CODES = Object.freeze([17, 145]);
+export const UBC_IO_CHANNEL_COUNT = 4;
+export const UBC_DALI_CHANNEL_COUNT = 64;
 
 const LIMITS = {
     addr: [1, 511],
     devcode: [1, 255],
     chan: [1, 999],
 };
+
+// Ordinary CHAN channel counts for common output modules (edit dropdown).
+const DEVICE_CHAN_COUNTS = Object.freeze({
+    12: 8, // DIN-02-08
+    13: 4, // DIN-03-04-TE
+    14: 4, // DIN-03-04
+    16: 4, // DIN-RP-05-04
+    18: 8, // DIN-DBM-00-08
+    144: 4, // DIN-RP-05-04 mains sync
+});
 
 function parseBounded(value, [min, max]) {
     const text = String(value ?? '').trim();
@@ -29,15 +44,104 @@ function parseBounded(value, [min, max]) {
     return number >= min && number <= max ? number : null;
 }
 
-// Returns { addr, devcode, chan } or null when the light is not tied to a valid channel yet.
+export function isUbcDevice(deviceId) {
+    const code = parseBounded(deviceId, LIMITS.devcode);
+    return code !== null && UBC_DEVICE_CODES.includes(code);
+}
+
+function isPrefixedSlot(value) {
+    const text = String(value ?? '').trim().toLowerCase();
+    return text.startsWith('dmx') || text.startsWith('dali');
+}
+
+// Extra DMX zones on DIN-INT are stored as dmx1…dmx6 → DMX zone-num 1–6 (docs 7.2 / 7.5).
+// UBC Mode DALI channels are stored as dali1…dali64 → DALI dali-num (docs 7.1 / 7.2).
+// Plain digits are CHAN channels (IO / dimmer channels, or free-text on other devices).
+export function parseChannelField(value) {
+    const text = String(value ?? '').trim().toLowerCase();
+    const dmx = text.match(/^dmx([1-6])$/);
+    if (dmx) {
+        const index = Number(dmx[1]);
+        return {
+            family: 'DMX',
+            chan: index,
+            label: `Extra DMX zone ${index}`,
+        };
+    }
+    const dali = text.match(/^dali([1-9]\d{0,2})$/);
+    if (dali) {
+        const index = Number(dali[1]);
+        if (index < 1 || index > LIMITS.chan[1]) {
+            return null;
+        }
+        return {
+            family: 'DALI',
+            chan: index,
+            label: `DALI channel ${index}`,
+        };
+    }
+    const chan = parseBounded(text, LIMITS.chan);
+    if (chan === null) {
+        return null;
+    }
+    return { family: 'CHAN', chan, label: `Channel ${chan}` };
+}
+
+export function commandFamily(light) {
+    const parsed = parseChannelField(light && light.channel);
+    return parsed ? parsed.family : 'CHAN';
+}
+
+export function usesDmxProtocol(light) {
+    return commandFamily(light) === 'DMX';
+}
+
+export function usesDaliProtocol(light) {
+    return commandFamily(light) === 'DALI';
+}
+
+function fadeMessageName(family) {
+    if (family === 'DMX') {
+        return 'DMXFADE';
+    }
+    if (family === 'DALI') {
+        return 'DALIFADE';
+    }
+    return 'CHANFADE';
+}
+
+function levelQueryName(family) {
+    if (family === 'DMX') {
+        return 'DMXLEVELX';
+    }
+    if (family === 'DALI') {
+        return 'DALILEVELX';
+    }
+    return 'CHANLEVELX';
+}
+
+function familyFromMessageName(name) {
+    if (name.startsWith('DALI')) {
+        return 'DALI';
+    }
+    if (name.startsWith('DMX')) {
+        return 'DMX';
+    }
+    if (name.startsWith('CHAN')) {
+        return 'CHAN';
+    }
+    return null;
+}
+
+// Returns { addr, devcode, chan, family } or null when the light is not tied to a valid channel yet.
 export function channelAddress(light) {
     const addr = parseBounded(light && light.module, LIMITS.addr);
     const devcode = parseBounded(light && light.deviceId, LIMITS.devcode);
-    const chan = parseBounded(light && light.channel, LIMITS.chan);
-    if (addr === null || devcode === null || chan === null) {
+    const parsed = parseChannelField(light && light.channel);
+    if (addr === null || devcode === null || !parsed) {
         return null;
     }
-    return { addr, devcode, chan };
+    return { addr, devcode, chan: parsed.chan, family: parsed.family };
 }
 
 export function describeChannel(light) {
@@ -45,23 +149,43 @@ export function describeChannel(light) {
     if (!address) {
         return 'No channel assigned';
     }
-    return `Address ${String(address.addr).padStart(3, '0')} / Device ${address.devcode} / Channel ${address.chan}`;
+    const parsed = parseChannelField(light && light.channel);
+    const slot = parsed ? parsed.label : `Channel ${address.chan}`;
+    return `Address ${String(address.addr).padStart(3, '0')} / Device ${address.devcode} / ${slot}`;
 }
 
 export function levelQuery(light) {
     const address = channelAddress(light);
-    return address ? `?CHANLEVELX,${address.addr},${address.devcode},${address.chan};` : null;
+    if (!address) {
+        return null;
+    }
+    return `?${levelQueryName(address.family)},${address.addr},${address.devcode},${address.chan};`;
 }
 
-// Colour-only status query for RGB / RGBW channels (docs 7.5.3).
+// Colour-only status query for RGB / RGBW channels (docs 7.5.3). Addressable DALI uses level only.
 export function colourQuery(light) {
     const address = channelAddress(light);
-    return address ? `?CHANRGB,${address.addr},${address.devcode},${address.chan};` : null;
+    if (!address || address.family === 'DALI') {
+        return null;
+    }
+    const prefix = address.family === 'DMX' ? 'DMXRGB' : 'CHANRGB';
+    return `?${prefix},${address.addr},${address.devcode},${address.chan};`;
 }
 
 export function normalizeCircuit(value) {
     const text = String(value || '').trim().toLowerCase();
-    return text === 'rgb' || text === 'rgbw' || text === 'colour' || text === 'color' ? 'rgb' : 'dim';
+    if (text === 'rgbw') {
+        return 'rgbw';
+    }
+    if (text === 'rgb' || text === 'colour' || text === 'color') {
+        return 'rgb';
+    }
+    return 'dim';
+}
+
+export function isColourCircuit(value) {
+    const kind = normalizeCircuit(value);
+    return kind === 'rgb' || kind === 'rgbw';
 }
 
 // Accepts #RRGGBB or #WWRRGGBB (white + RGB). Returns { hex, r, g, b, w } or null.
@@ -79,6 +203,23 @@ export function parseWrgb(value) {
     const g = Number.parseInt(rgb.slice(2, 4), 16);
     const b = Number.parseInt(rgb.slice(4, 6), 16);
     return { hex: `#${digits}`, r, g, b, w };
+}
+
+function toHexByte(n) {
+    return clampLevel(n).toString(16).padStart(2, '0').toUpperCase();
+}
+
+// Build the wrgb token the gateway expects for the circuit type.
+export function formatWrgb(circuit, colour, { white } = {}) {
+    const parsed = parseWrgb(colour) || { r: 255, g: 106, b: 0, w: 0 };
+    const r = toHexByte(parsed.r);
+    const g = toHexByte(parsed.g);
+    const b = toHexByte(parsed.b);
+    if (normalizeCircuit(circuit) === 'rgbw') {
+        const w = toHexByte(white !== undefined ? white : parsed.w);
+        return `#${w}${r}${g}${b}`;
+    }
+    return `#${r}${g}${b}`;
 }
 
 // Preview colour for the plan icon: blend optional white channel into RGB, then scale by level.
@@ -111,7 +252,22 @@ export function fadeCommand(light, level, fadeMs = DEFAULT_FADE_MS) {
         return null;
     }
     const fade = Math.max(0, Math.round(Number(fadeMs) || 0));
-    return `$CHANFADE,${address.addr},${address.devcode},${address.chan},${clampLevel(level)},${fade};`;
+    return `$${fadeMessageName(address.family)},${address.addr},${address.devcode},${address.chan},${clampLevel(level)},${fade};`;
+}
+
+export function colourFadeCommand(light, colour, fadeMs = DEFAULT_FADE_MS) {
+    const address = channelAddress(light);
+    // Colour fade exists for CHAN / DMX only (docs 7.5.1); addressable DALI is level-only.
+    if (!address || address.family === 'DALI' || !isColourCircuit(light && light.circuit)) {
+        return null;
+    }
+    const wrgb = formatWrgb(light.circuit, colour);
+    if (!parseWrgb(wrgb)) {
+        return null;
+    }
+    const fade = Math.max(0, Math.round(Number(fadeMs) || 0));
+    const name = address.family === 'DMX' ? 'DMXRGBCOLRFADE' : 'CHANRGBCOLRFADE';
+    return `$${name},${address.addr},${address.devcode},${address.chan},${wrgb},${fade};`;
 }
 
 export function levelToPercent(level) {
@@ -126,7 +282,12 @@ export function percentToLevel(percent) {
 export function reportMatchesLight(light, report) {
     const address = channelAddress(light);
     return Boolean(
-        address && report && address.addr === report.addr && address.devcode === report.devcode && address.chan === report.chan
+        address
+        && report
+        && address.addr === report.addr
+        && address.devcode === report.devcode
+        && address.chan === report.chan
+        && (!report.family || address.family === report.family)
     );
 }
 
@@ -136,7 +297,7 @@ function numbers(parts) {
 }
 
 // Turns a gateway message into a channel report, or null for anything that is not about a channel.
-// Reports: level / stopped / status / colour, plus addr/devcode/chan.
+// Reports: level / stopped / status / colour, plus addr/devcode/chan/family.
 export function parseChannelMessage(message) {
     const text = String(message || '').trim();
     if (!text.startsWith('!')) {
@@ -144,30 +305,45 @@ export function parseChannelMessage(message) {
     }
     const [id, ...rest] = text.replace(/;$/, '').slice(1).split(',');
     const name = id.toUpperCase();
+    const family = familyFromMessageName(name);
 
-    if (name === 'CHANLEVELX' || name === 'CHANLEVEL' || name === 'CHANFADE') {
+    if (
+        name === 'CHANLEVELX'
+        || name === 'CHANLEVEL'
+        || name === 'CHANFADE'
+        || name === 'DALILEVELX'
+        || name === 'DALILEVEL'
+        || name === 'DALIFADE'
+        || name === 'DMXLEVELX'
+        || name === 'DMXLEVEL'
+        || name === 'DMXFADE'
+    ) {
         const values = numbers(rest.slice(0, 4));
         if (!values || values.length < 4) {
             return null;
         }
         const [addr, devcode, chan, level] = values;
-        return { type: 'level', addr, devcode, chan, level: clampLevel(level) };
+        return { type: 'level', family, addr, devcode, chan, level: clampLevel(level) };
     }
-    if (name === 'CHANSTOP') {
+    if (name === 'CHANSTOP' || name === 'DALISTOP' || name === 'DMXSTOP') {
         const values = numbers(rest.slice(0, 3));
         if (!values || values.length < 3) {
             return null;
         }
         const [addr, devcode, chan] = values;
-        return { type: 'stopped', addr, devcode, chan };
+        return { type: 'stopped', family, addr, devcode, chan };
     }
-    if (name === 'CHANERR') {
+    if (name === 'CHANERR' || name === 'DALIERR' || name === 'DMXERR') {
+        // Fixture-form !DALIERR,…,Fxx,… is advanced health; ignore here (not a Mode channel number).
+        if (name === 'DALIERR' && rest[2] && !/^\d+$/.test(String(rest[2]).trim())) {
+            return null;
+        }
         const values = numbers(rest.slice(0, 4));
         if (!values || values.length < 4) {
             return null;
         }
         const [addr, devcode, chan, status] = values;
-        return { type: 'status', addr, devcode, chan, status };
+        return { type: 'status', family, addr, devcode, chan, status };
     }
     if (name === 'CHANRGBCOLR' || name === 'CHANRGBPLAY' || name === 'DMXRGBCOLR' || name === 'DMXRGBPLAY') {
         const values = numbers(rest.slice(0, 3));
@@ -179,7 +355,64 @@ export function parseChannelMessage(message) {
         if (!colour) {
             return null;
         }
-        return { type: 'colour', addr, devcode, chan, colour: colour.hex, playing: name.endsWith('PLAY') };
+        return { type: 'colour', family, addr, devcode, chan, colour: colour.hex, playing: name.endsWith('PLAY') };
     }
     return null;
+}
+
+function chanOnlyOptions(count) {
+    const options = [];
+    for (let i = 1; i <= count; i += 1) {
+        options.push({ value: String(i), label: `Channel ${i}` });
+    }
+    return options;
+}
+
+export function dinIntChannelOptions() {
+    const options = chanOnlyOptions(8);
+    for (let i = 1; i <= 6; i += 1) {
+        options.push({ value: `dmx${i}`, label: `Extra DMX zone ${i}` });
+    }
+    return options;
+}
+
+// UBC: 4 configurable I/O as CHAN + Mode DALI channels 1–64 (up to one universe of fixtures).
+export function ubcChannelOptions() {
+    const options = chanOnlyOptions(UBC_IO_CHANNEL_COUNT);
+    for (let i = 1; i <= UBC_DALI_CHANNEL_COUNT; i += 1) {
+        options.push({ value: `dali${i}`, label: `DALI channel ${i}` });
+    }
+    return options;
+}
+
+export function channelOptionsForDevice(deviceId) {
+    const code = parseBounded(deviceId, LIMITS.devcode);
+    if (code === DIN_INT_DEVICE_CODE) {
+        return dinIntChannelOptions();
+    }
+    if (code !== null && UBC_DEVICE_CODES.includes(code)) {
+        return ubcChannelOptions();
+    }
+    if (code !== null && DEVICE_CHAN_COUNTS[code]) {
+        return chanOnlyOptions(DEVICE_CHAN_COUNTS[code]);
+    }
+    return null;
+}
+
+export function channelSelectPrompt(deviceId) {
+    const code = parseBounded(deviceId, LIMITS.devcode);
+    if (code === DIN_INT_DEVICE_CODE) {
+        return 'Choose a Channel or Extra DMX zone for DIN-INT-00-08.';
+    }
+    if (code !== null && UBC_DEVICE_CODES.includes(code)) {
+        return 'Choose a Channel or DALI channel for DIN-UBC-01-05.';
+    }
+    if (code !== null && DEVICE_CHAN_COUNTS[code]) {
+        return `Choose a Channel (1–${DEVICE_CHAN_COUNTS[code]}) for this device.`;
+    }
+    return 'Choose a channel for this device.';
+}
+
+export function isDeviceSpecificChannelValue(value) {
+    return isPrefixedSlot(value);
 }

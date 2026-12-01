@@ -12,6 +12,7 @@ import {
 } from './sceneButton.js';
 import { findArea, findScene, listAreas, listScenesForArea } from './npuCatalog.js';
 import { nextFreePlanPosition } from './planPlacement.js';
+import { requirePlanUnlockedToAdd } from './planUnlock.js';
 import {
     clearSceneAreaBoxes,
     clampGroupAxisDelta,
@@ -41,6 +42,10 @@ export function initializeSceneButtons(settingsData) {
 }
 
 export async function addSceneButtonToCurrentFloor() {
+    if (!requirePlanUnlockedToAdd()) {
+        return;
+    }
+
     const floor = getCurrentFloor();
     const stage = getFloorStage(floor);
     if (!stage) {
@@ -59,15 +64,12 @@ export async function addSceneButtonToCurrentFloor() {
         area: '0',
         groupByArea: true,
     });
-    const unlocked = document.body.dataset.lightsLocked === 'false';
-    element.classList.toggle('locked', !unlocked);
+    element.classList.toggle('locked', false);
     stage.appendChild(element);
     attachSceneInteractions(element);
     syncSceneAreaBoxes();
     await persistScene(element);
-    if (unlocked) {
-        openSceneEditor(element);
-    }
+    openSceneEditor(element);
 }
 
 export function bindSceneEditor() {

@@ -266,6 +266,24 @@ function getConnectionStatus() {
     return connectionProblem ? { ...connectionProblem } : connection.getStatus();
 }
 
+// Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
+async function fetchNpuInfoNames(filters = {}) {
+    let settings;
+    try {
+        settings = getStore().getConnectionSettings();
+    } catch (error) {
+        if (error.code === SECRET_ERROR) {
+            throw new Error(error.message);
+        }
+        throw error;
+    }
+    if (!settings.host) {
+        throw new Error('No IP address set.');
+    }
+    const { fetchAndParseNames } = require('./npuInfoService');
+    return fetchAndParseNames(settings, filters || {});
+}
+
 async function saveGeneralSettings(ip, username, password, connectionType, clearPassword) {
     getStore().saveGeneral(ip, username, password, connectionType, clearPassword);
     if (!allowLiveNpu()) {
@@ -440,6 +458,7 @@ module.exports = {
     testConnection,
     getConnectionStatus,
     sendCommand,
+    fetchNpuInfoNames,
     saveFloorSettings,
     saveGeneralSettings,
     saveLight,

@@ -16,10 +16,14 @@ test('dim circuits are grey when off and yellow brighter with level', async () =
 });
 
 test('colour circuits show the live RGB/RGBW colour when on', async () => {
-    const { lightAppearance } = await load();
+    const { lightAppearance, isColourCircuit, defaultColourForCircuit } = await load();
     const off = lightAppearance({ circuit: 'rgb', level: 0, colour: '#00FF88' });
     assert.equal(off.fill, '#8b95a3');
     const on = lightAppearance({ circuit: 'rgb', level: 255, colour: '#00FF88' });
     assert.equal(on.fill, '#00ff88');
     assert.equal(on.circuit, 'rgb');
+    const rgbw = lightAppearance({ circuit: 'rgbw', level: 255, colour: '#80FF0000' });
+    assert.equal(rgbw.circuit, 'rgbw');
+    assert.ok(isColourCircuit('rgbw'));
+    assert.equal(defaultColourForCircuit('rgbw', '#FF0000'), '#00FF0000');
 });

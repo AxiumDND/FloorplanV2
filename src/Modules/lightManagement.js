@@ -11,9 +11,15 @@ import { defaultColourForCircuit, isColourCircuit, lightAppearance } from './lig
 import {
     ENABLE_OUTPUT_EVENTS,
     channelAddress,
+    channelOptionsForDevice,
+    channelSelectPrompt,
+    colourFadeCommand,
     colourQuery,
+    commandFamily,
     describeChannel,
     fadeCommand,
+    formatWrgb,
+    isDeviceSpecificChannelValue,
     levelQuery,
     levelToPercent,
     normalizeCircuit,
@@ -27,12 +33,49 @@ import {
     formatDeviceOption,
     isKnownDeviceCode,
 } from './deviceCodes.js';
+import { createColourWheel } from './lightColourWheel.js';
 import { nextFreePlanPosition } from './planPlacement.js';
+import {
+    circuitsToChannelOptions,
+    listCachedCircuits,
+    refreshNpuCircuitCatalog,
+    getCachedCatalog,
+} from './npuInfoNames.js';
+import { requirePlanUnlockedToAdd } from './planUnlock.js';
 
 let editingLight = null;
 let selectedIcon = 'general';
 const menuHideTimers = new WeakMap();
 const MENU_HIDE_DELAY_MS = 220;
+let namesRefreshInFlight = null;
+
+function resolveChannelOptions(deviceId, moduleAddr) {
+    const live = listCachedCircuits({
+        deviceCode: deviceId,
+        addr: moduleAddr || undefined,
+    });
+    if (live.length) {
+        return circuitsToChannelOptions(live, getCachedCatalog().areas);
+    }
+    // Same device anywhere on the bus (addr filter empty) before falling back to static lists.
+    const byDevice = listCachedCircuits({ deviceCode: deviceId });
+    if (byDevice.length) {
+        return circuitsToChannelOptions(byDevice, getCachedCatalog().areas);
+    }
+    return channelOptionsForDevice(deviceId);
+}
+
+async function ensureNpuNamesCatalog() {
+    if (namesRefreshInFlight) {
+        return namesRefreshInFlight;
+    }
+    namesRefreshInFlight = refreshNpuCircuitCatalog()
+        .catch((error) => ({ ok: false, error: error.message || String(error) }))
+        .finally(() => {
+            namesRefreshInFlight = null;
+        });
+    return namesRefreshInFlight;
+}
 
 export function clearLights() {
     document.querySelectorAll('.floor-pane .light').forEach((element) => element.remove());
@@ -52,6 +95,10 @@ export function initializeLights(settingsData) {
 }
 
 export async function addLightToCurrentFloor() {
+    if (!requirePlanUnlockedToAdd()) {
+        return;
+    }
+
     const floor = getCurrentFloor();
     const stage = getFloorStage(floor);
     if (!stage) {
@@ -75,17 +122,14 @@ export async function addLightToCurrentFloor() {
         isOn: false,
     });
 
-    const unlocked = document.body.dataset.lightsLocked === 'false';
-    lightElement.classList.toggle('locked', !unlocked);
+    lightElement.classList.toggle('locked', false);
 
     stage.appendChild(lightElement);
     attachLightInteractions(lightElement);
     await persistLight(lightElement);
 
     // Unlocked plans are for placing and naming; open the editor so the light can be named immediately.
-    if (unlocked) {
-        openLightEditor(lightElement);
-    }
+    openLightEditor(lightElement);
 }
 
 export function bindLightEditor() {
@@ -98,6 +142,17 @@ export function bindLightEditor() {
         if (padded) {
             addressInput.value = padded;
         }
+    });
+
+    const deviceSelect = document.getElementById('edit-light-device-id');
+    deviceSelect.addEventListener('change', () => {
+        const addr = formatAddress(document.getElementById('edit-light-module').value)
+            || document.getElementById('edit-light-module').value.trim();
+        syncChannelFieldForDevice(deviceSelect.value, readChannelEditorValue(), addr);
+    });
+    addressInput.addEventListener('change', () => {
+        const addr = formatAddress(addressInput.value) || addressInput.value.trim();
+        syncChannelFieldForDevice(deviceSelect.value, readChannelEditorValue(), addr);
     });
 
     document.getElementById('save-light-button').addEventListener('click', async () => {
@@ -118,10 +173,18 @@ export function bindLightEditor() {
             return;
         }
 
+        const channel = readChannelEditorValue() || '0';
+        const options = resolveChannelOptions(deviceId, address);
+        if (options && deviceId && !options.some((item) => item.value === channel)) {
+            window.alert(channelSelectPrompt(deviceId));
+            document.getElementById('edit-light-channel-select').focus();
+            return;
+        }
+
         editingLight.dataset.name = fieldValue('edit-light-name', 'New Light');
         editingLight.dataset.module = address || '0';
         editingLight.dataset.deviceId = deviceId || '0';
-        editingLight.dataset.channel = fieldValue('edit-light-channel', '0');
+        editingLight.dataset.channel = channel;
         editingLight.dataset.circuit = normalizeCircuit(document.getElementById('edit-light-circuit').value);
         if (isColourCircuit(editingLight.dataset.circuit)) {
             editingLight.dataset.colour = defaultColourForCircuit(
@@ -158,6 +221,10 @@ export function bindChannelFeedback() {
         // Events only reach raw TCP sessions; HTTP lights update from the hover query and their own commands.
         if (connected && !wasConnected && status.type === 'tcp' && !isDemoMode()) {
             window.myAPI.sendCommand(ENABLE_OUTPUT_EVENTS);
+        }
+        if (connected && !wasConnected) {
+            // One-shot Vol 3 names catalog for edit channel picks (shared with DIN-INT colour).
+            ensureNpuNamesCatalog();
         }
         wasConnected = connected;
     });
@@ -212,8 +279,14 @@ function setLightLevel(light, level) {
 }
 
 function setLightColour(light, colour) {
-    light.dataset.circuit = 'rgb';
-    light.dataset.colour = colour;
+    if (!isColourCircuit(light.dataset.circuit)) {
+        light.dataset.circuit = 'rgb';
+    }
+    light.dataset.colour = formatWrgb(light.dataset.circuit, colour);
+    const menu = light.querySelector('.LightHoverMenu');
+    if (menu && menu._colourWheel) {
+        menu._colourWheel.setColour(light.dataset.colour);
+    }
     refreshChannelDisplay(light);
 }
 
@@ -224,7 +297,7 @@ function applyLightAppearance(light) {
         colour: light.dataset.colour,
     });
     light.classList.toggle('on', appearance.on);
-    light.classList.toggle('colour-circuit', appearance.circuit === 'rgb');
+    light.classList.toggle('colour-circuit', isColourCircuit(appearance.circuit));
     light.style.setProperty('--level', String(appearance.level / 255));
     light.style.setProperty('--light-fill', appearance.fill);
     light.style.setProperty('--light-glow', appearance.glow);
@@ -257,6 +330,20 @@ function queryLightLevel(light) {
     }
 }
 
+function sendLightColour(light, colour) {
+    const next = formatWrgb(light.dataset.circuit, colour);
+    const command = colourFadeCommand({ ...light.dataset, colour: next }, next);
+    if (!command) {
+        return;
+    }
+    window.myAPI.sendCommand(command);
+    setLightColour(light, next);
+    // Colour changes are visible only when the zone has level; restore or full-on.
+    if (!(Number(light.dataset.level) > 0)) {
+        sendLightLevel(light, Number(light.dataset.lastLevel) || 255);
+    }
+}
+
 function refreshChannelDisplay(light) {
     const assigned = channelAddress(light.dataset) !== null;
     light.classList.toggle('unassigned', !assigned);
@@ -279,6 +366,7 @@ function refreshChannelDisplay(light) {
         menu.querySelectorAll('input').forEach((input) => {
             input.disabled = !assigned;
         });
+        syncColourWheel(light, assigned);
     }
 }
 
@@ -308,12 +396,32 @@ function buildLightMenu(light) {
                 </label>
                 <span class="light-level-value">0%</span>
             </div>
-            <input type="range" class="light-level-slider" min="0" max="100" step="1" value="0" />
+            <input type="range" class="light-level-slider" min="0" max="100" step="1" value="0" aria-label="Brightness" />
+            <div class="light-colour-slot"></div>
         </div>
     `;
 
     const slider = menu.querySelector('.light-level-slider');
     const toggle = menu.querySelector('.light-power-toggle');
+    const colourSlot = menu.querySelector('.light-colour-slot');
+    const wheel = createColourWheel({
+        onChange: (hex) => {
+            // Live preview on the plan icon while dragging the wheel.
+            if (!isColourCircuit(light.dataset.circuit)) {
+                return;
+            }
+            light.dataset.colour = formatWrgb(light.dataset.circuit, hex);
+            applyLightAppearance(light);
+        },
+        onCommit: (hex) => {
+            if (!isColourCircuit(light.dataset.circuit)) {
+                return;
+            }
+            sendLightColour(light, hex);
+        },
+    });
+    colourSlot.appendChild(wheel.root);
+    menu._colourWheel = wheel;
 
     slider.addEventListener('input', () => {
         menu.querySelector('.light-level-value').textContent = `${slider.value}%`;
@@ -326,6 +434,22 @@ function buildLightMenu(light) {
         sendLightLevel(light, toggle.checked ? restore : 0);
     });
     return menu;
+}
+
+function syncColourWheel(light, assigned = channelAddress(light.dataset) !== null) {
+    const menu = light.querySelector('.LightHoverMenu');
+    const wheel = menu && menu._colourWheel;
+    if (!wheel) {
+        return;
+    }
+    // Addressable DALI is level-only (no DALIRGB*); hide the wheel even if circuit is rgb.
+    const show = isColourCircuit(light.dataset.circuit) && commandFamily(light.dataset) !== 'DALI';
+    wheel.setVisible(show);
+    wheel.root.classList.toggle('is-disabled', !assigned);
+    wheel.root.style.pointerEvents = assigned ? '' : 'none';
+    if (show) {
+        wheel.setColour(light.dataset.colour || defaultColourForCircuit(light.dataset.circuit));
+    }
 }
 
 function createLightElement(light) {
@@ -483,13 +607,87 @@ function openLightEditor(light) {
     } else {
         deviceSelect.value = '';
     }
-    document.getElementById('edit-light-channel').value = light.dataset.channel || '';
+    const moduleAddr = formatAddress(light.dataset.module) || light.dataset.module || '';
+    syncChannelFieldForDevice(deviceSelect.value, light.dataset.channel || '', moduleAddr);
     document.getElementById('edit-light-circuit').value = normalizeCircuit(light.dataset.circuit);
     selectedIcon = normalizeLightIcon(light.dataset.icon || guessIconFromName(light.dataset.name));
     ensureIconPicker();
     syncIconPickerSelection();
     openEditor('lighteditmenu');
     document.getElementById('edit-light-name').focus();
+    // Refresh names in the background; re-sync the channel list when the catalog arrives.
+    ensureNpuNamesCatalog().then((result) => {
+        if (!editingLight || editingLight !== light || !result || !result.ok) {
+            return;
+        }
+        syncChannelFieldForDevice(
+            deviceSelect.value,
+            readChannelEditorValue() || light.dataset.channel || '',
+            formatAddress(document.getElementById('edit-light-module').value)
+                || document.getElementById('edit-light-module').value.trim()
+        );
+    });
+}
+
+function readChannelEditorValue() {
+    const select = document.getElementById('edit-light-channel-select');
+    const input = document.getElementById('edit-light-channel');
+    if (select && !select.hidden) {
+        return select.value.trim();
+    }
+    return input ? input.value.trim() : '';
+}
+
+function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
+    const input = document.getElementById('edit-light-channel');
+    const select = document.getElementById('edit-light-channel-select');
+    const selectLabel = document.getElementById('edit-light-channel-select-label');
+    const inputLabel = document.querySelector('label[for="edit-light-channel"]');
+    const options = resolveChannelOptions(deviceId, moduleAddr);
+
+    if (!input || !select) {
+        return;
+    }
+
+    if (!options) {
+        select.hidden = true;
+        if (selectLabel) {
+            selectLabel.hidden = true;
+        }
+        input.hidden = false;
+        if (inputLabel) {
+            inputLabel.hidden = false;
+        }
+        if (currentValue && !isDeviceSpecificChannelValue(currentValue)) {
+            input.value = currentValue;
+        } else if (!input.value) {
+            input.value = currentValue || '';
+        }
+        return;
+    }
+
+    select.innerHTML = '';
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = 'Select channel…';
+    select.appendChild(blank);
+    options.forEach((item) => {
+        const option = document.createElement('option');
+        option.value = item.value;
+        option.textContent = item.label;
+        select.appendChild(option);
+    });
+
+    const match = options.some((item) => item.value === String(currentValue || ''));
+    select.value = match ? String(currentValue) : '';
+    select.hidden = false;
+    if (selectLabel) {
+        selectLabel.hidden = false;
+    }
+    input.hidden = true;
+    if (inputLabel) {
+        inputLabel.hidden = true;
+    }
 }
 
 function ensureDeviceIdOptions() {
