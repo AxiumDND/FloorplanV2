@@ -258,6 +258,97 @@ export function listCachedCircuits(filters = {}) {
 }
 
 /**
+ * Modules from a parsed names catalog (Vol 3 MODULE rows).
+ * @param {ReturnType<typeof parseNamesFile>} catalog
+ */
+export function listModules(catalog) {
+    return ((catalog && catalog.modules) || []).map((module) => ({ ...module }));
+}
+
+/** Convenience: listModules against the in-memory cache. */
+export function listCachedModules() {
+    return listModules(cachedCatalog);
+}
+
+/**
+ * Stable select value for a MODULE row (`addr|devcode`).
+ * @param {{ addr?: number|string, devcode?: number|string }} module
+ */
+export function moduleSelectValue(module) {
+    if (!module || module.addr == null || module.devcode == null) {
+        return '';
+    }
+    const addr = Number(module.addr);
+    const devcode = Number(module.devcode);
+    if (!Number.isInteger(addr) || !Number.isInteger(devcode)) {
+        return '';
+    }
+    return `${addr}|${devcode}`;
+}
+
+/**
+ * Parse a module select value back to addr + device code.
+ * @param {string} value
+ * @returns {{ addr: number, devcode: number }|null}
+ */
+export function parseModuleSelectValue(value) {
+    const text = String(value ?? '').trim();
+    const match = /^(\d+)\|(\d+)$/.exec(text);
+    if (!match) {
+        return null;
+    }
+    return { addr: Number(match[1]), devcode: Number(match[2]) };
+}
+
+/** Demo house names catalog — modules/circuits aligned with bundled demo lights. */
+export const DEMO_NAMES_FILE = `!EDIN NAMES FILE
+PROJECTNAME,Demo House
+AREA,1,Kitchen
+AREA,2,Dining
+AREA,3,Living
+AREA,4,Hall
+AREA,5,Utility
+AREA,6,Master
+AREA,7,Bath
+AREA,8,Bedroom 2
+AREA,9,Bedroom 3
+AREA,10,Landing
+MODULE,1,12,1,Ground floor dimmer
+MODULE,2,12,6,First floor dimmer
+MODULE,3,15,6,Master colour IO
+CHAN,1,12,1,1,Kitchen downlights
+CHAN,1,12,2,1,Kitchen undercabinet
+CHAN,1,12,3,2,Dining pendant
+CHAN,1,12,4,2,Dining coffer
+CHAN,1,12,5,3,Living downlights
+CHAN,1,12,6,3,Living wall wash
+CHAN,1,12,7,4,Hall downlights
+CHAN,1,12,8,4,Hall pendant
+CHAN,1,12,9,5,Utility downlight
+CHAN,1,12,10,5,Utility task light
+CHAN,2,12,1,6,Master downlights
+CHAN,2,12,2,6,Master bedside
+CHAN,2,12,3,7,Bath downlight
+CHAN,2,12,4,7,Bath mirror
+CHAN,2,12,5,8,Bedroom 2 downlights
+CHAN,2,12,6,8,Bedroom 2 wall light
+CHAN,2,12,7,9,Bedroom 3 downlights
+CHAN,2,12,8,9,Bedroom 3 wall light
+CHAN,2,12,9,10,Landing downlights
+CHAN,2,12,10,10,Landing wall wash
+DMX,3,15,1,6,Master coffer
+`;
+
+/** Install the offline demo names catalog (no NPU fetch). */
+export function useDemoNamesCatalog() {
+    return setCachedCatalog(parseNamesFile(DEMO_NAMES_FILE), {
+        loaded: true,
+        error: '',
+        at: Date.now(),
+    });
+}
+
+/**
  * Refresh cache via the main-process Info client (no second HTTP stack).
  * Expects window.myAPI.fetchNpuInfoNames → { success, data|error }.
  */

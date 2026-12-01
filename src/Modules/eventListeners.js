@@ -1,4 +1,4 @@
-import { addLightToCurrentFloor } from './lightManagement.js';
+import { addLightToCurrentFloor, cancelLightManualModal } from './lightManagement.js';
 import { addSceneButtonToCurrentFloor } from './sceneManagement.js';
 import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagement.js';
 import { showConnectionStatus } from './connectionStatus.js';
@@ -15,6 +15,7 @@ import {
     closeEditor,
     setConnectionModalOpen,
     isConnectionModalOpen,
+    isLightManualModalOpen,
 } from './panelControls.js';
 import { clearAddWhileLockedWarning } from './planUnlock.js';
 
@@ -75,6 +76,10 @@ export function addEventListeners() {
 
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') {
+            return;
+        }
+        if (isLightManualModalOpen()) {
+            cancelLightManualModal();
             return;
         }
         if (isConnectionModalOpen()) {

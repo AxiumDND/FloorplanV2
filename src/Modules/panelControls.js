@@ -21,6 +21,7 @@ export function setSettingsOpen(open) {
     if (open) {
         setEditOpen(false);
         closeAllEditors();
+        setLightManualModalOpen(false);
     } else {
         setConnectionModalOpen(false);
     }
@@ -36,6 +37,7 @@ export function setEditOpen(open) {
         setSettingsOpen(false);
         closeAllEditors();
         setConnectionModalOpen(false);
+        setLightManualModalOpen(false);
     }
     setPanelOpen('footer-bar', 'edit-backdrop', open);
 }
@@ -68,10 +70,35 @@ export function isConnectionModalOpen() {
     return Boolean(modal && modal.classList.contains('is-open'));
 }
 
+export function setLightManualModalOpen(open) {
+    const modal = document.getElementById('light-manual-modal');
+    const backdrop = document.getElementById('light-manual-modal-backdrop');
+    if (!modal || !backdrop) {
+        return;
+    }
+    modal.classList.toggle('is-open', open);
+    backdrop.classList.toggle('is-open', open);
+    modal.hidden = !open;
+    backdrop.hidden = !open;
+    modal.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+        const firstField = modal.querySelector('input:not([hidden]), select:not([hidden]), button:not(#close-light-manual-modal-btn)');
+        if (firstField && !firstField.disabled) {
+            firstField.focus();
+        }
+    }
+}
+
+export function isLightManualModalOpen() {
+    const modal = document.getElementById('light-manual-modal');
+    return Boolean(modal && modal.classList.contains('is-open'));
+}
+
 export function openEditor(panelId) {
     setSettingsOpen(false);
     setEditOpen(false);
     setConnectionModalOpen(false);
+    setLightManualModalOpen(false);
     EDITOR_IDS.forEach((id) => {
         if (id !== panelId) {
             setPanelOpen(id, 'editor-backdrop', false);
@@ -81,6 +108,7 @@ export function openEditor(panelId) {
 }
 
 export function closeEditor(panelId) {
+    setLightManualModalOpen(false);
     setPanelOpen(panelId, 'editor-backdrop', false);
     if (!EDITOR_IDS.some((id) => isPanelOpen(id))) {
         const backdrop = document.getElementById('editor-backdrop');
@@ -92,6 +120,7 @@ export function closeEditor(panelId) {
 }
 
 export function closeAllEditors() {
+    setLightManualModalOpen(false);
     EDITOR_IDS.forEach((id) => setPanelOpen(id, 'editor-backdrop', false));
     const backdrop = document.getElementById('editor-backdrop');
     if (backdrop) {

@@ -159,20 +159,45 @@
         <option value="rgb">RGB</option>
         <option value="rgbw">RGBW</option>
       </select>
-      <label class="settings-field" for="edit-light-module">Address</label>
-      <input type="text" id="edit-light-module" inputmode="numeric" maxlength="3" placeholder="001" pattern="[0-9]{3}" title="Three-digit MBus address (001–511)" />
-      <label class="settings-field" for="edit-light-device-id">Device ID</label>
-      <select id="edit-light-device-id"></select>
-      <label class="settings-field" for="edit-light-channel">Channel</label>
-      <input type="text" id="edit-light-channel" inputmode="numeric" />
-      <label class="settings-field" for="edit-light-channel-select" id="edit-light-channel-select-label" hidden>Channel</label>
-      <select id="edit-light-channel-select" hidden></select>
+      <label class="settings-field" for="edit-light-module-select">Address</label>
+      <select id="edit-light-module-select"></select>
+      <p id="edit-light-module-hint" class="settings-hint" hidden></p>
+      <label class="settings-field" for="edit-light-channel-select">Channel</label>
+      <select id="edit-light-channel-select"></select>
       <div class="editor-actions">
         <button type="button" id="save-light-button" class="settings-primary-btn">Save</button>
         <button type="button" id="delete-light-button" class="settings-danger-btn">Delete</button>
       </div>
     </div>
   </aside>
+
+  <!-- Manual address / device / channel fallback (same chrome as Connection) -->
+  <div id="light-manual-modal-backdrop" class="connection-modal-backdrop" hidden></div>
+  <div id="light-manual-modal" class="connection-modal" role="dialog" aria-modal="true" aria-labelledby="light-manual-modal-title" aria-hidden="true" hidden>
+    <div class="connection-modal-header">
+      <div>
+        <p class="settings-eyebrow">Light</p>
+        <h2 id="light-manual-modal-title">Add manually</h2>
+      </div>
+      <button type="button" id="close-light-manual-modal-btn" class="close-editor-btn" title="Close" aria-label="Close manual address">
+        <img src="assets/close.png" alt="" />
+      </button>
+    </div>
+    <div class="connection-modal-body">
+      <p class="settings-hint">Use this when the module is not listed in the NPU Info names catalog.</p>
+      <label class="settings-field" for="manual-light-module">Address</label>
+      <input type="text" id="manual-light-module" inputmode="numeric" maxlength="3" placeholder="001" pattern="[0-9]{3}" title="Three-digit MBus address (001–511)" />
+      <label class="settings-field" for="manual-light-device-id">Device ID</label>
+      <select id="manual-light-device-id"></select>
+      <label class="settings-field" for="manual-light-channel-select" id="manual-light-channel-select-label">Channel</label>
+      <select id="manual-light-channel-select"></select>
+      <label class="settings-field" for="manual-light-channel" id="manual-light-channel-label" hidden>Channel</label>
+      <input type="text" id="manual-light-channel" inputmode="numeric" hidden />
+    </div>
+    <div class="connection-modal-footer">
+      <button type="button" id="apply-light-manual-btn" class="settings-primary-btn">Apply</button>
+    </div>
+  </div>
 
   <aside id="sceneeditmenu" class="editor-panel" aria-hidden="true">
     <div class="settings-panel-header">

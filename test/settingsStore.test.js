@@ -69,6 +69,7 @@ test('a first launch writes a default settings.json', withDir((dir) => {
     assert.strictEqual(masterCoffer.icon, 'coffer');
     assert.strictEqual(masterCoffer.circuit, 'rgbw');
     assert.strictEqual(masterCoffer.deviceId, '15');
+    assert.strictEqual(masterCoffer.module, '003');
     assert.strictEqual(masterCoffer.channel, 'dmx1');
     assert.ok(view.scenes.length >= 1);
     assert.ok(view.pages.length >= 2);
