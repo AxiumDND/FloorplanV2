@@ -77,6 +77,14 @@ async function ensureNpuNamesCatalog() {
     return namesRefreshInFlight;
 }
 
+/** After Open/New chrome update — same race as scene catalog (connect while still demo). */
+export function refreshCircuitCatalogForProject() {
+    if (isDemoMode()) {
+        return Promise.resolve({ ok: true, skipped: 'demo' });
+    }
+    return ensureNpuNamesCatalog();
+}
+
 export function clearLights() {
     document.querySelectorAll('.floor-pane .light').forEach((element) => element.remove());
 }

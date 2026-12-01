@@ -1,6 +1,6 @@
 import { initializeFloors } from './floorManagement.js';
-import { initializeLights } from './lightManagement.js';
-import { initializeSceneButtons } from './sceneManagement.js';
+import { initializeLights, refreshCircuitCatalogForProject } from './lightManagement.js';
+import { initializeSceneButtons, refreshSceneCatalogForProject } from './sceneManagement.js';
 import { initializePageButtons } from './pageManagement.js';
 import { populateSettingsForm } from './settingsManagement.js';
 
@@ -15,4 +15,10 @@ export function applySessionView(settingsData) {
     document.querySelectorAll('.light, .scene-button, .page-button').forEach((element) => {
         element.classList.toggle('locked', locked);
     });
+
+    // After Open/New, demoMode is cleared here. Gateway "connected" may already have
+    // fired while demoMode was still true (connect runs inside openProject before the
+    // IPC returns), so reload Info catalogs now that live NPU is allowed.
+    refreshSceneCatalogForProject();
+    refreshCircuitCatalogForProject();
 }

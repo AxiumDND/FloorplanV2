@@ -84,3 +84,43 @@ test('live catalog exposes numeric Area/Scene ids from Info levels', async () =>
     useDemoSceneCatalog();
     assert.ok(findArea(1));
 });
+
+test('ensureNpuSceneCatalog loads Info levels from empty (Open → Add Scene path)', async () => {
+    const {
+        ensureNpuSceneCatalog,
+        useEmptySceneCatalog,
+        useDemoSceneCatalog,
+        listAreas,
+        getCatalogSource,
+    } = await load();
+
+    useEmptySceneCatalog();
+    assert.equal(getCatalogSource(), 'empty');
+    assert.deepEqual(listAreas(), []);
+
+    const previousWindow = globalThis.window;
+    globalThis.window = {
+        myAPI: {
+            fetchNpuInfoLevels: async () => ({
+                success: true,
+                data: {
+                    areas: [{ number: 2, name: 'Lounge' }],
+                    scenes: [{ number: 21, name: 'Day', area: 2 }],
+                },
+            }),
+        },
+    };
+    try {
+        const result = await ensureNpuSceneCatalog();
+        assert.equal(result.ok, true);
+        assert.equal(getCatalogSource(), 'live');
+        assert.deepEqual(listAreas(), [{ number: 2, name: 'Lounge' }]);
+    } finally {
+        if (previousWindow === undefined) {
+            delete globalThis.window;
+        } else {
+            globalThis.window = previousWindow;
+        }
+        useDemoSceneCatalog();
+    }
+});
