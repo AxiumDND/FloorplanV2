@@ -258,6 +258,17 @@
   margin-bottom: 0;
 }
 
+.connection-demo-note {
+  margin: 0 0 12px;
+  font-size: 0.9em;
+  line-height: 1.35;
+  color: var(--settings-muted);
+}
+
+#connection-settings-section.connection-disabled {
+  opacity: 0.72;
+}
+
 .connection-test-row {
   margin: 0 0 12px;
 }

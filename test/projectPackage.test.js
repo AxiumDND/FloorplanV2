@@ -244,4 +244,6 @@ test('loadDemo seeds the temporary connection defaults including password', with
     assert.equal(view.connection.hasPassword, true);
     assert.equal(view.project.isDemo, true);
     assert.ok(view.lights.length >= 10);
+    assert.equal(main.getConnectionStatus().state, 'disconnected');
+    assert.match(main.getConnectionStatus().message, /fake data only/i);
 }));

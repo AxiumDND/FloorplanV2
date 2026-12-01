@@ -153,4 +153,28 @@ export function updateProjectChrome(settings) {
 
     document.body.dataset.demoMode = isDemo ? 'true' : 'false';
     document.body.dataset.untitledProject = isUntitled ? 'true' : 'false';
+    setConnectionControlsEnabled(!isDemo);
+}
+
+function setConnectionControlsEnabled(enabled) {
+    const section = document.getElementById('connection-settings-section');
+    if (section) {
+        section.classList.toggle('connection-disabled', !enabled);
+        section.querySelectorAll('input, select, button').forEach((el) => {
+            if (!enabled) {
+                el.disabled = true;
+                return;
+            }
+            // Password / clear-password stay under populateSettingsForm (secure storage).
+            if (el.id === 'password' || el.id === 'clear-password') {
+                return;
+            }
+            el.disabled = false;
+        });
+    }
+
+    const note = document.getElementById('connection-demo-note');
+    if (note) {
+        note.hidden = enabled;
+    }
 }

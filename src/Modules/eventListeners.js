@@ -108,6 +108,14 @@ export function addEventListeners() {
     });
 
     document.getElementById('test-connection-btn').addEventListener('click', async () => {
+        if (document.body.dataset.demoMode === 'true') {
+            showConnectionStatus({
+                state: 'disconnected',
+                message: 'Demo mode — fake data only (no NPU connection)',
+            });
+            return;
+        }
+
         const button = document.getElementById('test-connection-btn');
         const connectionType = document.getElementById('connection-type').value;
         const ip = document.getElementById('ip-address').value.trim();

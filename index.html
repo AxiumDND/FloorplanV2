@@ -110,8 +110,11 @@
         <p id="update-status" class="update-status" role="status"></p>
       </section>
 
-      <section class="settings-section">
+      <section class="settings-section" id="connection-settings-section">
         <h3>Connection</h3>
+        <p id="connection-demo-note" class="connection-demo-note" hidden>
+          Demo mode uses fake lights and scenes only. Open or create a project to connect to an NPU.
+        </p>
         <label class="settings-field" for="connection-type">Connection type</label>
         <select id="connection-type">
           <option value="http" selected>HTTP (default)</option>
