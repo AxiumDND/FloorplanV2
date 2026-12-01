@@ -111,11 +111,8 @@
         <p id="update-status" class="update-status" role="status"></p>
       </section>
 
-      <section class="settings-section" id="connection-settings-section">
+      <section class="settings-section" id="connection-settings-section" hidden>
         <h3>Connection</h3>
-        <p id="connection-demo-note" class="connection-demo-note" hidden>
-          Demo mode uses fake lights and scenes only. Open or create a project to connect to an NPU.
-        </p>
         <p id="connection-summary" class="connection-summary">No NPU configured</p>
         <div id="connection-status-text" class="connection-status-text" role="status"></div>
         <button type="button" id="open-connection-btn" class="settings-primary-btn">Connection…</button>
@@ -238,10 +235,6 @@
       </button>
     </div>
     <div class="connection-modal-body">
-      <p id="connection-modal-demo-note" class="connection-demo-note" hidden>
-        Demo mode uses fake lights and scenes only. Open or create a project to connect to an NPU.
-      </p>
-
       <label class="settings-field" for="connection-type">Connection type</label>
       <select id="connection-type">
         <option value="http" selected>HTTP (default)</option>

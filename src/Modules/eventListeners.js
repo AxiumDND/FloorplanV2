@@ -93,6 +93,10 @@ export function addEventListeners() {
     });
 
     document.getElementById('open-connection-btn').addEventListener('click', () => {
+        // Match demo-offline gates: Connection UI only after New / Open (real project).
+        if (document.body.dataset.demoMode === 'true') {
+            return;
+        }
         setConnectionModalOpen(true);
     });
 

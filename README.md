@@ -25,13 +25,15 @@ Open the **Settings** gear (top-left, next to minimize). The panel slides in fro
 
 ## Connecting to the system
 
-In the Settings panel under **Connection**:
+The **Connection** section (and **Connection…** popup) appears in Settings only after **New** or **Open…** — demo mode stays offline with fake lights/scenes and hides that UI.
+
+Under **Connection**:
 
 - **Connection type**: **HTTP** (default) or **TCP**. HTTP POSTs to `http://<ip>/gateway?` (needs the NPU web server, on by default). TCP opens a raw session on port 26 (needs **Enable gateway control** under the NPU's Network services). HTTP does not deliver events; TCP does.
 - **IP Address** of the NPU.
 - **Username** and **Password**: the eDIN+ user account. Leave both empty to connect as the Public guest. They cannot contain commas or semicolons.
 
-Click **Save Settings and Connect**. The app also connects when demo or a project loads. The header status dot is green when connected, amber while connecting and red on a connection or login failure. The Settings panel shows the detail, including which user the system accepted.
+Click **Save and Connect**. The app connects when a real project loads. The header status dot is green when connected, amber while connecting and red on a connection or login failure. The Settings panel shows the detail, including which user the system accepted.
 
 Login uses the gateway `$USER,<user-name>,<password>;` command and checks the `!USERERR` reply. Over HTTP it is sent at the start of every request (HTTP keeps no session); over TCP it is sent once after `!GATRDY;`. A wrong username or password stops the connection rather than falling back to Public.
 
