@@ -174,7 +174,7 @@ test('openProject loads packaged settings and Save writes back', withDir(async (
     assert.equal(reopened.settings.connection.password, null);
 }));
 
-test('opening a saved project restores multiple NPU IPs and username without password', withDir(async (dir) => {
+test('opening a saved project restores multiple NPU IPs and username without packing password', withDir(async (dir) => {
     const demoDir = path.join(dir, 'demo');
     fs.mkdirSync(demoDir);
     fs.writeFileSync(path.join(demoDir, 'floor-1-image.png'), Buffer.from('demo-1'));
@@ -204,11 +204,44 @@ test('opening a saved project restores multiple NPU IPs and username without pas
     assert.deepEqual(opened.connection.hosts, ['10.9.9.1', '10.9.9.2']);
     assert.equal(opened.connection.username, 'site-admin');
     assert.equal(opened.connection.type, 'tcp');
+    // Demo used a different username, so the machine password is not retained.
     assert.equal(opened.connection.hasPassword, false);
 
     const packed = unpackProject(projectPath, path.join(dir, 'check-pack'));
     assert.equal(packed.settings.connection.password, null);
     assert.ok(!JSON.stringify(packed.settings).includes('do-not-pack'));
+}));
+
+test('opening a project keeps safeStorage password when username still matches', withDir(async (dir) => {
+    const demoDir = path.join(dir, 'demo');
+    fs.mkdirSync(demoDir);
+    fs.writeFileSync(path.join(demoDir, 'floor-1-image.png'), Buffer.from('demo-1'));
+
+    main.setDataDir(dir);
+    main.setDemoAssetsDir(demoDir);
+    main.setSecretStore(fakeSecrets());
+    main.setConnectionStatusHandler(() => {});
+
+    await main.newProject();
+    await main.saveGeneralSettings(
+        '10.2.5.103',
+        'test',
+        'secret-pass',
+        'http',
+        false,
+        ['10.2.5.103']
+    );
+    const projectPath = path.join(dir, `keep-pass${PROJECT_EXTENSION}`);
+    await main.saveProject(projectPath);
+
+    const packed = unpackProject(projectPath, path.join(dir, 'packed'));
+    assert.equal(packed.settings.connection.password, null);
+
+    // Same username still in working store — Open must retain password for Info export.
+    const opened = await main.openProject(projectPath);
+    assert.equal(opened.connection.username, 'test');
+    assert.equal(opened.connection.hasPassword, true);
+    assert.equal(opened.connection.host, '10.2.5.103');
 }));
 
 test('Save without a project path asks for Save As by throwing', withDir(async (dir) => {

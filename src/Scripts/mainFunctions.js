@@ -413,21 +413,57 @@ async function getInfoConnectionSettings() {
     if (!settings.host) {
         throw new Error('No IP address set.');
     }
+    // Vol 3 §3.2: Info export needs administrator privileges when user accounts exist.
+    // Username without a password yields a bad Basic header — ask for Connection password.
+    if (settings.username && !settings.password) {
+        throw new Error(
+            'Enter the NPU password in Connection… to load areas/scenes (Info /info export needs administrator credentials).'
+        );
+    }
     return settings;
+}
+
+function logInfoTraffic(direction, text) {
+    const stored = npuDebugLog.append({
+        direction,
+        transport: 'http',
+        text: String(text == null ? '' : text),
+    });
+    onNpuTraffic(stored);
 }
 
 // Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
 async function fetchNpuInfoNames(filters = {}) {
     const settings = await getInfoConnectionSettings();
     const { fetchAndParseNames } = require('./npuInfoService');
-    return fetchAndParseNames(settings, filters || {});
+    logInfoTraffic('tx', `GET /info?what=names (Content-Type: application/csv)`);
+    try {
+        const catalog = await fetchAndParseNames(settings, filters || {});
+        const areas = (catalog && catalog.areas && catalog.areas.length) || 0;
+        const circuits = (catalog && catalog.circuits && catalog.circuits.length) || 0;
+        logInfoTraffic('rx', `Info names OK — ${areas} areas, ${circuits} circuits`);
+        return catalog;
+    } catch (error) {
+        logInfoTraffic('rx', `Info names failed: ${error.message || error}`);
+        throw error;
+    }
 }
 
 // Vol 3 Info web service: GET /info?what=levels — areas + scenes for plan pickers.
 async function fetchNpuInfoLevels(filters = {}) {
     const settings = await getInfoConnectionSettings();
     const { fetchAndParseLevels } = require('./npuInfoService');
-    return fetchAndParseLevels(settings, filters || {});
+    logInfoTraffic('tx', `GET /info?what=levels (Content-Type: application/csv)`);
+    try {
+        const catalog = await fetchAndParseLevels(settings, filters || {});
+        const areas = (catalog && catalog.areas && catalog.areas.length) || 0;
+        const scenes = (catalog && catalog.scenes && catalog.scenes.length) || 0;
+        logInfoTraffic('rx', `Info levels OK — ${areas} areas, ${scenes} scenes`);
+        return catalog;
+    } catch (error) {
+        logInfoTraffic('rx', `Info levels failed: ${error.message || error}`);
+        throw error;
+    }
 }
 
 async function saveGeneralSettings(ip, username, password, connectionType, clearPassword, hosts) {
@@ -569,6 +605,41 @@ async function openProject(filePath) {
         throw new Error('Data directory is not set');
     }
     const { settings } = unpackProject(filePath, dataDir);
+    // Projects never pack passwords (safeStorage only). Keep the machine-local
+    // encrypted password when the opened project's username still matches, so
+    // Vol 3 Info export (`GET /info?what=levels`, admin Basic auth) can run.
+    let retainedPassword = null;
+    let retainedUsername = '';
+    try {
+        if (settingsStore) {
+            const previous = settingsStore.snapshot();
+            retainedPassword = previous.connection && previous.connection.password
+                ? previous.connection.password
+                : null;
+            retainedUsername = String((previous.connection && previous.connection.username) || '');
+        } else {
+            const disk = createStoreHandle();
+            disk.load();
+            const previous = disk.snapshot();
+            retainedPassword = previous.connection && previous.connection.password
+                ? previous.connection.password
+                : null;
+            retainedUsername = String((previous.connection && previous.connection.username) || '');
+        }
+    } catch {
+        retainedPassword = null;
+        retainedUsername = '';
+    }
+    const openedUser = String((settings.connection && settings.connection.username) || '');
+    if (
+        retainedPassword
+        && openedUser
+        && openedUser === retainedUsername
+        && settings.connection
+        && !settings.connection.password
+    ) {
+        settings.connection.password = retainedPassword;
+    }
     adoptStore(createStoreHandle()).replaceState(settings);
     currentProjectPath = ensureProjectExtension(filePath);
     sessionKind = 'file';
