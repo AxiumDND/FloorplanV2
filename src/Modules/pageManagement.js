@@ -1,5 +1,5 @@
 import { loadPageButtonData } from './settingsManagement.js';
-import { getCurrentFloor, getFloorNames, getFloorStage, goToFloor } from './floorManagement.js';
+import { getCurrentFloor, getFloorNames, getFloorStage, goToFloor, isGlobalFloorActive } from './floorManagement.js';
 import { describeTarget, targetPage } from './pageButton.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import { nextFreePlanPosition } from './planPlacement.js';
@@ -25,13 +25,13 @@ export function initializePageButtons(settingsData) {
 }
 
 export async function addPageButtonToCurrentFloor() {
-    if (!requirePlanUnlockedToAdd()) {
+    if (!requirePlanUnlockedToAdd({ onGlobalFloor: isGlobalFloorActive() })) {
         return;
     }
 
     const floor = getCurrentFloor();
     const stage = getFloorStage(floor);
-    if (!stage) {
+    if (!Number.isInteger(floor) || !stage) {
         console.error('Current floor pane not found.');
         return;
     }

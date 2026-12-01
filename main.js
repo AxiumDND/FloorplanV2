@@ -249,7 +249,9 @@ async function chooseSaveProjectPath() {
 
 function registerIpc() {
     handle('initializeSettings', () => getSettings());
-    handle('saveFloorSettings', (numFloors, floorNames) => saveFloorSettings(numFloors, floorNames));
+    handle('saveFloorSettings', (numFloors, floorNames, globalEnabled) => (
+        saveFloorSettings(numFloors, floorNames, globalEnabled)
+    ));
     handle('saveGeneralSettings', (ip, username, password, connectionType, clearPassword, hosts) =>
         saveGeneralSettings(ip, username, password, connectionType, clearPassword, hosts)
     );

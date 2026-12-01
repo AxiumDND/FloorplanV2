@@ -187,6 +187,16 @@ function defaultFloorNames() {
     return Array.from({ length: MAX_FLOORS }, (_, index) => `Floor ${index + 1}`);
 }
 
+function normalizeGlobalEnabled(value, fallback = true) {
+    if (value === false || value === 0 || value === '0' || value === 'false') {
+        return false;
+    }
+    if (value === true || value === 1 || value === '1' || value === 'true') {
+        return true;
+    }
+    return fallback === true;
+}
+
 function normalizeFloors(raw) {
     const count = Number(raw && raw.count);
     const names = defaultFloorNames();
@@ -195,7 +205,12 @@ function normalizeFloors(raw) {
             names[index] = cleanText(name, `Floor ${index + 1}`);
         });
     }
-    return { count: Number.isInteger(count) && count >= 1 && count <= MAX_FLOORS ? count : 1, names };
+    return {
+        count: Number.isInteger(count) && count >= 1 && count <= MAX_FLOORS ? count : 1,
+        names,
+        // Missing key → on by default so Global is available unless turned off in Settings.
+        globalEnabled: normalizeGlobalEnabled(raw && raw.globalEnabled, true),
+    };
 }
 
 // Temporary lab defaults until projects carry their own connection settings.
@@ -272,7 +287,7 @@ function blankState() {
         version: SCHEMA_VERSION,
         connection: emptyConnection(),
         legacyPasswordPending: false,
-        floors: { count: 1, names: defaultFloorNames() },
+        floors: { count: 1, names: defaultFloorNames(), globalEnabled: true },
         lights: [],
         scenes: [],
         pages: [],
@@ -288,7 +303,7 @@ function defaultState() {
         version: SCHEMA_VERSION,
         connection: emptyConnection(),
         legacyPasswordPending: false,
-        floors: { count: 2, names },
+        floors: { count: 2, names, globalEnabled: true },
         lights: [
             // Ground — % of floor image stage; inset from walls and clear of centered labels.
             { id: 1, floor: 1, x: 20, y: 18, name: 'Kitchen downlights', module: '001', channel: '001', deviceId: '12', icon: 'downlight' },
@@ -464,7 +479,11 @@ function createSettingsStore({ dir, secrets }) {
                 hasPassword: connection.password !== null || state.legacyPasswordPending,
             },
             secureStorage: secureStorageStatus(),
-            floors: { count: floors.count, names: floors.names.slice(0, floors.count) },
+            floors: {
+                count: floors.count,
+                names: floors.names.slice(0, floors.count),
+                globalEnabled: floors.globalEnabled !== false,
+            },
             lights: state.lights.map((item) => ({ ...item })),
             scenes: state.scenes.map((item) => ({ ...item })),
             pages: state.pages.map((item) => ({ ...item })),
@@ -536,7 +555,7 @@ function createSettingsStore({ dir, secrets }) {
         return view();
     }
 
-    function saveFloors(numFloors, floorNames) {
+    function saveFloors(numFloors, floorNames, globalEnabled) {
         const count = Number(numFloors);
         if (!Number.isInteger(count) || count < 1 || count > MAX_FLOORS) {
             throw new Error('Number of floors must be from 1 to 6');
@@ -545,7 +564,10 @@ function createSettingsStore({ dir, secrets }) {
         (Array.isArray(floorNames) ? floorNames : []).slice(0, count).forEach((name, index) => {
             names[index] = cleanText(name, `Floor ${index + 1}`);
         });
-        commit({ ...state, floors: { count, names } });
+        const enabled = globalEnabled === undefined
+            ? state.floors.globalEnabled !== false
+            : normalizeGlobalEnabled(globalEnabled, true);
+        commit({ ...state, floors: { count, names, globalEnabled: enabled } });
     }
 
     function saveList(key, record) {
@@ -595,6 +617,7 @@ function createSettingsStore({ dir, secrets }) {
             floors: {
                 count: state.floors.count,
                 names: state.floors.names.slice(),
+                globalEnabled: state.floors.globalEnabled !== false,
             },
             lights: state.lights.map((item) => ({ ...item })),
             scenes: state.scenes.map((item) => ({ ...item })),
@@ -633,6 +656,7 @@ module.exports = {
     defaultState,
     normalizeHosts,
     normalizeConnectionShape,
+    normalizeFloors,
     normalizeLight,
     normalizeScene,
     normalizePage,

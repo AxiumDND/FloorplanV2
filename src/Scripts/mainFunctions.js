@@ -476,8 +476,8 @@ async function saveGeneralSettings(ip, username, password, connectionType, clear
     return sessionView();
 }
 
-async function saveFloorSettings(numFloors, floorNames) {
-    getStore().saveFloors(numFloors, floorNames);
+async function saveFloorSettings(numFloors, floorNames, globalEnabled) {
+    getStore().saveFloors(numFloors, floorNames, globalEnabled);
     return sessionView();
 }
 

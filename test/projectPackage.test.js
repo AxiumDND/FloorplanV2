@@ -310,7 +310,11 @@ test('newProject still resets floors when secure password storage is unavailable
     assert.equal(fresh.secureStorage.available, false);
 
     const saved = await main.saveFloorSettings(3, ['Basement', 'Ground', 'First']);
-    assert.deepEqual(saved.floors, { count: 3, names: ['Basement', 'Ground', 'First'] });
+    assert.deepEqual(saved.floors, {
+        count: 3,
+        names: ['Basement', 'Ground', 'First'],
+        globalEnabled: true,
+    });
 }));
 
 test('loadDemo seeds the temporary connection defaults including password', withDir(async (dir) => {

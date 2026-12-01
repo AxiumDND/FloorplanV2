@@ -1,0 +1,112 @@
+.global-floor-pane {
+  background:
+    radial-gradient(800px 360px at 50% 0%, rgba(61, 184, 232, 0.10), transparent 55%),
+    #12161c;
+  overflow: auto;
+}
+
+.global-floor {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 28px 32px 40px;
+  color: var(--settings-text, #e8eef6);
+}
+
+.global-floor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+  margin-bottom: 22px;
+}
+
+.global-floor-back {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--settings-text, #e8eef6);
+  border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.global-floor-back:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.global-floor-titles h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.global-floor-titles p {
+  margin: 6px 0 0;
+  color: rgba(232, 238, 246, 0.68);
+  font-size: 0.92rem;
+}
+
+.global-floor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+}
+
+.global-floor-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 96px;
+  padding: 16px;
+  box-sizing: border-box;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid rgba(61, 184, 232, 0.35);
+  background: rgba(18, 22, 28, 0.88);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.global-floor-tile:hover {
+  background: rgba(61, 184, 232, 0.16);
+  border-color: var(--settings-accent, #3db8e8);
+}
+
+.global-floor-tile:active {
+  transform: translateY(1px);
+}
+
+.global-floor-scene-tile.active {
+  background: rgba(255, 196, 0, 0.88);
+  border-color: #c98f00;
+  color: #041018;
+}
+
+.global-floor-scene-tile.active .global-floor-tile-meta {
+  color: rgba(4, 16, 24, 0.7);
+}
+
+.global-floor-tile-name {
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.global-floor-tile-meta {
+  font-size: 0.82rem;
+  color: rgba(232, 238, 246, 0.62);
+}
+
+.global-floor-empty {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  color: rgba(232, 238, 246, 0.68);
+}

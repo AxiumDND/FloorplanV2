@@ -60,6 +60,7 @@ test('a first launch writes a default settings.json', withDir((dir) => {
     const view = createSettingsStore({ dir, secrets: fakeSecrets() }).load();
     assert.strictEqual(view.floors.count, 2);
     assert.deepStrictEqual(view.floors.names, ['Ground floor', 'First floor']);
+    assert.strictEqual(view.floors.globalEnabled, true);
     assert.ok(view.lights.length >= 10);
     assert.ok(view.lights.some((light) => light.floor === 1));
     assert.ok(view.lights.some((light) => light.floor === 2));
@@ -135,7 +136,11 @@ test('migration keeps floors, lights, scene buttons and page buttons and moves t
     const store = createSettingsStore({ dir, secrets });
     const view = store.load();
 
-    assert.deepStrictEqual(view.floors, { count: 2, names: ['Ground', 'Upstairs'] });
+    assert.deepStrictEqual(view.floors, {
+        count: 2,
+        names: ['Ground', 'Upstairs'],
+        globalEnabled: true,
+    });
     assert.deepStrictEqual(view.lights, [
         { id: 1, floor: 1, x: 50, y: 50, name: 'Lamp', module: '001', channel: '002', deviceId: '003', icon: 'general', circuit: 'dim' },
         { id: 2, floor: 2, x: 12.5, y: 80, name: 'Hall', module: '004', channel: '005', deviceId: '006', icon: 'general', circuit: 'dim' },
@@ -251,13 +256,17 @@ test('a password that cannot be decrypted fails closed instead of connecting wit
 test('floor, light, scene and page changes persist', withDir((dir) => {
     const store = createSettingsStore({ dir, secrets: fakeSecrets() });
     store.load();
-    store.saveFloors(3, ['One', '', 'Three']);
+    store.saveFloors(3, ['One', '', 'Three'], false);
     store.saveLight({ id: 1, floor: 2, x: 10, y: 20, name: 'Moved', module: '9', channel: '8', deviceId: '7' });
     store.saveScene({ id: 1, floor: 1, x: 1, y: 2, name: 'S', scene: '4' });
     store.savePage({ id: 1, floor: 1, x: 3, y: 4, name: 'P', target: '2' });
 
     const reloaded = createSettingsStore({ dir, secrets: fakeSecrets() }).load();
-    assert.deepStrictEqual(reloaded.floors, { count: 3, names: ['One', 'Floor 2', 'Three'] });
+    assert.deepStrictEqual(reloaded.floors, {
+        count: 3,
+        names: ['One', 'Floor 2', 'Three'],
+        globalEnabled: false,
+    });
     const moved = reloaded.lights.find((light) => light.id === 1);
     assert.deepStrictEqual(moved, {
         id: 1, floor: 2, x: 10, y: 20, name: 'Moved', module: '9', channel: '8', deviceId: '7', icon: 'general', circuit: 'dim',

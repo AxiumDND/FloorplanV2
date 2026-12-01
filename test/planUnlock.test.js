@@ -43,5 +43,8 @@ test('requirePlanUnlockedToAdd blocks when locked and writes the warning', async
     assert.equal(unlock.requirePlanUnlockedToAdd(), true);
     assert.equal(warning.textContent, '');
 
+    assert.equal(unlock.requirePlanUnlockedToAdd({ onGlobalFloor: true }), false);
+    assert.equal(warning.textContent, unlock.ADD_ON_GLOBAL_FLOOR_MESSAGE);
+
     delete global.document;
 });

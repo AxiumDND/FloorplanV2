@@ -1,5 +1,5 @@
 import { loadLightData } from './settingsManagement.js';
-import { getCurrentFloor, getFloorStage } from './floorManagement.js';
+import { getCurrentFloor, getFloorStage, isGlobalFloorActive } from './floorManagement.js';
 import { openEditor, closeEditor, setLightManualModalOpen } from './panelControls.js';
 import {
     LIGHT_ICONS,
@@ -136,13 +136,13 @@ export function initializeLights(settingsData) {
 }
 
 export async function addLightToCurrentFloor() {
-    if (!requirePlanUnlockedToAdd()) {
+    if (!requirePlanUnlockedToAdd({ onGlobalFloor: isGlobalFloorActive() })) {
         return;
     }
 
     const floor = getCurrentFloor();
     const stage = getFloorStage(floor);
-    if (!stage) {
+    if (!Number.isInteger(floor) || !stage) {
         console.error('Current floor pane not found.');
         return;
     }

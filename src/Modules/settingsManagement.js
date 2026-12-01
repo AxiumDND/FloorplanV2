@@ -66,6 +66,15 @@ export function parseFloorNamesFromSettings(settings, numFloors) {
     return floorNames;
 }
 
+export function parseGlobalFloorEnabled(settings) {
+    const value = settings && settings.floors && settings.floors.globalEnabled;
+    if (value === false || value === 0 || value === '0' || value === 'false') {
+        return false;
+    }
+    // Default on when the key is missing so Global is available unless turned off.
+    return true;
+}
+
 function normalizeHostList(hosts, fallbackHost = '') {
     const list = [];
     const seen = new Set();
@@ -237,6 +246,11 @@ export function populateSettingsForm(settings) {
         summary.textContent = describeConnectionSummary({ hosts, ipAddress, userName, connectionType });
     }
 
+    const globalToggle = document.getElementById('show-global-floor');
+    if (globalToggle) {
+        globalToggle.checked = parseGlobalFloorEnabled(settings);
+    }
+
     renderHostRows(hosts.length ? hosts : [ipAddress || ''], ipAddress);
 
     const floorNamesContainer = document.getElementById('floor-names-container');
@@ -256,7 +270,16 @@ export function populateSettingsForm(settings) {
 
     updateProjectChrome(settings);
 
-    return { ipAddress, hosts, userName, hasPassword, connectionType, numFloors, secureStorage };
+    return {
+        ipAddress,
+        hosts,
+        userName,
+        hasPassword,
+        connectionType,
+        numFloors,
+        globalEnabled: parseGlobalFloorEnabled(settings),
+        secureStorage,
+    };
 }
 
 export function updateProjectChrome(settings) {
