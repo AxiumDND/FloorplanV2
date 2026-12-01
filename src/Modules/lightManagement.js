@@ -7,7 +7,13 @@ import {
     lightIconSvg,
     normalizeLightIcon,
 } from './lightIcons.js';
-import { defaultColourForCircuit, isColourCircuit, lightAppearance } from './lightAppearance.js';
+import {
+    defaultColourForCircuit,
+    defaultTwColour,
+    isColourCircuit,
+    isTwCircuit,
+    lightAppearance,
+} from './lightAppearance.js';
 import {
     ENABLE_OUTPUT_EVENTS,
     channelAddress,
@@ -18,13 +24,18 @@ import {
     commandFamily,
     describeChannel,
     fadeCommand,
+    formatTwColourToken,
     formatWrgb,
+    hasColourChannelPair,
+    hasTwChannelPair,
     levelQuery,
     levelToPercent,
     normalizeCircuit,
     parseChannelMessage,
     percentToLevel,
     reportMatchesLight,
+    twColourFadeCommand,
+    twColourQuery,
 } from './lightChannel.js';
 import {
     DEVICE_CODES,
@@ -45,7 +56,16 @@ import {
     useDemoNamesCatalog,
 } from './npuInfoNames.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
-import { enhanceRangeWithPip, SLIDER_VARIANT_LEVEL } from './valuePipSlider.js';
+import {
+    enhanceRangeWithPip,
+    formatTwCommandValue,
+    parseTwKelvin,
+    SLIDER_VARIANT_LEVEL,
+    SLIDER_VARIANT_TW,
+    TW_KELVIN_MAX,
+    TW_KELVIN_MIN,
+    TW_KELVIN_STEP,
+} from './valuePipSlider.js';
 
 const MANUAL_MODULE_VALUE = '__manual__';
 
@@ -173,7 +193,27 @@ export function bindLightEditor() {
             selected ? formatAddress(selected.addr) : ''
         );
         syncModuleHint();
+        syncCircuitFieldVisibility();
     });
+
+    const channelSelect = document.getElementById('edit-light-channel-select');
+    channelSelect.addEventListener('change', () => {
+        applyInfoChannelNameToEditor();
+        syncCircuitPairHints();
+    });
+
+    const circuitSelect = document.getElementById('edit-light-circuit');
+    if (circuitSelect) {
+        circuitSelect.addEventListener('change', () => {
+            syncCircuitPairHints();
+        });
+    }
+    const manualCircuitSelect = document.getElementById('manual-light-circuit');
+    if (manualCircuitSelect) {
+        manualCircuitSelect.addEventListener('change', () => {
+            syncCircuitPairHints();
+        });
+    }
 
     document.getElementById('close-light-manual-modal-btn').addEventListener('click', () => {
         cancelLightManualModal();
@@ -237,13 +277,19 @@ export function bindLightEditor() {
         editingLight.dataset.deviceId = deviceId || '0';
         editingLight.dataset.channel = channel;
         editingLight.dataset.circuit = normalizeCircuit(document.getElementById('edit-light-circuit').value);
-        if (isColourCircuit(editingLight.dataset.circuit)) {
+        // Colour / TW: one selected channel wires brightness + colour (or TW) sides.
+        if (isTwCircuit(editingLight.dataset.circuit)) {
+            editingLight.dataset.twColour = defaultTwColour(editingLight.dataset.twColour);
+            delete editingLight.dataset.colour;
+        } else if (isColourCircuit(editingLight.dataset.circuit)) {
             editingLight.dataset.colour = defaultColourForCircuit(
                 editingLight.dataset.circuit,
                 editingLight.dataset.colour
             );
+            delete editingLight.dataset.twColour;
         } else {
             delete editingLight.dataset.colour;
+            delete editingLight.dataset.twColour;
         }
         setLightIcon(editingLight, selectedIcon);
         resetLightLevel(editingLight);
@@ -307,6 +353,8 @@ function applyChannelReport(report) {
             setLightLevel(light, report.level);
         } else if (report.type === 'colour') {
             setLightColour(light, report.colour);
+        } else if (report.type === 'tw') {
+            setLightTwColour(light, report.twColour);
         } else if (report.type === 'status') {
             light.classList.toggle('channel-error', report.status !== 0);
             refreshChannelDisplay(light);
@@ -371,14 +419,35 @@ function setLightColour(light, colour) {
     refreshChannelDisplay(light);
 }
 
+function setLightTwColour(light, twColour) {
+    if (!isTwCircuit(light.dataset.circuit)) {
+        light.dataset.circuit = 'tw';
+    }
+    const token = formatTwColourToken(twColour) || defaultTwColour(twColour);
+    light.dataset.twColour = token;
+    const menu = light.querySelector('.LightHoverMenu');
+    const slider = menu && menu.querySelector('.light-tw-slider');
+    if (slider) {
+        const kelvin = parseTwKelvin(token);
+        if (slider._pipSlider) {
+            slider._pipSlider.setValue(kelvin);
+        } else {
+            slider.value = String(kelvin);
+        }
+    }
+    refreshChannelDisplay(light);
+}
+
 function applyLightAppearance(light) {
     const appearance = lightAppearance({
         circuit: light.dataset.circuit,
         level: Number(light.dataset.level || 0),
         colour: light.dataset.colour,
+        twColour: light.dataset.twColour,
     });
     light.classList.toggle('on', appearance.on);
     light.classList.toggle('colour-circuit', isColourCircuit(appearance.circuit));
+    light.classList.toggle('tw-circuit', isTwCircuit(appearance.circuit));
     light.style.setProperty('--level', String(appearance.level / 255));
     light.style.setProperty('--light-fill', appearance.fill);
     light.style.setProperty('--light-glow', appearance.glow);
@@ -403,10 +472,16 @@ function queryLightLevel(light) {
     if (level) {
         window.myAPI.sendCommand(level);
     }
-    if (isColourCircuit(light.dataset.circuit)) {
+    // Colour / TW second sides share the same channel address as brightness.
+    if (hasColourChannelPair(light.dataset)) {
         const colour = colourQuery(light.dataset);
         if (colour) {
             window.myAPI.sendCommand(colour);
+        }
+    } else if (hasTwChannelPair(light.dataset)) {
+        const tw = twColourQuery(light.dataset);
+        if (tw) {
+            window.myAPI.sendCommand(tw);
         }
     }
 }
@@ -423,6 +498,21 @@ function sendLightColour(light, colour) {
     }
     setLightColour(light, next);
     // Colour changes are visible only when the zone has level; restore or full-on.
+    if (!(Number(light.dataset.level) > 0)) {
+        sendLightLevel(light, Number(light.dataset.lastLevel) || 255);
+    }
+}
+
+function sendLightTwColour(light, kelvin) {
+    const next = formatTwCommandValue(kelvin);
+    if (!isDemoMode()) {
+        const command = twColourFadeCommand(light.dataset, next);
+        if (!command) {
+            return;
+        }
+        window.myAPI.sendCommand(command);
+    }
+    setLightTwColour(light, next);
     if (!(Number(light.dataset.level) > 0)) {
         sendLightLevel(light, Number(light.dataset.lastLevel) || 255);
     }
@@ -451,13 +541,25 @@ function refreshChannelDisplay(light) {
             input.disabled = !assigned;
         });
         syncColourWheel(light, assigned);
+        syncTwSlider(light, assigned);
     }
 }
 
 function lightTitle(light) {
     const parts = [light.dataset.name, describeChannel(light.dataset)];
+    if (hasColourChannelPair(light.dataset)) {
+        parts.push('brightness + colour');
+    } else if (hasTwChannelPair(light.dataset)) {
+        parts.push('brightness + TW');
+    }
     if (light.dataset.level !== undefined && channelAddress(light.dataset)) {
         parts.push(`${levelToPercent(Number(light.dataset.level))}%`);
+    }
+    if (isTwCircuit(light.dataset.circuit) && light.dataset.twColour) {
+        const kelvin = parseTwKelvin(light.dataset.twColour);
+        if (kelvin) {
+            parts.push(`${kelvin}K`);
+        }
     }
     if (light.classList.contains('channel-error')) {
         parts.push('Channel reports a fault');
@@ -481,6 +583,10 @@ function buildLightMenu(light) {
                 <span class="light-level-value">0%</span>
             </div>
             <input type="range" class="light-level-slider" min="0" max="100" step="1" value="0" aria-label="Brightness" />
+            <div class="light-tw-slot" hidden>
+                <p class="light-menu-tw-label">Colour temperature</p>
+                <input type="range" class="light-tw-slider" min="${TW_KELVIN_MIN}" max="${TW_KELVIN_MAX}" step="${TW_KELVIN_STEP}" value="2700" aria-label="Colour temperature" />
+            </div>
             <div class="light-colour-slot"></div>
         </div>
     `;
@@ -488,6 +594,7 @@ function buildLightMenu(light) {
     const slider = menu.querySelector('.light-level-slider');
     const toggle = menu.querySelector('.light-power-toggle');
     const valueLabel = menu.querySelector('.light-level-value');
+    const twSlider = menu.querySelector('.light-tw-slider');
     const colourSlot = menu.querySelector('.light-colour-slot');
     const wheel = createColourWheel({
         onChange: (hex) => {
@@ -514,8 +621,25 @@ function buildLightMenu(light) {
             valueLabel.textContent = formatted;
         },
     });
+    enhanceRangeWithPip(twSlider, {
+        variant: SLIDER_VARIANT_TW,
+        format: (value) => `${Math.round(Number(value) || TW_KELVIN_MIN)}K`,
+    });
     slider.addEventListener('change', () => {
         sendLightLevel(light, percentToLevel(slider.value));
+    });
+    twSlider.addEventListener('input', () => {
+        if (!isTwCircuit(light.dataset.circuit)) {
+            return;
+        }
+        light.dataset.twColour = formatTwCommandValue(twSlider.value);
+        applyLightAppearance(light);
+    });
+    twSlider.addEventListener('change', () => {
+        if (!isTwCircuit(light.dataset.circuit)) {
+            return;
+        }
+        sendLightTwColour(light, twSlider.value);
     });
     toggle.addEventListener('change', () => {
         const restore = Number(light.dataset.lastLevel) || percentToLevel(100);
@@ -540,6 +664,29 @@ function syncColourWheel(light, assigned = channelAddress(light.dataset) !== nul
     }
 }
 
+function syncTwSlider(light, assigned = channelAddress(light.dataset) !== null) {
+    const menu = light.querySelector('.LightHoverMenu');
+    if (!menu) {
+        return;
+    }
+    const slot = menu.querySelector('.light-tw-slot');
+    const slider = menu.querySelector('.light-tw-slider');
+    if (!slot || !slider) {
+        return;
+    }
+    const show = isTwCircuit(light.dataset.circuit) && commandFamily(light.dataset) !== 'DALI';
+    slot.hidden = !show;
+    slider.disabled = !assigned || !show;
+    if (show) {
+        const kelvin = parseTwKelvin(light.dataset.twColour || defaultTwColour());
+        if (slider._pipSlider) {
+            slider._pipSlider.setValue(kelvin);
+        } else {
+            slider.value = String(kelvin);
+        }
+    }
+}
+
 function createLightElement(light) {
     const lightElement = document.createElement('div');
     lightElement.className = 'light locked';
@@ -553,7 +700,9 @@ function createLightElement(light) {
     lightElement.dataset.deviceId = light.deviceId;
     lightElement.dataset.icon = normalizeLightIcon(light.icon || guessIconFromName(light.name));
     lightElement.dataset.circuit = normalizeCircuit(light.circuit);
-    if (isColourCircuit(lightElement.dataset.circuit)) {
+    if (isTwCircuit(lightElement.dataset.circuit)) {
+        lightElement.dataset.twColour = defaultTwColour(light.twColour || light.colour);
+    } else if (isColourCircuit(lightElement.dataset.circuit)) {
         lightElement.dataset.colour = defaultColourForCircuit(lightElement.dataset.circuit, light.colour);
     }
 
@@ -711,6 +860,7 @@ function openLightEditor(light) {
     populateModuleSelect(moduleAddr, deviceId);
     syncChannelFieldForDevice(deviceId, channel, moduleAddr);
     syncModuleHint();
+    syncCircuitFieldVisibility();
 
     openEditor('lighteditmenu');
     document.getElementById('edit-light-name').focus();
@@ -739,6 +889,7 @@ function openLightEditor(light) {
             addr
         );
         syncModuleHint();
+        syncCircuitFieldVisibility();
     });
 }
 
@@ -856,6 +1007,46 @@ function syncModuleHint() {
     hint.textContent = '';
 }
 
+/** Circuit / dimming type is only for Add manually (popup + main panel after manual apply). */
+function syncCircuitFieldVisibility() {
+    const field = document.getElementById('edit-light-circuit-field');
+    if (!field) {
+        return;
+    }
+    field.hidden = !manualModuleSelection;
+    syncCircuitPairHints();
+}
+
+function circuitPairHintText(circuit) {
+    const kind = normalizeCircuit(circuit);
+    if (isTwCircuit(kind)) {
+        return 'Tuneable white uses the selected channel for both brightness and colour temperature (CHANTWCOLR / DMXTWCOLR side).';
+    }
+    if (isColourCircuit(kind)) {
+        return 'Colour circuits use the selected channel for both brightness and colour (CHANRGBCOLR / DMXRGBCOLR side).';
+    }
+    return '';
+}
+
+/** Hint when circuit is RGB/RGBW or TW — one channel wires brightness + colour/TW sides. */
+function syncCircuitPairHints() {
+    const editCircuit = normalizeCircuit((document.getElementById('edit-light-circuit') || {}).value || 'dim');
+    const manualCircuit = normalizeCircuit((document.getElementById('manual-light-circuit') || {}).value || 'dim');
+    const editHint = document.getElementById('edit-light-pair-hint');
+    const manualHint = document.getElementById('manual-light-pair-hint');
+    const editText = circuitPairHintText(editCircuit);
+    const fieldHidden = Boolean(document.getElementById('edit-light-circuit-field')?.hidden);
+    if (editHint) {
+        editHint.textContent = editText;
+        editHint.hidden = !editText || fieldHidden;
+    }
+    if (manualHint) {
+        const manualText = circuitPairHintText(manualCircuit);
+        manualHint.textContent = manualText;
+        manualHint.hidden = !manualText;
+    }
+}
+
 function channelValuesMatch(a, b) {
     const left = String(a ?? '').trim();
     const right = String(b ?? '').trim();
@@ -884,6 +1075,10 @@ function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
         const option = document.createElement('option');
         option.value = item.value;
         option.textContent = item.label;
+        const channelName = String(item.name || '').trim();
+        if (channelName) {
+            option.dataset.channelName = channelName;
+        }
         select.appendChild(option);
     });
 
@@ -902,6 +1097,21 @@ function syncChannelFieldForDevice(deviceId, currentValue, moduleAddr = '') {
         select.value = '';
     }
     select.disabled = !deviceId;
+}
+
+/** When the user picks an Info catalog channel, fill Name from that channel (still editable). */
+function applyInfoChannelNameToEditor() {
+    const select = document.getElementById('edit-light-channel-select');
+    const nameInput = document.getElementById('edit-light-name');
+    if (!select || !nameInput || manualModuleSelection) {
+        return;
+    }
+    const option = select.selectedOptions && select.selectedOptions[0];
+    const channelName = option && option.dataset ? String(option.dataset.channelName || '').trim() : '';
+    if (!channelName) {
+        return;
+    }
+    nameInput.value = channelName;
 }
 
 function ensureManualDeviceIdOptions() {
@@ -949,6 +1159,8 @@ function openManualModuleModal(seed = null) {
     const binding = seed || readEditorModuleBinding() || seedForManualModal();
     const addressInput = document.getElementById('manual-light-module');
     const deviceSelect = document.getElementById('manual-light-device-id');
+    const circuitSelect = document.getElementById('manual-light-circuit');
+    const mainCircuit = document.getElementById('edit-light-circuit');
     addressInput.value = formatAddress(binding.addr) || (binding.addr ? String(binding.addr) : '');
     const deviceId = String(binding.deviceId ?? binding.devcode ?? '').trim();
     deviceSelect.value = deviceId && isKnownDeviceCode(deviceId) ? String(Number(deviceId)) : '';
@@ -956,6 +1168,14 @@ function openManualModuleModal(seed = null) {
         ? binding.channel
         : (readChannelEditorValue() || '');
     syncManualChannelField(deviceSelect.value, channelSeed);
+    if (circuitSelect) {
+        circuitSelect.value = normalizeCircuit(
+            binding.circuit
+            || (mainCircuit && mainCircuit.value)
+            || (editingLight && editingLight.dataset.circuit)
+            || 'dim'
+        );
+    }
     setLightManualModalOpen(true);
 }
 
@@ -976,6 +1196,7 @@ export function cancelLightManualModal() {
         binding ? String(binding.devcode || '') : ''
     );
     syncModuleHint();
+    syncCircuitFieldVisibility();
 }
 
 function isLightManualModalOpenSafe() {
@@ -1011,6 +1232,13 @@ function applyManualModuleModal() {
         return;
     }
 
+    const circuitSelect = document.getElementById('manual-light-circuit');
+    const circuit = normalizeCircuit(circuitSelect ? circuitSelect.value : 'dim');
+    const mainCircuit = document.getElementById('edit-light-circuit');
+    if (mainCircuit) {
+        mainCircuit.value = circuit;
+    }
+
     manualModuleSelection = {
         addr: Number(address),
         devcode: Number(deviceId),
@@ -1025,6 +1253,7 @@ function applyManualModuleModal() {
     populateModuleSelect(address, deviceId);
     syncChannelFieldForDevice(deviceId, channel || '', address);
     syncModuleHint();
+    syncCircuitFieldVisibility();
     setLightManualModalOpen(false);
 }
 

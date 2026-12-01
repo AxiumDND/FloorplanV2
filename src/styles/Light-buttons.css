@@ -136,7 +136,8 @@
   color: var(--settings-text, #e8eef6);
 }
 
-.light.colour-circuit .LightHoverMenu {
+.light.colour-circuit .LightHoverMenu,
+.light.tw-circuit .LightHoverMenu {
   width: 248px;
 }
 
@@ -189,6 +190,27 @@
 
 .light-colour-slot {
   margin-top: 12px;
+}
+
+.light-tw-slot {
+  margin-top: 12px;
+}
+
+.light-tw-slot[hidden] {
+  display: none !important;
+}
+
+.light-menu-tw-label {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--settings-muted, #9aa7b8);
+}
+
+.LightHoverMenu .light-tw-slider {
+  width: 100%;
+  margin: 0;
 }
 
 .light-colour-wheel {

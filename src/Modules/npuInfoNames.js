@@ -316,6 +316,7 @@ AREA,10,Landing
 MODULE,1,12,1,Ground floor dimmer
 MODULE,2,12,6,First floor dimmer
 MODULE,3,15,6,Master colour IO
+MODULE,4,18,6,Master DBM TW
 CHAN,1,12,1,1,Kitchen downlights
 CHAN,1,12,2,1,Kitchen undercabinet
 CHAN,1,12,3,2,Dining pendant
@@ -337,6 +338,7 @@ CHAN,2,12,8,9,Bedroom 3 wall light
 CHAN,2,12,9,10,Landing downlights
 CHAN,2,12,10,10,Landing wall wash
 DMX,3,15,1,6,Master coffer
+CHAN,4,18,1,6,Master ambient TW
 `;
 
 /** Install the offline demo names catalog (no NPU fetch). */

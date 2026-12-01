@@ -7,9 +7,11 @@
 // Documented gateway messages (docs/gateway-interface.md 7.2/7.3/7.5, vol 2 chapters 3 and 6):
 //   $CHANFADE / $DALIFADE / $DMXFADE,<addr>,<devcode>,<n>,<level>,<fadetime(ms)>;
 //   $CHANRGBCOLRFADE / $DMXRGBCOLRFADE,<addr>,<devcode>,<n>,#<wrgb>,<fadetime(ms)>;
+//   $CHANTWCOLRFADE / $DMXTWCOLRFADE,<addr>,<devcode>,<n>,#<kelvin>K,<fadetime(ms)>;
 //   ?CHANLEVELX / ?DALILEVELX / ?DMXLEVELX,<addr>,<devcode>,<n>;
 //   ?CHANRGB / ?DMXRGB,<addr>,<devcode>,<n>;
-//   !CHAN* / !DALI* / !DMX* level, stop, err, and colour events
+//   ?CHANTW / ?DMXTW,<addr>,<devcode>,<n>;
+//   !CHAN* / !DALI* / !DMX* level, stop, err, colour, and TW events
 
 export const MAX_LEVEL = 255;
 export const DEFAULT_FADE_MS = 500;
@@ -172,6 +174,16 @@ export function colourQuery(light) {
     return `?${prefix},${address.addr},${address.devcode},${address.chan};`;
 }
 
+/** TW colour-temperature status query (docs 7.5.4). Same channel as brightness; DALI addressable has no TW. */
+export function twColourQuery(light) {
+    const address = channelAddress(light);
+    if (!address || address.family === 'DALI') {
+        return null;
+    }
+    const prefix = address.family === 'DMX' ? 'DMXTW' : 'CHANTW';
+    return `?${prefix},${address.addr},${address.devcode},${address.chan};`;
+}
+
 export function normalizeCircuit(value) {
     const text = String(value || '').trim().toLowerCase();
     if (text === 'rgbw') {
@@ -180,12 +192,52 @@ export function normalizeCircuit(value) {
     if (text === 'rgb' || text === 'colour' || text === 'color') {
         return 'rgb';
     }
+    const compact = text.replace(/[\s_-]+/g, '');
+    if (compact === 'tw' || compact === 'tuneable' || compact === 'tunable'
+        || compact === 'tuneablewhite' || compact === 'tunablewhite') {
+        return 'tw';
+    }
     return 'dim';
 }
 
 export function isColourCircuit(value) {
     const kind = normalizeCircuit(value);
     return kind === 'rgb' || kind === 'rgbw';
+}
+
+export function isTwCircuit(value) {
+    return normalizeCircuit(value) === 'tw';
+}
+
+/**
+ * Gateway colour / TW “second side” kinds on the same addr/devcode/chan as brightness
+ * (Vol 1 §6.5 / §7.5; scene forms SCN* in Vol 3):
+ *   CHANRGBCOLR, DMXRGBCOLR, CHANRGBPLAY, DMXRGBPLAY,
+ *   CHANTWCOLR, DMXTWCOLR
+ * Live control uses *RGBCOLRFADE / *TWCOLRFADE (and *RGBPLAYFADE for sequences).
+ */
+export const COLOUR_SIDE_KINDS = Object.freeze([
+    'CHANRGBCOLR',
+    'DMXRGBCOLR',
+    'CHANRGBPLAY',
+    'DMXRGBPLAY',
+    'CHANTWCOLR',
+    'DMXTWCOLR',
+]);
+
+/** RGB / RGBW fixtures: one channel → brightness (level) + RGB colour sides. */
+export function hasColourChannelPair(light) {
+    return isColourCircuit(light && light.circuit) && channelAddress(light) !== null;
+}
+
+/** TW fixtures: one channel → brightness (level) + colour-temperature sides. */
+export function hasTwChannelPair(light) {
+    return isTwCircuit(light && light.circuit) && channelAddress(light) !== null;
+}
+
+/** Either colour or TW circuit with a bound channel (dual-control pair). */
+export function hasDualChannelSides(light) {
+    return hasColourChannelPair(light) || hasTwChannelPair(light);
 }
 
 // Accepts #RRGGBB or #WWRRGGBB (white + RGB). Returns { hex, r, g, b, w } or null.
@@ -268,6 +320,58 @@ export function colourFadeCommand(light, colour, fadeMs = DEFAULT_FADE_MS) {
     const fade = Math.max(0, Math.round(Number(fadeMs) || 0));
     const name = address.family === 'DMX' ? 'DMXRGBCOLRFADE' : 'CHANRGBCOLRFADE';
     return `$${name},${address.addr},${address.devcode},${address.chan},${wrgb},${fade};`;
+}
+
+/** Set TW colour temperature on the same channel as brightness (docs 7.5.2). */
+export function twColourFadeCommand(light, kelvinOrPreset, fadeMs = DEFAULT_FADE_MS) {
+    const address = channelAddress(light);
+    if (!address || address.family === 'DALI' || !isTwCircuit(light && light.circuit)) {
+        return null;
+    }
+    const token = formatTwColourToken(kelvinOrPreset);
+    if (!token) {
+        return null;
+    }
+    const fade = Math.max(0, Math.round(Number(fadeMs) || 0));
+    const name = address.family === 'DMX' ? 'DMXTWCOLRFADE' : 'CHANTWCOLRFADE';
+    return `$${name},${address.addr},${address.devcode},${address.chan},${token},${fade};`;
+}
+
+/** Normalize a Kelvin / preset token for TW commands (`#2700K` or 48–63). */
+export function formatTwColourToken(value) {
+    const text = String(value || '').trim();
+    if (!text) {
+        return null;
+    }
+    const kelvin = /^#?(\d{3,4})K$/i.exec(text);
+    if (kelvin) {
+        const number = Number(kelvin[1]);
+        if (number >= 1000 && number <= 10000) {
+            return `#${number}K`;
+        }
+        return null;
+    }
+    if (/^\d+$/.test(text)) {
+        const number = Number(text);
+        if (number >= 48 && number <= 63) {
+            return String(number).padStart(3, '0');
+        }
+        if (number >= 1000 && number <= 10000) {
+            return `#${number}K`;
+        }
+    }
+    return null;
+}
+
+export function parseTwColourToken(value) {
+    const token = formatTwColourToken(value);
+    if (!token) {
+        return null;
+    }
+    if (token.startsWith('#')) {
+        return { kind: 'kelvin', value: Number(token.slice(1, -1)), token };
+    }
+    return { kind: 'preset', value: Number(token), token };
 }
 
 export function levelToPercent(level) {
@@ -356,6 +460,27 @@ export function parseChannelMessage(message) {
             return null;
         }
         return { type: 'colour', family, addr, devcode, chan, colour: colour.hex, playing: name.endsWith('PLAY') };
+    }
+    if (name === 'CHANTWCOLR' || name === 'DMXTWCOLR') {
+        const values = numbers(rest.slice(0, 3));
+        if (!values || values.length < 3 || rest.length < 5) {
+            return null;
+        }
+        const [addr, devcode, chan] = values;
+        const tw = parseTwColourToken(rest[4]);
+        if (!tw) {
+            return null;
+        }
+        return {
+            type: 'tw',
+            family,
+            addr,
+            devcode,
+            chan,
+            twColour: tw.token,
+            kelvin: tw.kind === 'kelvin' ? tw.value : null,
+            preset: tw.kind === 'preset' ? tw.value : Number(rest[3]) || null,
+        };
     }
     return null;
 }

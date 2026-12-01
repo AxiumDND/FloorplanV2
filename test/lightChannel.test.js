@@ -93,6 +93,80 @@ test('colour helpers parse wrgb and build a level-scaled display colour', async 
     assert.strictEqual(formatWrgb('rgbw', '#80FF0000'), '#80FF0000');
 });
 
+test('TW circuits share one channel for brightness and colour-temperature sides', async () => {
+    const {
+        hasTwChannelPair,
+        isTwCircuit,
+        normalizeCircuit,
+        parseChannelMessage,
+        twColourFadeCommand,
+        twColourQuery,
+    } = await load();
+
+    assert.strictEqual(normalizeCircuit('Tuneable white'), 'tw');
+    assert.ok(isTwCircuit('tw'));
+    const light = { module: '004', deviceId: '18', channel: '1', circuit: 'tw' };
+    assert.ok(hasTwChannelPair(light));
+    assert.strictEqual(twColourQuery(light), '?CHANTW,4,18,1;');
+    assert.strictEqual(
+        twColourFadeCommand(light, '#2700K', 3000),
+        '$CHANTWCOLRFADE,4,18,1,#2700K,3000;'
+    );
+    assert.strictEqual(
+        twColourFadeCommand({ ...light, channel: 'dmx2' }, 50, 0),
+        '$DMXTWCOLRFADE,4,18,2,050,0;'
+    );
+    assert.deepStrictEqual(parseChannelMessage('!CHANTWCOLR,004,018,001,048,#3000K;'), {
+        type: 'tw',
+        family: 'CHAN',
+        addr: 4,
+        devcode: 18,
+        chan: 1,
+        twColour: '#3000K',
+        kelvin: 3000,
+        preset: 48,
+    });
+});
+
+test('RGB/colour circuits share one channel for brightness and colour sides', async () => {
+    const {
+        COLOUR_SIDE_KINDS,
+        colourFadeCommand,
+        colourQuery,
+        fadeCommand,
+        hasColourChannelPair,
+        hasDualChannelSides,
+        normalizeCircuit,
+    } = await load();
+
+    assert.ok(COLOUR_SIDE_KINDS.includes('CHANRGBCOLR'));
+    assert.ok(COLOUR_SIDE_KINDS.includes('DMXRGBCOLR'));
+    assert.ok(COLOUR_SIDE_KINDS.includes('CHANRGBPLAY'));
+    assert.ok(COLOUR_SIDE_KINDS.includes('DMXRGBPLAY'));
+    assert.ok(COLOUR_SIDE_KINDS.includes('CHANTWCOLR'));
+    assert.ok(COLOUR_SIDE_KINDS.includes('DMXTWCOLR'));
+
+    const rgb = { module: '001', deviceId: '12', channel: '2', circuit: 'rgb' };
+    assert.strictEqual(normalizeCircuit('colour'), 'rgb');
+    assert.ok(hasColourChannelPair(rgb));
+    assert.ok(hasDualChannelSides(rgb));
+    assert.strictEqual(fadeCommand(rgb, 128, 0), '$CHANFADE,1,12,2,128,0;');
+    assert.strictEqual(colourQuery(rgb), '?CHANRGB,1,12,2;');
+    assert.strictEqual(
+        colourFadeCommand(rgb, '#FF0000', 500),
+        '$CHANRGBCOLRFADE,1,12,2,#FF0000,500;'
+    );
+
+    const dmx = { module: '003', deviceId: '15', channel: 'dmx1', circuit: 'rgbw' };
+    assert.ok(hasColourChannelPair(dmx));
+    assert.strictEqual(fadeCommand(dmx, 255, 0), '$DMXFADE,3,15,1,255,0;');
+    assert.strictEqual(colourQuery(dmx), '?DMXRGB,3,15,1;');
+    assert.strictEqual(
+        colourFadeCommand(dmx, '#80FF0000', 0),
+        '$DMXRGBCOLRFADE,3,15,1,#80FF0000,0;'
+    );
+});
+
 test('DIN-INT Extra DMX zones use DMX fade / colour / query commands', async () => {
     const {
         channelAddress,

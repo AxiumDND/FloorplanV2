@@ -27,3 +27,15 @@ test('colour circuits show the live RGB/RGBW colour when on', async () => {
     assert.ok(isColourCircuit('rgbw'));
     assert.equal(defaultColourForCircuit('rgbw', '#FF0000'), '#00FF0000');
 });
+
+test('TW circuits tint from Kelvin on the colour-temperature side', async () => {
+    const { lightAppearance, isTwCircuit, defaultTwColour, kelvinAppearanceColour } = await load();
+    assert.ok(isTwCircuit('tw'));
+    assert.equal(defaultTwColour(''), '#2700K');
+    const warm = kelvinAppearanceColour(2700, 255);
+    const cool = kelvinAppearanceColour(6500, 255);
+    assert.notEqual(warm, cool);
+    const on = lightAppearance({ circuit: 'tw', level: 255, twColour: '#2700K' });
+    assert.equal(on.circuit, 'tw');
+    assert.equal(on.fill, warm);
+});
