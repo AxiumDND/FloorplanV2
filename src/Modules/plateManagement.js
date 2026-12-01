@@ -445,13 +445,10 @@ function createPlateElement(plate) {
 /** Compact brushed-steel glyph sized like a light icon; columns follow layout. */
 function plateIconSvg(layoutId, plateId = '0') {
     const layout = plateColumnLayout(layoutId);
-    const showRight = layout.columns.some((column) => column.id === 'right');
-    // Bottom key sits closer to the upper stack (smaller gap than a full key pitch).
-    const leftKeys = showRight
-        ? [[6.2, 4.2], [6.2, 7.4], [6.2, 10.6], [6.2, 13.8], [6.2, 16.4]]
-        : [[8.5, 4.2], [8.5, 7.4], [8.5, 10.6], [8.5, 13.8], [8.5, 16.4]];
+    // Same left/right key positions for every layout (2/5 leave the right column empty).
+    const leftKeys = [[6.2, 4.2], [6.2, 7.4], [6.2, 10.6], [6.2, 13.8], [6.2, 16.4]];
     const rightKeys = [[14.2, 4.2], [14.2, 7.4], [14.2, 10.6], [14.2, 13.8], [14.2, 16.4]];
-    const keyW = showRight ? 3.6 : 7;
+    const keyW = 3.6;
     const keyH = 2.6;
     const left = layout.columns.find((column) => column.id === 'left');
     const right = layout.columns.find((column) => column.id === 'right');
@@ -473,15 +470,13 @@ function plateIconSvg(layoutId, plateId = '0') {
         const [x, y] = leftKeys[index];
         paintKey(x, y);
     });
-    if (showRight) {
-        rightSlots.forEach((btn, index) => {
-            if (!rightActive.has(btn)) {
-                return;
-            }
-            const [x, y] = rightKeys[index];
-            paintKey(x, y);
-        });
-    }
+    rightSlots.forEach((btn, index) => {
+        if (!rightActive.has(btn)) {
+            return;
+        }
+        const [x, y] = rightKeys[index];
+        paintKey(x, y);
+    });
 
     return `
         <svg viewBox="0 0 24 24" aria-hidden="true">

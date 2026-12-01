@@ -208,13 +208,7 @@
     0 10px 28px rgba(0, 0, 0, 0.35);
 }
 
-.plate-popup-face[data-layout="2"],
-.plate-popup-face[data-layout="5"] {
-  grid-template-columns: minmax(0, 1fr);
-  width: min(220px, 100%);
-  padding-left: 24%;
-  padding-right: 24%;
-}
+/* 2/5-btn keep the full two-column face so keys match the 10-btn left column */
 
 .plate-popup-column {
   /* 4 stack rows + gap + bottom row — bottom key same height as stack keys */
@@ -338,10 +332,5 @@
     --sgp-col-gap: 16px;
     width: min(300px, 100%);
     padding: 15% 13%;
-  }
-
-  .plate-popup-face[data-layout="2"],
-  .plate-popup-face[data-layout="5"] {
-    width: min(200px, 100%);
   }
 }
