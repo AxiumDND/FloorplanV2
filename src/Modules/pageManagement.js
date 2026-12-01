@@ -2,6 +2,7 @@ import { loadPageButtonData } from './settingsManagement.js';
 import { getCurrentFloor, getFloorNames, getFloorStage, goToFloor } from './floorManagement.js';
 import { describeTarget, targetPage } from './pageButton.js';
 import { openEditor, closeEditor } from './panelControls.js';
+import { nextFreePlanPosition } from './planPlacement.js';
 
 let editingButton = null;
 
@@ -30,11 +31,12 @@ export async function addPageButtonToCurrentFloor() {
         return;
     }
 
+    const placement = nextFreePlanPosition(stage, { left: 45, top: 55 });
     const element = createPageElement({
         id: nextPageId(),
         floor,
-        left: '45%',
-        top: '55%',
+        left: placement.left,
+        top: placement.top,
         name: 'New Page',
         target: '0',
     });
