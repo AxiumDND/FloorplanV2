@@ -485,11 +485,12 @@ function plateIconSvg(layoutId, plateId = '0') {
     return `
         <svg viewBox="0 0 24 24" aria-hidden="true">
             <defs>
-                <linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="#9aa3ad"/>
-                    <stop offset="35%" stop-color="#d7dde3"/>
-                    <stop offset="70%" stop-color="#b7c0c8"/>
-                    <stop offset="100%" stop-color="#8e97a1"/>
+                <linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#8a929b"/>
+                    <stop offset="28%" stop-color="#e2e7ec"/>
+                    <stop offset="52%" stop-color="#aeb6be"/>
+                    <stop offset="76%" stop-color="#d7dde3"/>
+                    <stop offset="100%" stop-color="#7f8790"/>
                 </linearGradient>
             </defs>
             <rect x="2.5" y="2.5" width="19" height="19" rx="2.2" fill="url(#${gradId})" stroke="#6f7882" stroke-width="0.8"/>

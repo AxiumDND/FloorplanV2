@@ -6,13 +6,13 @@
   height: 34px;
   padding: 3px;
   background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.18) 100%),
-    repeating-linear-gradient(
-      90deg,
-      #c8ced4 0px,
-      #d5dbe2 1px,
-      #b8c0c8 2px,
-      #cfd5db 3px
+    linear-gradient(
+      135deg,
+      #8e97a1 0%,
+      #d7dde3 28%,
+      #aeb6be 52%,
+      #e2e7ec 74%,
+      #9aa3ad 100%
     );
   border: 1px solid rgba(70, 78, 88, 0.55);
   border-radius: 4px;
@@ -190,16 +190,17 @@
   box-sizing: border-box;
   border-radius: 10px;
   border: 1px solid rgba(90, 98, 108, 0.65);
+  /* Diagonal silver sheen across the metal face */
   background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.28) 0%, transparent 14%, transparent 86%, rgba(0, 0, 0, 0.2) 100%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 8%, transparent 92%, rgba(0, 0, 0, 0.14) 100%),
-    repeating-linear-gradient(
-      90deg,
-      #b9c1c9 0px,
-      #d7dde3 1px,
-      #aeb6be 2px,
-      #c9d0d7 3px,
-      #b4bcc4 4px
+    linear-gradient(
+      135deg,
+      #8a929b 0%,
+      #c5ccd4 18%,
+      #e8edf2 34%,
+      #b0b8c0 50%,
+      #dce2e8 66%,
+      #9aa3ad 82%,
+      #7f8790 100%
     );
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
