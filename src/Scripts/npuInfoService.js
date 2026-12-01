@@ -20,6 +20,8 @@ function buildInfoPath(what, filters = {}) {
     // PDF spells filter `foraddess`; jQuery example uses `foraddress`. Send both when filtering by addr.
     const address = String(filters.foraddress || filters.foraddess || '').trim();
     const deviceCode = String(filters.fordevicecode || '').trim();
+    const forarea = String(filters.forarea || '').trim();
+    const forscene = String(filters.forscene || '').trim();
     if (address) {
         params.set('foraddress', address);
         params.set('foraddess', address);
@@ -27,16 +29,29 @@ function buildInfoPath(what, filters = {}) {
     if (deviceCode) {
         params.set('fordevicecode', deviceCode);
     }
+    if (forarea) {
+        params.set('forarea', forarea);
+    }
+    if (forscene) {
+        params.set('forscene', forscene);
+    }
     return `/info?${params.toString()}`;
 }
 
-function fetchInfoCsv(settings, { what = 'names', foraddress, foraddess, fordevicecode } = {}) {
+function fetchInfoCsv(settings, {
+    what = 'names',
+    foraddress,
+    foraddess,
+    fordevicecode,
+    forarea,
+    forscene,
+} = {}) {
     const host = String((settings && settings.host) || '').trim();
     if (!host) {
         return Promise.reject(new Error('No IP address set.'));
     }
     const port = (settings && settings.httpPort) || DEFAULT_HTTP_PORT;
-    const path = buildInfoPath(what, { foraddress, foraddess, fordevicecode });
+    const path = buildInfoPath(what, { foraddress, foraddess, fordevicecode, forarea, forscene });
     const auth = basicAuthHeader(settings && settings.username, settings && settings.password);
     const headers = {
         Accept: 'text/csv, text/plain, */*',
@@ -83,8 +98,15 @@ async function fetchAndParseNames(settings, filters = {}) {
     return parseNamesFile(text);
 }
 
+async function fetchAndParseLevels(settings, filters = {}) {
+    const text = await fetchInfoCsv(settings, { what: 'levels', ...filters });
+    const { parseLevelsFile } = await import('../Modules/npuInfoLevels.js');
+    return parseLevelsFile(text);
+}
+
 module.exports = {
     buildInfoPath,
     fetchInfoCsv,
     fetchAndParseNames,
+    fetchAndParseLevels,
 };

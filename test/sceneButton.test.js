@@ -43,6 +43,10 @@ test('scene state replies and events are parsed', async () => {
     assert.strictEqual(reportMatchesScene({ scene: '001' }, { scene: 1 }), true);
     assert.strictEqual(reportMatchesScene({ scene: '2' }, { scene: 1 }), false);
     assert.strictEqual(reportMatchesScene({ scene: '0' }, { scene: 0 }), false);
+    // Area/Scene ids from the catalog: when both sides carry an area, they must agree.
+    assert.strictEqual(reportMatchesScene({ scene: '11', area: '1' }, { scene: 11, area: 1 }), true);
+    assert.strictEqual(reportMatchesScene({ scene: '11', area: '2' }, { scene: 11, area: 1 }), false);
+    assert.strictEqual(reportMatchesScene({ scene: '11', area: '1' }, { scene: 11 }), true);
 });
 
 test('scene buttons are read from the settings view', async () => {

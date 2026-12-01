@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const { createGatewayConnection } = require('./gatewayConnection');
+const { createGatewayConnection, normalizeConnectionType } = require('./gatewayConnection');
+const { createEventMonitor } = require('./eventMonitor');
 const { createSettingsStore, SECRET_ERROR, DEFAULT_CONNECTION } = require('./settingsStore');
 const {
     clearFloorImages,
@@ -23,13 +24,111 @@ let sessionKind = 'demo';
 let onGatewayMessage = () => {};
 let onConnectionStatus = () => {};
 let onNpuTraffic = () => {};
+// Connection Test must not open TCP 26; Save / reconnect re-enables the monitor.
+let eventMonitorAllowed = true;
+let eventMonitor = null;
+let connection = null;
+// Test-only port overrides (production always uses gateway defaults).
+let testHttpPort = null;
+let testTcpPort = null;
 
-const connection = createGatewayConnection({
+function publishConnectionStatus(status) {
+    const liveEvents = eventMonitor ? eventMonitor.getStatus() : { state: 'off', host: '', message: '' };
+    onConnectionStatus({
+        ...status,
+        liveEvents: liveEvents.state,
+        liveEventsHost: liveEvents.host || '',
+        liveEventsMessage: liveEvents.message || '',
+    });
+}
+
+function stopEventMonitor(reason) {
+    if (eventMonitor) {
+        eventMonitor.stop(reason);
+    }
+}
+
+function syncEventMonitor(controlStatus) {
+    const status = controlStatus || (connection ? connection.getStatus() : null);
+    if (!eventMonitor || !status) {
+        return;
+    }
+    if (!eventMonitorAllowed || !allowLiveNpu()) {
+        stopEventMonitor(eventMonitorAllowed ? 'demo' : 'test');
+        return;
+    }
+
+    const state = status.state;
+    if (state === 'login-failed' || state === 'error' || state === 'disconnected') {
+        stopEventMonitor(state || 'control-down');
+        return;
+    }
+
+    // Legacy TCP control already carries events on the command socket — do not open a second session.
+    if (normalizeConnectionType(status.type) === 'tcp') {
+        stopEventMonitor('legacy-tcp-control');
+        return;
+    }
+
+    if (state !== 'connected') {
+        return;
+    }
+
+    let settings;
+    try {
+        settings = getStore().getConnectionSettings();
+    } catch (error) {
+        if (error.code === SECRET_ERROR) {
+            stopEventMonitor('secrets');
+            return;
+        }
+        throw error;
+    }
+
+    // Only monitor the saved primary host while HTTP control is talking to that same host.
+    if (!settings.host || settings.host !== status.host) {
+        stopEventMonitor('host-mismatch');
+        return;
+    }
+
+    eventMonitor.start({
+        host: settings.host,
+        username: settings.username,
+        password: settings.password,
+        tcpPort: testTcpPort || settings.tcpPort,
+    });
+}
+
+// Used by tests to point HTTP control + TCP monitor at ephemeral local ports.
+function setGatewayTestPorts({ httpPort = null, tcpPort = null } = {}) {
+    testHttpPort = httpPort;
+    testTcpPort = tcpPort;
+}
+
+connection = createGatewayConnection({
     onMessage: (message) => onGatewayMessage(message),
     onStatus: (status) => {
         // Credentials never go to the log; only the state and target are written.
         console.info(`Connection ${status.state} (${status.type} ${status.host})${status.message ? `: ${status.message}` : ''}`);
-        onConnectionStatus(status);
+        syncEventMonitor(status);
+        publishConnectionStatus(status);
+    },
+    onTraffic: (entry) => {
+        const stored = npuDebugLog.append(entry);
+        onNpuTraffic(stored);
+    },
+    log: (line) => console.info(line),
+});
+
+// TCP 26 event stream beside HTTP control (primary host only; never in demo).
+eventMonitor = createEventMonitor({
+    onEvent: (message) => onGatewayMessage(message),
+    onStatus: (monitorStatus) => {
+        console.info(
+            `Event monitor ${monitorStatus.state}${monitorStatus.host ? ` (${monitorStatus.host})` : ''}` +
+                `${monitorStatus.message ? `: ${monitorStatus.message}` : ''}`
+        );
+        publishConnectionStatus(connectionProblem ? { ...connectionProblem } : connection.getStatus());
     },
     onTraffic: (entry) => {
         const stored = npuDebugLog.append(entry);
@@ -175,10 +274,11 @@ function demoDisconnectedStatus() {
 }
 
 function stayOfflineInDemo() {
+    stopEventMonitor('demo');
     connection.disconnect();
     connectionProblem = null;
     const status = demoDisconnectedStatus();
-    onConnectionStatus(status);
+    publishConnectionStatus(status);
     return status;
 }
 
@@ -186,6 +286,9 @@ async function connectFromSettings() {
     if (!allowLiveNpu()) {
         return stayOfflineInDemo();
     }
+
+    // Tear down any prior monitor before control reconnect (host/credential changes).
+    stopEventMonitor('reconnect');
 
     let settings;
     try {
@@ -196,11 +299,15 @@ async function connectFromSettings() {
         }
         connection.disconnect();
         connectionProblem = { state: 'error', type: 'http', host: '', message: error.message };
-        onConnectionStatus(connectionProblem);
+        publishConnectionStatus(connectionProblem);
         return connectionProblem;
     }
     connectionProblem = null;
-    connection.connect(settings);
+    connection.connect({
+        ...settings,
+        httpPort: testHttpPort || settings.httpPort,
+        tcpPort: testTcpPort || settings.tcpPort,
+    });
     return connection.getStatus();
 }
 
@@ -232,24 +339,32 @@ async function testConnection(ip, username, password, connectionType, options = 
                 host,
                 message: error.message,
             };
-            onConnectionStatus(connectionProblem);
+            publishConnectionStatus(connectionProblem);
             return { ok: false, status: connectionProblem };
         }
     }
 
+    // Connection Test is a control probe only — never open/keep TCP 26 for it.
+    eventMonitorAllowed = false;
+    stopEventMonitor('test');
     connectionProblem = null;
-    const status = await connection.connectAndWait({
-        type: connectionType,
-        host,
-        username: user,
-        password: resolvedPassword,
-        httpPort: options.httpPort,
-        tcpPort: options.tcpPort,
-    });
-    if (status.state !== 'connected') {
-        connectionProblem = status.state === 'disconnected' ? null : { ...status };
+    try {
+        const status = await connection.connectAndWait({
+            type: connectionType,
+            host,
+            username: user,
+            password: resolvedPassword,
+            httpPort: options.httpPort,
+            tcpPort: options.tcpPort,
+        });
+        if (status.state !== 'connected') {
+            connectionProblem = status.state === 'disconnected' ? null : { ...status };
+        }
+        return { ok: status.state === 'connected', status };
+    } finally {
+        eventMonitorAllowed = true;
+        stopEventMonitor('test-done');
     }
-    return { ok: status.state === 'connected', status };
 }
 
 function sendCommand(command) {
@@ -261,13 +376,28 @@ function sendCommand(command) {
 
 function getConnectionStatus() {
     if (!allowLiveNpu()) {
-        return demoDisconnectedStatus();
+        return {
+            ...demoDisconnectedStatus(),
+            liveEvents: 'off',
+            liveEventsHost: '',
+            liveEventsMessage: '',
+        };
     }
-    return connectionProblem ? { ...connectionProblem } : connection.getStatus();
+    const base = connectionProblem ? { ...connectionProblem } : connection.getStatus();
+    const liveEvents = eventMonitor.getStatus();
+    return {
+        ...base,
+        liveEvents: liveEvents.state,
+        liveEventsHost: liveEvents.host || '',
+        liveEventsMessage: liveEvents.message || '',
+    };
 }
 
-// Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
-async function fetchNpuInfoNames(filters = {}) {
+function getEventMonitorStatus() {
+    return eventMonitor.getStatus();
+}
+
+async function getInfoConnectionSettings() {
     if (!allowLiveNpu()) {
         throw new Error('Demo mode — fake data only (no NPU Info)');
     }
@@ -283,8 +413,21 @@ async function fetchNpuInfoNames(filters = {}) {
     if (!settings.host) {
         throw new Error('No IP address set.');
     }
+    return settings;
+}
+
+// Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
+async function fetchNpuInfoNames(filters = {}) {
+    const settings = await getInfoConnectionSettings();
     const { fetchAndParseNames } = require('./npuInfoService');
     return fetchAndParseNames(settings, filters || {});
+}
+
+// Vol 3 Info web service: GET /info?what=levels — areas + scenes for plan pickers.
+async function fetchNpuInfoLevels(filters = {}) {
+    const settings = await getInfoConnectionSettings();
+    const { fetchAndParseLevels } = require('./npuInfoService');
+    return fetchAndParseLevels(settings, filters || {});
 }
 
 async function saveGeneralSettings(ip, username, password, connectionType, clearPassword, hosts) {
@@ -468,8 +611,11 @@ module.exports = {
     connectFromSettings,
     testConnection,
     getConnectionStatus,
+    getEventMonitorStatus,
+    setGatewayTestPorts,
     sendCommand,
     fetchNpuInfoNames,
+    fetchNpuInfoLevels,
     saveFloorSettings,
     saveGeneralSettings,
     saveLight,

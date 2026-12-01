@@ -484,5 +484,9 @@ module.exports = {
     normalizeConnectionType,
     validateSettings,
     redactCredentials,
+    splitMessages,
+    messageParts,
+    loginCommand,
+    isLoginAck,
     createGatewayConnection,
 };

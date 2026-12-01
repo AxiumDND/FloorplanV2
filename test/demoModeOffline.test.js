@@ -90,6 +90,10 @@ test('loadDemo stays offline and blocks send/test/connect traffic', withDir(asyn
             () => main.fetchNpuInfoNames(),
             /demo mode/i
         );
+        await assert.rejects(
+            () => main.fetchNpuInfoLevels(),
+            /demo mode/i
+        );
 
         const probed = await main.testConnection('127.0.0.1', 'test', 'test', 'http', { httpPort: gateway.port });
         assert.equal(probed.ok, false);

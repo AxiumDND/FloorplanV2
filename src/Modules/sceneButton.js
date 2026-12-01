@@ -5,7 +5,7 @@
 //   ?SCN,<scn-num>;                                                    query the scene state
 //   !SCN,<scn-num>,<mode>,<flags>,<scn-state>,<scn-level>;             state reply (v02.00+)
 //   !SCNSTATE,<scn-num>,<scn-state>,<scn-level>,<fadetime(ms)>;        state event ($EVTSCN,1;)
-//   $EVTSCN,1;                                                         ask for scene events (raw TCP only)
+//   $EVTSCN,1;                                                         ask for scene events (TCP 26 monitor / legacy TCP)
 
 export const ENABLE_SCENE_EVENTS = '$EVTSCN,1;';
 
@@ -43,9 +43,25 @@ export function activateCommand(button) {
     return recall === null ? null : `${recall}${stateQuery(button)}`;
 }
 
+// Match plan buttons to gateway reports by numeric scene id (and area id when both
+// sides have one). Names are never used — live catalogs come from NPU Info / queries.
 export function reportMatchesScene(button, report) {
     const scene = sceneNumber(button);
-    return Boolean(scene !== null && report && report.scene === scene);
+    if (!(scene !== null && report && report.scene === scene)) {
+        return false;
+    }
+    const buttonArea = Number(String((button && button.area) ?? '').trim());
+    const reportArea = report.area == null ? null : Number(report.area);
+    if (
+        Number.isInteger(buttonArea) &&
+        buttonArea > 0 &&
+        Number.isInteger(reportArea) &&
+        reportArea > 0 &&
+        buttonArea !== reportArea
+    ) {
+        return false;
+    }
+    return true;
 }
 
 function numbers(parts) {

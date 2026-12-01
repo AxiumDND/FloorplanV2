@@ -28,7 +28,15 @@ import {
     sceneSetNamesQuery,
     sceneSetQuery,
 } from './sceneLevels.js';
-import { findArea, findScene, listAreas, listScenesForArea } from './npuCatalog.js';
+import {
+    ensureNpuSceneCatalog,
+    findArea,
+    findScene,
+    getCatalogSource,
+    listAreas,
+    listScenesForArea,
+    useDemoSceneCatalog,
+} from './npuCatalog.js';
 import { nextFreePlanPosition } from './planPlacement.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
 import {
@@ -168,19 +176,59 @@ function isDemoMode() {
     return document.body?.dataset?.demoMode === 'true';
 }
 
+function resyncSceneButtons() {
+    if (isDemoMode()) {
+        return;
+    }
+    const queries = [];
+    document.querySelectorAll('.scene-button').forEach((button) => {
+        const command = stateQuery(button.dataset);
+        if (command) {
+            queries.push(command);
+        }
+    });
+    if (queries.length) {
+        // Prefer one HTTP POST (or one TCP write on legacy control) to seed active highlights.
+        window.myAPI.sendCommand(queries.join(''));
+    }
+}
+
 export function bindSceneFeedback() {
     document.addEventListener('tcp-message', (event) => {
         applySceneReport(parseSceneMessage(event.detail));
     });
 
     let wasConnected = false;
+    let wasListening = false;
     window.myAPI.onConnectionStatus((status) => {
+        if (isDemoMode()) {
+            wasConnected = false;
+            wasListening = false;
+            useDemoSceneCatalog();
+            return;
+        }
+
         const connected = status.state === 'connected';
-        // Events only reach raw TCP sessions; HTTP buttons update from the hover query and their own activation.
-        if (connected && !wasConnected && status.type === 'tcp' && !isDemoMode()) {
+        // Legacy TCP control: enable scene events on the command socket.
+        // HTTP control: main opens a TCP 26 event monitor and enables $EVTSCN there.
+        if (connected && !wasConnected && status.type === 'tcp') {
             window.myAPI.sendCommand(ENABLE_SCENE_EVENTS);
         }
+        // Seed / re-seed active state over the control path (HTTP when preferred).
+        if (connected && !wasConnected) {
+            resyncSceneButtons();
+            // Vol 3 Info levels catalog — same Area/Scene numeric ids as !SCNSTATE matching.
+            ensureNpuSceneCatalog().then(() => {
+                invalidateAreaOptions();
+                document.querySelectorAll('.scene-button').forEach((button) => refreshSceneDisplay(button));
+            });
+        }
+        const listening = status.liveEvents === 'listening';
+        if (listening && !wasListening) {
+            resyncSceneButtons();
+        }
         wasConnected = connected;
+        wasListening = listening;
     });
 }
 
@@ -188,8 +236,17 @@ function applySceneReport(report) {
     if (!report) {
         return;
     }
+    // Match by NPU scene id (and area id when known). Enrich area from the active
+    // catalog (demo house or live Info) — never from the demo list while in a live project.
+    let enriched = report;
+    if (report.area == null) {
+        const known = findScene(report.scene);
+        if (known) {
+            enriched = { ...report, area: known.area };
+        }
+    }
     document.querySelectorAll('.scene-button').forEach((button) => {
-        if (reportMatchesScene(button.dataset, report)) {
+        if (reportMatchesScene(button.dataset, enriched)) {
             button.classList.toggle('active', report.active);
             refreshSceneDisplay(button);
         }
@@ -243,12 +300,18 @@ function refreshSceneDisplay(button) {
 
 function describeSceneButton(data) {
     const scene = sceneNumber(data);
-    const area = findArea(data.area);
     if (scene === null) {
         return 'No scene assigned';
     }
+    const areaNum = Number(String(data.area || '').trim());
+    const area = Number.isInteger(areaNum) && areaNum > 0 ? findArea(areaNum) : null;
+    // findArea only returns demo names in demo mode, or live Info names when loaded.
+    // Real projects with an empty catalog fall through to numeric Area/Scene ids.
     if (area) {
         return `${area.name} · Scene ${scene}`;
+    }
+    if (Number.isInteger(areaNum) && areaNum > 0) {
+        return `Area ${areaNum} · Scene ${scene}`;
     }
     return describeScene(data);
 }
@@ -707,20 +770,48 @@ window.addEventListener('resize', () => {
 
 function openSceneEditor(button) {
     editingButton = button;
-    ensureAreaOptions();
+    syncSceneEditorFields(button);
+    openEditor('sceneeditmenu');
+    document.getElementById('edit-scene-name').focus();
+
+    if (!isDemoMode()) {
+        // Prefer live Info levels; rebuild Area/Scene picks when the catalog arrives.
+        ensureNpuSceneCatalog().then((result) => {
+            if (!editingButton || editingButton !== button) {
+                return;
+            }
+            if (result && result.ok) {
+                invalidateAreaOptions();
+                syncSceneEditorFields(button);
+            } else if (getCatalogSource() === 'empty') {
+                const err = document.getElementById('edit-scene-error');
+                if (err && !err.textContent) {
+                    err.textContent = (result && result.error)
+                        || 'NPU scene catalog unavailable — connect to load areas/scenes.';
+                }
+            }
+        });
+    }
+}
+
+function syncSceneEditorFields(button) {
+    ensureAreaOptions(true);
 
     const known = findScene(button.dataset.scene);
     const areaValue = button.dataset.area && button.dataset.area !== '0'
         ? button.dataset.area
         : (known ? String(known.area) : '');
-    document.getElementById('edit-scene-area').value = areaValue;
-    populateSceneOptions(areaValue, button.dataset.scene);
+    const areaSelect = document.getElementById('edit-scene-area');
+    if (areaValue && [...areaSelect.options].some((option) => option.value === String(Number(areaValue)))) {
+        areaSelect.value = String(Number(areaValue));
+    } else {
+        areaSelect.value = areaValue || '';
+    }
+    populateSceneOptions(areaSelect.value, button.dataset.scene);
     document.getElementById('edit-scene-name').value = button.dataset.name || '';
     document.getElementById('edit-scene-group-by-area').checked = button.dataset.groupByArea !== 'false';
     document.getElementById('edit-scene-error').textContent = '';
     syncSceneNumberHint();
-    openEditor('sceneeditmenu');
-    document.getElementById('edit-scene-name').focus();
 }
 
 function closeSceneEditor() {
@@ -728,23 +819,40 @@ function closeSceneEditor() {
     editingButton = null;
 }
 
-function ensureAreaOptions() {
+function invalidateAreaOptions() {
     const select = document.getElementById('edit-scene-area');
-    if (!select || select.dataset.ready === 'true') {
+    if (select) {
+        delete select.dataset.ready;
+        delete select.dataset.catalogSource;
+    }
+}
+
+function ensureAreaOptions(force = false) {
+    const select = document.getElementById('edit-scene-area');
+    if (!select) {
         return;
     }
+    const source = getCatalogSource();
+    if (!force && select.dataset.ready === 'true' && select.dataset.catalogSource === source) {
+        return;
+    }
+    const previous = select.value;
     select.innerHTML = '';
     const none = document.createElement('option');
     none.value = '';
-    none.textContent = 'Select area…';
+    none.textContent = source === 'empty' ? 'No areas from NPU yet…' : 'Select area…';
     select.appendChild(none);
     listAreas().forEach((area) => {
         const option = document.createElement('option');
         option.value = String(area.number);
-        option.textContent = area.name;
+        option.textContent = area.name || `Area ${area.number}`;
         select.appendChild(option);
     });
+    if (previous && [...select.options].some((option) => option.value === previous)) {
+        select.value = previous;
+    }
     select.dataset.ready = 'true';
+    select.dataset.catalogSource = source;
 }
 
 function populateSceneOptions(areaValue, selectedScene) {
