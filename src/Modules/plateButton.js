@@ -152,14 +152,6 @@ export function paletteCssRgb(code) {
     return `rgb(${r}, ${g}, ${b})`;
 }
 
-/**
- * @deprecated Captions are no longer drawn on SGP keys (pot-only). Kept for
- * callers/tests that still want a light ink token.
- */
-export function buttonLabelColour(_paletteCode) {
-    return '#e8eef6';
-}
-
 /** CSS colour for the centre pot (On colour / BTNCOLR). */
 export function buttonPotColour(paletteCode) {
     return paletteCssRgb(paletteCode);
