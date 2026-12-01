@@ -143,11 +143,18 @@ export function addEventListeners() {
 
     document.getElementById('number-of-Floors').addEventListener('change', (event) => {
         const numFloors = parseInt(event.target.value, 10);
+        if (!Number.isInteger(numFloors) || numFloors < 1) {
+            return;
+        }
         updateFloorNameInputs(numFloors);
     });
 
     document.getElementById('save-floor-names-btn').addEventListener('click', async () => {
         const numFloors = parseInt(document.getElementById('number-of-Floors').value, 10);
+        if (!Number.isInteger(numFloors) || numFloors < 1) {
+            console.error('Failed to save floor names: invalid floor count');
+            return;
+        }
         const floorNames = [];
         for (let i = 1; i <= numFloors; i++) {
             const input = document.getElementById(`floor-name-${i}`);
@@ -159,10 +166,12 @@ export function addEventListeners() {
             console.error('Failed to save floor names:', result.error);
             return;
         }
-        renderFloors(numFloors, floorNames);
-        refreshPageButtons();
+        // Prefer the saved session view so top-bar buttons match persisted floors.
         if (result.data) {
-            populateSettingsForm(result.data);
+            applySessionView(result.data);
+        } else {
+            renderFloors(numFloors, floorNames);
+            refreshPageButtons();
         }
     });
 

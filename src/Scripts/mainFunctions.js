@@ -291,13 +291,27 @@ function isFreshDataDir() {
 }
 
 function applyDefaultConnection(store) {
-    store.saveGeneral(
-        DEFAULT_CONNECTION.host,
-        DEFAULT_CONNECTION.username,
-        DEFAULT_CONNECTION.password,
-        DEFAULT_CONNECTION.type,
-        false
-    );
+    try {
+        store.saveGeneral(
+            DEFAULT_CONNECTION.host,
+            DEFAULT_CONNECTION.username,
+            DEFAULT_CONNECTION.password,
+            DEFAULT_CONNECTION.type,
+            false
+        );
+    } catch (error) {
+        // New / demo still need the lab host and user when the OS keyring is missing.
+        if (error.code !== SECRET_ERROR) {
+            throw error;
+        }
+        store.saveGeneral(
+            DEFAULT_CONNECTION.host,
+            DEFAULT_CONNECTION.username,
+            '',
+            DEFAULT_CONNECTION.type,
+            true
+        );
+    }
 }
 
 async function loadDemo() {
