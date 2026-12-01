@@ -327,6 +327,10 @@ function resetLightLevel(light) {
     } else if (slider) {
         slider.value = '0';
     }
+    const valueLabel = menu.querySelector('.light-level-value');
+    if (valueLabel) {
+        valueLabel.textContent = '0%';
+    }
     menu.querySelector('.light-power-toggle').checked = false;
     refreshChannelDisplay(light);
 }
@@ -345,6 +349,10 @@ function setLightLevel(light, level) {
             slider._pipSlider.setValue(percent);
         } else if (slider) {
             slider.value = String(percent);
+        }
+        const valueLabel = menu.querySelector('.light-level-value');
+        if (valueLabel) {
+            valueLabel.textContent = `${percent}%`;
         }
         menu.querySelector('.light-power-toggle').checked = level > 0;
     }
@@ -470,6 +478,7 @@ function buildLightMenu(light) {
                     <input type="checkbox" class="light-power-toggle" />
                     <span class="slider"></span>
                 </label>
+                <span class="light-level-value">0%</span>
             </div>
             <input type="range" class="light-level-slider" min="0" max="100" step="1" value="0" aria-label="Brightness" />
             <div class="light-colour-slot"></div>
@@ -478,6 +487,7 @@ function buildLightMenu(light) {
 
     const slider = menu.querySelector('.light-level-slider');
     const toggle = menu.querySelector('.light-power-toggle');
+    const valueLabel = menu.querySelector('.light-level-value');
     const colourSlot = menu.querySelector('.light-colour-slot');
     const wheel = createColourWheel({
         onChange: (hex) => {
@@ -498,7 +508,12 @@ function buildLightMenu(light) {
     colourSlot.appendChild(wheel.root);
     menu._colourWheel = wheel;
 
-    enhanceRangeWithPip(slider, { variant: SLIDER_VARIANT_LEVEL });
+    enhanceRangeWithPip(slider, {
+        variant: SLIDER_VARIANT_LEVEL,
+        onValue: (_raw, formatted) => {
+            valueLabel.textContent = formatted;
+        },
+    });
     slider.addEventListener('change', () => {
         sendLightLevel(light, percentToLevel(slider.value));
     });

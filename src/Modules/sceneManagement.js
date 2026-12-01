@@ -638,14 +638,21 @@ function renderLevelsList(definition) {
         const percent = levelToPercent(item.level);
         row.innerHTML = `
             <span class="scene-levels-row-name"></span>
+            <span class="scene-levels-row-value">${percent}%</span>
             <input type="range" class="scene-levels-slider" min="0" max="100" step="1" aria-label="Brightness" />
         `;
         row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
+        const valueLabel = row.querySelector('.scene-levels-row-value');
         const slider = row.querySelector('.scene-levels-slider');
         slider.value = String(percent);
         slider.dataset.key = key;
         slider.dataset.kind = 'level';
-        enhanceRangeWithPip(slider, { variant: SLIDER_VARIANT_LEVEL });
+        enhanceRangeWithPip(slider, {
+            variant: SLIDER_VARIANT_LEVEL,
+            onValue: (_raw, formatted) => {
+                valueLabel.textContent = formatted;
+            },
+        });
         list.appendChild(row);
     });
 
@@ -656,15 +663,22 @@ function renderLevelsList(definition) {
         const kelvin = parseTwKelvin(item.value);
         row.innerHTML = `
             <span class="scene-levels-row-name"></span>
+            <span class="scene-levels-row-value">${kelvin}K</span>
             <span class="scene-levels-row-meta">Tuneable white</span>
             <input type="range" class="scene-levels-slider scene-levels-slider--tw" min="${TW_KELVIN_MIN}" max="${TW_KELVIN_MAX}" step="${TW_KELVIN_STEP}" aria-label="Colour temperature" />
         `;
         row.querySelector('.scene-levels-row-name').textContent = formatLevelLabel(item);
+        const valueLabel = row.querySelector('.scene-levels-row-value');
         const slider = row.querySelector('.scene-levels-slider');
         slider.value = String(kelvin);
         slider.dataset.key = key;
         slider.dataset.kind = 'tw';
-        enhanceRangeWithPip(slider, { variant: SLIDER_VARIANT_TW });
+        enhanceRangeWithPip(slider, {
+            variant: SLIDER_VARIANT_TW,
+            onValue: (_raw, formatted) => {
+                valueLabel.textContent = formatted;
+            },
+        });
         list.appendChild(row);
     });
 }

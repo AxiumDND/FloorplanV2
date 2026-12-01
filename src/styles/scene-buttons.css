@@ -140,9 +140,9 @@
 
 .scene-levels-row {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr auto;
   grid-template-rows: auto auto;
-  gap: 6px;
+  gap: 4px 10px;
   align-items: center;
 }
 
@@ -154,12 +154,20 @@
   white-space: nowrap;
 }
 
+.scene-levels-row-value {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--settings-muted, #9aa8b8);
+  justify-self: end;
+}
+
 .scene-levels-row-meta {
+  grid-column: 1 / -1;
   font-size: 0.72rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--settings-muted, #9aa8b8);
-  margin-top: -4px;
+  margin-top: -2px;
 }
 
 .scene-levels-row--tw .scene-levels-row-meta {
@@ -183,8 +191,11 @@
 
 .scene-levels-actions .settings-action-btn,
 .scene-levels-actions .settings-primary-btn {
-  min-width: 0;
-  padding: 8px 14px;
+  flex: 0 0 auto;
+  min-width: 5.5rem;
+  width: auto;
+  padding: 9px 16px;
+  white-space: nowrap;
 }
 
 /* Outer Area frame — sits under scene buttons, labeled with the NPU area name */
