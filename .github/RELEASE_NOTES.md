@@ -1,14 +1,11 @@
-## Mode Floorplan 1.11.0
+## Mode Floorplan 1.12.0
 
-- **Window title**: OS title bar shows the running version (`Mode Floorplan v1.11.0`).
-- **Placement**: new lights, scene buttons, and page buttons cascade to a free spot instead of stacking.
-- **Test connection**: Settings → Connection probes the NPU with form credentials (green/red result; does not save).
-- **New project floors**: New works when the OS keyring is unavailable; floor names and count save correctly; settings selects are readable.
-- **Scene Area boxes**: scene buttons sit in an Area-labeled outer frame (optional shared box per area).
+- **Scene Area drag**: shared Area outer boxes move as one unit — drag any scene in the box and peers keep spacing while the labeled frame follows.
+- **Demo Hall / Landing**: Hall and Landing scene stacks sit in open corridor floor so **Entrance hall** and **Landing/hall** labels stay clear of the Area boxes.
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.11.0.exe`
-- Linux: `Mode-Floorplan-1.11.0.AppImage`, `Mode-Floorplan-1.11.0.deb`
+- Windows: `Mode-Floorplan-Setup-1.12.0.exe`
+- Linux: `Mode-Floorplan-1.12.0.AppImage`, `Mode-Floorplan-1.12.0.deb`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
