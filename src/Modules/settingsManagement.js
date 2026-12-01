@@ -1,6 +1,8 @@
 // The main process owns settings.json and sends the renderer a view of it. The view never holds
 // the password, only whether one is saved.
 
+import { setConnectionModalOpen } from './panelControls.js';
+
 const MAX_FLOORS = 6;
 
 function position(value) {
@@ -290,43 +292,31 @@ export function updateProjectChrome(settings) {
 function setConnectionControlsEnabled(enabled) {
     const section = document.getElementById('connection-settings-section');
     if (section) {
-        section.classList.toggle('connection-disabled', !enabled);
-        // Keep the Connection opener available in demo so the popup (and demo note) can be viewed.
-        section.querySelectorAll('input, select, button').forEach((el) => {
-            if (el.id === 'open-connection-btn') {
-                el.disabled = false;
-                return;
-            }
-            el.disabled = !enabled;
-        });
+        // Demo mode: hide Connection entirely (no opener / NPU popup) until New or Open.
+        section.hidden = !enabled;
+    }
+
+    if (!enabled) {
+        setConnectionModalOpen(false);
     }
 
     const modal = document.getElementById('connection-modal');
-    if (modal) {
-        modal.classList.toggle('connection-disabled', !enabled);
-        modal.querySelectorAll('input, select, button').forEach((el) => {
-            if (el.id === 'close-connection-modal-btn') {
-                el.disabled = false;
-                return;
-            }
-            if (!enabled) {
-                el.disabled = true;
-                return;
-            }
-            // Password / clear-password stay under populateSettingsForm (secure storage).
-            if (el.id === 'password' || el.id === 'clear-password') {
-                return;
-            }
+    if (!modal) {
+        return;
+    }
+    modal.querySelectorAll('input, select, button').forEach((el) => {
+        if (el.id === 'close-connection-modal-btn') {
             el.disabled = false;
-        });
-    }
-
-    const note = document.getElementById('connection-demo-note');
-    if (note) {
-        note.hidden = enabled;
-    }
-    const modalNote = document.getElementById('connection-modal-demo-note');
-    if (modalNote) {
-        modalNote.hidden = enabled;
-    }
+            return;
+        }
+        if (!enabled) {
+            el.disabled = true;
+            return;
+        }
+        // Password / clear-password stay under populateSettingsForm (secure storage).
+        if (el.id === 'password' || el.id === 'clear-password') {
+            return;
+        }
+        el.disabled = false;
+    });
 }
