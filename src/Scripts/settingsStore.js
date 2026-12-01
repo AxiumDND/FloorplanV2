@@ -485,6 +485,15 @@ function createSettingsStore({ dir, secrets }) {
         commit({ ...state, [key]: list });
     }
 
+    function deleteList(key, id) {
+        const numericId = Number(id);
+        if (!Number.isInteger(numericId) || numericId < 1) {
+            throw new Error(`${key} id must be a positive number`);
+        }
+        const list = state[key].filter((item) => item.id !== numericId);
+        commit({ ...state, [key]: list });
+    }
+
     function replaceState(raw) {
         commit(normalizeState(raw));
         return view();
@@ -536,6 +545,8 @@ function createSettingsStore({ dir, secrets }) {
         saveLight: (light) => saveList('lights', normalizeLight(light)),
         saveScene: (button) => saveList('scenes', normalizeScene(button)),
         savePage: (button) => saveList('pages', normalizePage(button)),
+        deleteLight: (id) => deleteList('lights', id),
+        deleteScene: (id) => deleteList('scenes', id),
         settingsPath,
     };
 }

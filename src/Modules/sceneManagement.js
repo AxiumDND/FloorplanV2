@@ -146,6 +146,20 @@ export function bindSceneEditor() {
             closeSceneEditor();
         }
     });
+
+    document.getElementById('delete-scene-button').addEventListener('click', async () => {
+        if (!editingButton) {
+            return;
+        }
+        const name = editingButton.dataset.name || 'this scene';
+        if (!window.confirm(`Remove “${name}” from the plan?`)) {
+            return;
+        }
+        const removed = await removeScene(editingButton);
+        if (removed) {
+            closeSceneEditor();
+        }
+    });
 }
 
 function isDemoMode() {
@@ -787,6 +801,18 @@ async function persistScene(button) {
         console.error('Failed to save scene button:', result.error);
     }
     return result.success;
+}
+
+async function removeScene(button) {
+    const id = Number(button.dataset.id);
+    const result = await window.myAPI.deleteSceneButton(id);
+    if (!result.success) {
+        console.error('Failed to delete scene button:', result.error);
+        return false;
+    }
+    button.remove();
+    syncSceneAreaBoxes();
+    return true;
 }
 
 function nextSceneId() {

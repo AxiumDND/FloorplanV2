@@ -20,7 +20,9 @@ const {
     saveFloorSettings,
     saveGeneralSettings,
     saveLight,
+    deleteLight,
     saveSceneButton,
+    deleteSceneButton,
     savePageButton,
     copyFloorImage,
     loadDemo,
@@ -256,7 +258,9 @@ function registerIpc() {
         testConnection(ip, username, password, connectionType)
     );
     handle('saveLight', (light) => saveLight(light));
+    handle('deleteLight', (id) => deleteLight(id));
     handle('saveSceneButton', (button) => saveSceneButton(button));
+    handle('deleteSceneButton', (id) => deleteSceneButton(id));
     handle('savePageButton', (button) => savePageButton(button));
     handle('copyFloorImage', (floorNumber, sourcePath) => copyFloorImage(floorNumber, sourcePath));
     handle('sendCommand', (command) => {

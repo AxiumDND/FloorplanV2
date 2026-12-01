@@ -189,7 +189,10 @@
       <input type="text" id="edit-light-channel" inputmode="numeric" />
       <label class="settings-field" for="edit-light-channel-select" id="edit-light-channel-select-label" hidden>Channel</label>
       <select id="edit-light-channel-select" hidden></select>
-      <button type="button" id="save-light-button" class="settings-primary-btn">Save</button>
+      <div class="editor-actions">
+        <button type="button" id="save-light-button" class="settings-primary-btn">Save</button>
+        <button type="button" id="delete-light-button" class="settings-danger-btn">Delete</button>
+      </div>
     </div>
   </aside>
 
@@ -214,7 +217,10 @@
       <input type="hidden" id="edit-scene-number" value="0" />
       <label class="editor-check"><input type="checkbox" id="edit-scene-group-by-area" checked /> Share outer box with other scenes in this area</label>
       <div id="edit-scene-error" class="edit-menu-error" role="alert"></div>
-      <button type="button" id="save-scene-button" class="settings-primary-btn">Save</button>
+      <div class="editor-actions">
+        <button type="button" id="save-scene-button" class="settings-primary-btn">Save</button>
+        <button type="button" id="delete-scene-button" class="settings-danger-btn">Delete</button>
+      </div>
     </div>
   </aside>
 

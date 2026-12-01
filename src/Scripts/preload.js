@@ -10,7 +10,9 @@ contextBridge.exposeInMainWorld('myAPI', {
     testConnection: (ip, username, password, connectionType) =>
         ipcRenderer.invoke('testConnection', ip, username, password, connectionType),
     saveLight: (light) => ipcRenderer.invoke('saveLight', light),
+    deleteLight: (id) => ipcRenderer.invoke('deleteLight', id),
     saveSceneButton: (button) => ipcRenderer.invoke('saveSceneButton', button),
+    deleteSceneButton: (id) => ipcRenderer.invoke('deleteSceneButton', id),
     savePageButton: (button) => ipcRenderer.invoke('savePageButton', button),
     copyFloorImage: (floorNumber, sourcePath) => ipcRenderer.invoke('copyFloorImage', floorNumber, sourcePath),
     pathForFile: (file) => webUtils.getPathForFile(file),
