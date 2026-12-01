@@ -16,6 +16,7 @@ const {
     testConnection,
     getConnectionStatus,
     sendCommand,
+    fetchNpuInfoNames,
     saveFloorSettings,
     saveGeneralSettings,
     saveLight,
@@ -262,6 +263,7 @@ function registerIpc() {
         sendCommand(command);
         return command;
     });
+    handle('fetchNpuInfoNames', (filters) => fetchNpuInfoNames(filters || {}));
     handle('loadDemo', () => loadDemo());
     handle('newProject', () => newProject());
     handle('openProject', async () => {

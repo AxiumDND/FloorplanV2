@@ -47,33 +47,33 @@ test('levels are 0-255 and clamp; percent conversion round-trips the ends', asyn
 test('parses documented channel replies and events, ignores everything else', async () => {
     const { parseChannelMessage } = await load();
     assert.deepStrictEqual(parseChannelMessage('!CHANLEVELX,001,012,002,030,099,00100;'), {
-        type: 'level', addr: 1, devcode: 12, chan: 2, level: 30,
+        type: 'level', family: 'CHAN', addr: 1, devcode: 12, chan: 2, level: 30,
     });
     assert.deepStrictEqual(parseChannelMessage('!CHANLEVEL,001,012,002,255,099,00100;'), {
-        type: 'level', addr: 1, devcode: 12, chan: 2, level: 255,
+        type: 'level', family: 'CHAN', addr: 1, devcode: 12, chan: 2, level: 255,
     });
     assert.deepStrictEqual(parseChannelMessage('!CHANFADE,002,021,006,255,00003000;'), {
-        type: 'level', addr: 2, devcode: 21, chan: 6, level: 255,
+        type: 'level', family: 'CHAN', addr: 2, devcode: 21, chan: 6, level: 255,
     });
     assert.deepStrictEqual(parseChannelMessage('!CHANSTOP,002,021,006;'), {
-        type: 'stopped', addr: 2, devcode: 21, chan: 6,
+        type: 'stopped', family: 'CHAN', addr: 2, devcode: 21, chan: 6,
     });
     assert.deepStrictEqual(parseChannelMessage('!CHANERR,001,012,002,003;'), {
-        type: 'status', addr: 1, devcode: 12, chan: 2, status: 3,
+        type: 'status', family: 'CHAN', addr: 1, devcode: 12, chan: 2, status: 3,
     });
     assert.deepStrictEqual(parseChannelMessage('!CHANRGBCOLR,001,018,002,000,#FF0000;'), {
-        type: 'colour', addr: 1, devcode: 18, chan: 2, colour: '#FF0000', playing: false,
+        type: 'colour', family: 'CHAN', addr: 1, devcode: 18, chan: 2, colour: '#FF0000', playing: false,
     });
     assert.deepStrictEqual(parseChannelMessage('!CHANRGBPLAY,002,015,003,064,#8054A2;'), {
-        type: 'colour', addr: 2, devcode: 15, chan: 3, colour: '#8054A2', playing: true,
+        type: 'colour', family: 'CHAN', addr: 2, devcode: 15, chan: 3, colour: '#8054A2', playing: true,
     });
     assert.deepStrictEqual(parseChannelMessage('!CHANRGBCOLR,001,018,002,000,#80FF0000;'), {
-        type: 'colour', addr: 1, devcode: 18, chan: 2, colour: '#80FF0000', playing: false,
+        type: 'colour', family: 'CHAN', addr: 1, devcode: 18, chan: 2, colour: '#80FF0000', playing: false,
     });
     assert.strictEqual(parseChannelMessage('!OK,CHANFADE,001,012,002,030,00003000;'), null);
     assert.strictEqual(parseChannelMessage('!OK,CHANLEVELX,001,012,002;'), null);
     assert.strictEqual(parseChannelMessage('!CHANLEVELX,001,012;'), null);
-    assert.strictEqual(parseChannelMessage('!DALILEVEL,001,017,002,254,099,02500;'), null);
+    assert.strictEqual(parseChannelMessage('!DALIERR,001,017,F01,000;'), null);
     assert.strictEqual(parseChannelMessage('!BAD;'), null);
     assert.strictEqual(parseChannelMessage('nonsense'), null);
 });
@@ -109,7 +109,9 @@ test('DIN-INT Extra DMX zones use DMX fade / colour / query commands', async () 
     assert.ok(options.some((item) => item.value === '8' && item.label === 'Channel 8'));
     assert.ok(options.some((item) => item.value === 'dmx1' && item.label === 'Extra DMX zone 1'));
     assert.ok(options.some((item) => item.value === 'dmx6' && item.label === 'Extra DMX zone 6'));
-    assert.strictEqual(channelOptionsForDevice('12'), null);
+    // Mains dimmers get a static Channel 1–N list when the NPU names catalog is offline.
+    assert.ok(channelOptionsForDevice('12').every((item) => /^\d+$/.test(item.value)));
+    assert.strictEqual(channelOptionsForDevice('12').length, 8);
 
     const extra = { module: '002', deviceId: '15', channel: 'dmx3', circuit: 'rgb' };
     assert.deepStrictEqual(channelAddress(extra), { addr: 2, devcode: 15, chan: 3, family: 'DMX' });
@@ -140,20 +142,74 @@ test('DIN-INT Extra DMX zones use DMX fade / colour / query commands', async () 
     );
 
     assert.deepStrictEqual(parseChannelMessage('!DMXLEVELX,001,015,002,255,033,02500;'), {
-        type: 'level', addr: 1, devcode: 15, chan: 2, level: 255,
+        type: 'level', family: 'DMX', addr: 1, devcode: 15, chan: 2, level: 255,
     });
     assert.deepStrictEqual(parseChannelMessage('!DMXFADE,002,015,006,255,00005000;'), {
-        type: 'level', addr: 2, devcode: 15, chan: 6, level: 255,
+        type: 'level', family: 'DMX', addr: 2, devcode: 15, chan: 6, level: 255,
     });
     assert.deepStrictEqual(parseChannelMessage('!DMXSTOP,002,015,006;'), {
-        type: 'stopped', addr: 2, devcode: 15, chan: 6,
+        type: 'stopped', family: 'DMX', addr: 2, devcode: 15, chan: 6,
     });
     assert.deepStrictEqual(parseChannelMessage('!DMXERR,002,015,001,002;'), {
-        type: 'status', addr: 2, devcode: 15, chan: 1, status: 2,
+        type: 'status', family: 'DMX', addr: 2, devcode: 15, chan: 1, status: 2,
     });
     assert.deepStrictEqual(parseChannelMessage('!DMXRGBCOLR,002,015,003,005,#8054A2;'), {
-        type: 'colour', addr: 2, devcode: 15, chan: 3, colour: '#8054A2', playing: false,
+        type: 'colour', family: 'DMX', addr: 2, devcode: 15, chan: 3, colour: '#8054A2', playing: false,
     });
+});
+
+test('UBC DALI channels use DALIFADE / DALILEVELX like CHAN dimming', async () => {
+    const {
+        channelAddress,
+        channelOptionsForDevice,
+        colourFadeCommand,
+        colourQuery,
+        describeChannel,
+        fadeCommand,
+        levelQuery,
+        parseChannelMessage,
+        reportMatchesLight,
+        usesDaliProtocol,
+    } = await load();
+
+    const options = channelOptionsForDevice('17');
+    assert.ok(options.some((item) => item.value === '1' && item.label === 'Channel 1'));
+    assert.ok(options.some((item) => item.value === '4' && item.label === 'Channel 4'));
+    assert.ok(options.some((item) => item.value === 'dali1' && item.label === 'DALI channel 1'));
+    assert.ok(options.some((item) => item.value === 'dali64' && item.label === 'DALI channel 64'));
+    assert.ok(channelOptionsForDevice('145').some((item) => item.value === 'dali12'));
+
+    const dali = { module: '002', deviceId: '17', channel: 'dali16', circuit: 'dim' };
+    assert.deepStrictEqual(channelAddress(dali), { addr: 2, devcode: 17, chan: 16, family: 'DALI' });
+    assert.ok(usesDaliProtocol(dali));
+    assert.strictEqual(fadeCommand(dali, 255, 1000), '$DALIFADE,2,17,16,255,1000;');
+    assert.strictEqual(levelQuery(dali), '?DALILEVELX,2,17,16;');
+    assert.strictEqual(colourQuery(dali), null);
+    assert.strictEqual(colourFadeCommand({ ...dali, circuit: 'rgb' }, '#ff0000', 0), null);
+    assert.match(describeChannel(dali), /DALI channel 16/);
+
+    // Ordinary UBC I/O stays on CHAN*.
+    const io = { module: '002', deviceId: '17', channel: '1' };
+    assert.strictEqual(fadeCommand(io, 30, 0), '$CHANFADE,2,17,1,30,0;');
+    assert.strictEqual(levelQuery(io), '?CHANLEVELX,2,17,1;');
+
+    assert.deepStrictEqual(parseChannelMessage('!DALILEVEL,001,017,002,254,099,02500;'), {
+        type: 'level', family: 'DALI', addr: 1, devcode: 17, chan: 2, level: 254,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!DALIFADE,002,017,016,255,00001000;'), {
+        type: 'level', family: 'DALI', addr: 2, devcode: 17, chan: 16, level: 255,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!DALISTOP,004,017,012;'), {
+        type: 'stopped', family: 'DALI', addr: 4, devcode: 17, chan: 12,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!DALIERR,001,017,002,025;'), {
+        type: 'status', family: 'DALI', addr: 1, devcode: 17, chan: 2, status: 25,
+    });
+
+    const report = parseChannelMessage('!DALILEVELX,002,017,016,128,050,02500;');
+    assert.ok(reportMatchesLight(dali, report));
+    assert.ok(!reportMatchesLight(io, report));
+    assert.ok(!reportMatchesLight({ module: '002', deviceId: '17', channel: '16' }, report));
 });
 
 test('reports match lights by numeric channel identity, ignoring zero padding', async () => {

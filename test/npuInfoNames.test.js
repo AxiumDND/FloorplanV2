@@ -1,0 +1,65 @@
+const test = require('node:test');
+const assert = require('node:assert');
+
+const load = () => import('../src/Modules/npuInfoNames.js');
+
+const SAMPLE = `!EDIN NAMES FILE
+PROJECTNAME,Demo House
+AREA,1,Kitchen
+AREA,2,Hall
+MODULE,1,12,1,Kitchen dimmer
+MODULE,3,17,2,UBC landing
+CHAN,1,12,1,1,Kitchen downlights
+CHAN,1,12,2,1,Kitchen pendants
+CHAN,3,17,1,2,Landing 0-10V
+DALI,3,17,1,2,DALI Channel 1
+DALI,3,17,12,2,Main Downlights
+DMX,2,15,3,1,Feature wash
+`;
+
+test('parseNamesFile reads areas, modules and CHAN/DALI/DMX circuits', async () => {
+    const { parseNamesFile, listCircuits, circuitChannelValue, circuitsToChannelOptions } = await load();
+    const catalog = parseNamesFile(SAMPLE);
+
+    assert.strictEqual(catalog.projectName, 'Demo House');
+    assert.deepStrictEqual(catalog.areas.map((a) => a.name), ['Kitchen', 'Hall']);
+    assert.strictEqual(catalog.circuits.length, 6);
+
+    const ubc = listCircuits(catalog, { deviceCode: 17, addr: 3 });
+    assert.strictEqual(ubc.length, 3);
+    assert.deepStrictEqual(
+        ubc.map((c) => circuitChannelValue(c)),
+        ['1', 'dali1', 'dali12']
+    );
+
+    const options = circuitsToChannelOptions(ubc, catalog.areas);
+    assert.ok(options.some((item) => item.value === 'dali12' && /Main Downlights/.test(item.label)));
+    assert.ok(options.some((item) => item.value === '1' && /Landing 0-10V/.test(item.label)));
+
+    const dmx = listCircuits(catalog, { deviceCode: '15', family: 'DMX' });
+    assert.deepStrictEqual(dmx.map((c) => circuitChannelValue(c)), ['dmx3']);
+});
+
+test('listCircuits filters by deviceCode and addr independently', async () => {
+    const { parseNamesFile, listCircuits } = await load();
+    const catalog = parseNamesFile(SAMPLE);
+    assert.strictEqual(listCircuits(catalog, { deviceCode: 12 }).length, 2);
+    assert.strictEqual(listCircuits(catalog, { addr: 3 }).length, 3);
+    assert.strictEqual(listCircuits(catalog, { deviceCode: 99 }).length, 0);
+});
+
+test('cache helpers store catalog for shared consumers', async () => {
+    const {
+        parseNamesFile,
+        setCachedCatalog,
+        getCachedCatalog,
+        listCachedCircuits,
+        clearCachedCatalog,
+    } = await load();
+    clearCachedCatalog();
+    setCachedCatalog(parseNamesFile(SAMPLE));
+    assert.strictEqual(getCachedCatalog().circuits.length, 6);
+    assert.strictEqual(listCachedCircuits({ deviceCode: 17 }).length, 3);
+    clearCachedCatalog();
+    assert.strictEqual(listCachedCircuits({ deviceCode: 17 }).length, 0);
+});
