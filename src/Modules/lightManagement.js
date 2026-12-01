@@ -35,6 +35,7 @@ import {
     parseWrgb,
     percentToLevel,
     reportMatchesLight,
+    statusQuery,
     twColourFadeCommand,
     twColourQuery,
 } from './lightChannel.js';
@@ -56,6 +57,10 @@ import {
     parseModuleSelectValue,
     useDemoNamesCatalog,
 } from './npuInfoNames.js';
+import {
+    ensureNpuSceneCatalog,
+    lookupLiveCircuitType,
+} from './npuCatalog.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
 import {
     enhanceRangeWithPip,
@@ -194,19 +199,25 @@ export function bindLightEditor() {
             selected ? formatAddress(selected.addr) : ''
         );
         syncModuleHint();
+        suggestCircuitFromLevels({ forceDimOnly: true });
         syncCircuitFieldVisibility();
+        syncCircuitInferenceHint();
     });
 
     const channelSelect = document.getElementById('edit-light-channel-select');
     channelSelect.addEventListener('change', () => {
         applyInfoChannelNameToEditor();
+        suggestCircuitFromLevels({ forceDimOnly: true });
         syncCircuitPairHints();
+        syncCircuitInferenceHint();
     });
 
     const circuitSelect = document.getElementById('edit-light-circuit');
     if (circuitSelect) {
         circuitSelect.addEventListener('change', () => {
+            circuitSelect.dataset.userSet = 'true';
             syncCircuitPairHints();
+            syncCircuitInferenceHint();
         });
     }
     const manualCircuitSelect = document.getElementById('manual-light-circuit');
@@ -277,7 +288,16 @@ export function bindLightEditor() {
         editingLight.dataset.module = address || '0';
         editingLight.dataset.deviceId = deviceId || '0';
         editingLight.dataset.channel = channel;
-        editingLight.dataset.circuit = normalizeCircuit(document.getElementById('edit-light-circuit').value);
+        const circuitSelect = document.getElementById('edit-light-circuit');
+        editingLight.dataset.circuit = normalizeCircuit(circuitSelect.value);
+        if (circuitSelect.dataset.userSet === 'true') {
+            editingLight.dataset.circuitSource = 'user';
+        } else if (!editingLight.dataset.circuitSource) {
+            const inferred = inferredCircuitForEditorBinding();
+            if (inferred && inferred !== 'dim' && inferred === editingLight.dataset.circuit) {
+                editingLight.dataset.circuitSource = 'levels';
+            }
+        }
         // Colour / TW: one selected channel wires brightness + colour (or TW) sides.
         if (isTwCircuit(editingLight.dataset.circuit)) {
             editingLight.dataset.twColour = defaultTwColour(editingLight.dataset.twColour);
@@ -337,8 +357,22 @@ export function bindChannelFeedback() {
         if (connected && !wasConnected && !isDemoMode()) {
             // One-shot Vol 3 names catalog for edit channel picks (shared with DIN-INT colour).
             ensureNpuNamesCatalog();
+            // Levels CSV carries SCN*RGB* / SCN*TW* — names have no type codes.
+            ensureNpuSceneCatalog().then((result) => {
+                if (result && result.ok) {
+                    applyInferredCircuitsToPlan();
+                }
+            });
         }
         wasConnected = connected;
+    });
+
+    document.addEventListener('npu-levels-catalog', () => {
+        applyInferredCircuitsToPlan();
+        if (editingLight) {
+            suggestCircuitFromLevels({ forceDimOnly: true });
+            syncCircuitInferenceHint();
+        }
     });
 }
 
@@ -410,9 +444,14 @@ function setLightLevel(light, level) {
 
 function setLightColour(light, colour) {
     // Live colour events discover RGB vs RGBW from #rrggbb / #wwrrggbb (Vol 1 §7.5).
-    if (!isColourCircuit(light.dataset.circuit)) {
-        const parsed = parseWrgb(colour);
+    const before = normalizeCircuit(light.dataset.circuit);
+    const parsed = parseWrgb(colour);
+    if (!isColourCircuit(before)) {
         light.dataset.circuit = parsed && parsed.hex.length === 9 ? 'rgbw' : 'rgb';
+        light.dataset.circuitSource = light.dataset.circuitSource || 'live';
+    } else if (before === 'rgb' && parsed && parsed.hex.length === 9) {
+        light.dataset.circuit = 'rgbw';
+        light.dataset.circuitSource = light.dataset.circuitSource || 'live';
     }
     light.dataset.colour = formatWrgb(light.dataset.circuit, colour);
     const menu = light.querySelector('.LightHoverMenu');
@@ -420,11 +459,14 @@ function setLightColour(light, colour) {
         menu._colourWheel.setColour(light.dataset.colour);
     }
     refreshChannelDisplay(light);
+    persistCircuitIfChanged(light, before);
 }
 
 function setLightTwColour(light, twColour) {
-    if (!isTwCircuit(light.dataset.circuit)) {
+    const before = normalizeCircuit(light.dataset.circuit);
+    if (!isTwCircuit(before)) {
         light.dataset.circuit = 'tw';
+        light.dataset.circuitSource = light.dataset.circuitSource || 'live';
     }
     const token = formatTwColourToken(twColour) || defaultTwColour(twColour);
     light.dataset.twColour = token;
@@ -439,6 +481,16 @@ function setLightTwColour(light, twColour) {
         }
     }
     refreshChannelDisplay(light);
+    persistCircuitIfChanged(light, before);
+}
+
+/** Persist when live/levels discovery upgrades circuit so RGB/TW UI survives reload. */
+function persistCircuitIfChanged(light, previousCircuit) {
+    const next = normalizeCircuit(light.dataset.circuit);
+    if (normalizeCircuit(previousCircuit) === next) {
+        return;
+    }
+    persistLight(light);
 }
 
 function applyLightAppearance(light) {
@@ -481,11 +533,22 @@ function queryLightLevel(light) {
         if (colour) {
             window.myAPI.sendCommand(colour);
         }
-    } else if (hasTwChannelPair(light.dataset)) {
+        return;
+    }
+    if (hasTwChannelPair(light.dataset)) {
         const tw = twColourQuery(light.dataset);
         if (tw) {
             window.myAPI.sendCommand(tw);
         }
+        return;
+    }
+    // Dim / unknown: ?CHAN/?DMX status discovers colour/TW (docs §7.5.5). Skip DALI (level-only).
+    if (commandFamily(light.dataset) === 'DALI') {
+        return;
+    }
+    const status = statusQuery(light.dataset);
+    if (status) {
+        window.myAPI.sendCommand(status);
     }
 }
 
@@ -840,7 +903,9 @@ function openLightEditor(light) {
     manualModuleSelection = null;
     setLightManualModalOpen(false);
     document.getElementById('edit-light-name').value = light.dataset.name || '';
-    document.getElementById('edit-light-circuit').value = normalizeCircuit(light.dataset.circuit);
+    const circuitSelect = document.getElementById('edit-light-circuit');
+    circuitSelect.value = normalizeCircuit(light.dataset.circuit);
+    delete circuitSelect.dataset.userSet;
     selectedIcon = normalizeLightIcon(light.dataset.icon || guessIconFromName(light.dataset.name));
     ensureIconPicker();
     syncIconPickerSelection();
@@ -863,7 +928,9 @@ function openLightEditor(light) {
     populateModuleSelect(moduleAddr, deviceId);
     syncChannelFieldForDevice(deviceId, channel, moduleAddr);
     syncModuleHint();
+    suggestCircuitFromLevels({ forceDimOnly: true });
     syncCircuitFieldVisibility();
+    syncCircuitInferenceHint();
 
     openEditor('lighteditmenu');
     document.getElementById('edit-light-name').focus();
@@ -892,8 +959,19 @@ function openLightEditor(light) {
             addr
         );
         syncModuleHint();
+        suggestCircuitFromLevels({ forceDimOnly: true });
         syncCircuitFieldVisibility();
+        syncCircuitInferenceHint();
     });
+    if (!isDemoMode()) {
+        ensureNpuSceneCatalog().then((result) => {
+            if (!editingLight || editingLight !== light || !result || !result.ok) {
+                return;
+            }
+            suggestCircuitFromLevels({ forceDimOnly: true });
+            syncCircuitInferenceHint();
+        });
+    }
 }
 
 function readChannelEditorValue() {
@@ -1010,14 +1088,32 @@ function syncModuleHint() {
     hint.textContent = '';
 }
 
-/** Circuit / dimming type is only for Add manually (popup + main panel after manual apply). */
+/**
+ * Circuit type is always editable (catalog + Add manually).
+ * Info names have no type codes — value may be inferred from levels / live status.
+ */
 function syncCircuitFieldVisibility() {
     const field = document.getElementById('edit-light-circuit-field');
     if (!field) {
         return;
     }
-    field.hidden = !manualModuleSelection;
+    field.hidden = false;
     syncCircuitPairHints();
+    syncCircuitInferenceHint();
+}
+
+function circuitLabel(circuit) {
+    const kind = normalizeCircuit(circuit);
+    if (kind === 'tw') {
+        return 'Tuneable white';
+    }
+    if (kind === 'rgbw') {
+        return 'RGBW';
+    }
+    if (kind === 'rgb') {
+        return 'RGB';
+    }
+    return 'Normal dimming';
 }
 
 function circuitPairHintText(circuit) {
@@ -1038,16 +1134,126 @@ function syncCircuitPairHints() {
     const editHint = document.getElementById('edit-light-pair-hint');
     const manualHint = document.getElementById('manual-light-pair-hint');
     const editText = circuitPairHintText(editCircuit);
-    const fieldHidden = Boolean(document.getElementById('edit-light-circuit-field')?.hidden);
     if (editHint) {
         editHint.textContent = editText;
-        editHint.hidden = !editText || fieldHidden;
+        editHint.hidden = !editText;
     }
     if (manualHint) {
         const manualText = circuitPairHintText(manualCircuit);
         manualHint.textContent = manualText;
         manualHint.hidden = !manualText;
     }
+}
+
+function editorBindingForCircuitLookup() {
+    const binding = readEditorModuleBinding();
+    const channel = readChannelEditorValue()
+        || (editingLight && editingLight.dataset.channel)
+        || '';
+    if (!binding || !channel || channel === '0') {
+        return null;
+    }
+    return {
+        addr: binding.addr,
+        module: binding.addr,
+        devcode: binding.devcode,
+        deviceId: binding.devcode,
+        channel,
+        family: String(channel).toLowerCase().startsWith('dmx') ? 'DMX' : 'CHAN',
+    };
+}
+
+function inferredCircuitForEditorBinding() {
+    const binding = editorBindingForCircuitLookup();
+    if (!binding) {
+        return 'dim';
+    }
+    return lookupLiveCircuitType(binding);
+}
+
+/**
+ * Fill Circuit from Info levels when still Normal dimming (does not override user/manual type).
+ */
+function suggestCircuitFromLevels({ forceDimOnly = true } = {}) {
+    const circuitSelect = document.getElementById('edit-light-circuit');
+    if (!circuitSelect) {
+        return;
+    }
+    if (circuitSelect.dataset.userSet === 'true') {
+        return;
+    }
+    const current = normalizeCircuit(circuitSelect.value);
+    if (forceDimOnly && current !== 'dim') {
+        return;
+    }
+    const inferred = inferredCircuitForEditorBinding();
+    if (inferred && inferred !== 'dim') {
+        circuitSelect.value = inferred;
+    }
+}
+
+function syncCircuitInferenceHint() {
+    const hint = document.getElementById('edit-light-circuit-hint');
+    if (!hint) {
+        return;
+    }
+    const circuitSelect = document.getElementById('edit-light-circuit');
+    const current = normalizeCircuit(circuitSelect && circuitSelect.value);
+    const inferred = inferredCircuitForEditorBinding();
+    const source = editingLight && editingLight.dataset.circuitSource;
+
+    if (inferred && inferred !== 'dim') {
+        if (current === inferred) {
+            hint.textContent = `Inferred from NPU Info levels (${circuitLabel(inferred)}). Confirm or change if this fixture differs.`;
+        } else {
+            hint.textContent = `Info levels suggest ${circuitLabel(inferred)} for this channel (names have no type codes).`;
+        }
+        hint.hidden = false;
+        return;
+    }
+    if (source === 'live' && current !== 'dim') {
+        hint.textContent = `Detected from live channel status (${circuitLabel(current)}). Confirm or change if wrong.`;
+        hint.hidden = false;
+        return;
+    }
+    if (current !== 'dim') {
+        hint.textContent = 'Info names have no circuit-type codes — confirm this matches the fixture.';
+        hint.hidden = false;
+        return;
+    }
+    hint.textContent = '';
+    hint.hidden = true;
+}
+
+/**
+ * Upgrade dim plan lights when Info levels list SCN*RGB* / SCN*TW* for their channel.
+ * Never overrides a non-dim circuit (user / prior discovery wins).
+ */
+function applyInferredCircuitsToPlan() {
+    document.querySelectorAll('.light').forEach((light) => {
+        const current = normalizeCircuit(light.dataset.circuit);
+        if (current !== 'dim') {
+            return;
+        }
+        if (light.dataset.circuitSource === 'user') {
+            return;
+        }
+        const inferred = lookupLiveCircuitType(light.dataset);
+        if (!inferred || inferred === 'dim') {
+            return;
+        }
+        light.dataset.circuit = inferred;
+        light.dataset.circuitSource = 'levels';
+        if (isTwCircuit(inferred)) {
+            light.dataset.twColour = defaultTwColour(light.dataset.twColour);
+            delete light.dataset.colour;
+        } else if (isColourCircuit(inferred)) {
+            light.dataset.colour = defaultColourForCircuit(inferred, light.dataset.colour);
+            delete light.dataset.twColour;
+        }
+        applyLightAppearance(light);
+        persistLight(light);
+    });
 }
 
 function channelValuesMatch(a, b) {
@@ -1240,6 +1446,7 @@ function applyManualModuleModal() {
     const mainCircuit = document.getElementById('edit-light-circuit');
     if (mainCircuit) {
         mainCircuit.value = circuit;
+        mainCircuit.dataset.userSet = 'true';
     }
 
     manualModuleSelection = {
