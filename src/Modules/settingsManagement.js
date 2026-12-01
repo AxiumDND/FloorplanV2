@@ -103,6 +103,21 @@ export function populateSettingsForm(settings) {
     }
     if (numFloorsSelect) numFloorsSelect.value = String(numFloors);
 
+    const floorNamesContainer = document.getElementById('floor-names-container');
+    if (floorNamesContainer) {
+        const names = parseFloorNamesFromSettings(settings, numFloors);
+        floorNamesContainer.innerHTML = '';
+        for (let i = 1; i <= numFloors; i++) {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = `Floor ${i} Name`;
+            input.value = names[i - 1] || `Floor ${i}`;
+            input.id = `floor-name-${i}`;
+            input.className = 'floor-name-input';
+            floorNamesContainer.appendChild(input);
+        }
+    }
+
     updateProjectChrome(settings);
 
     return { ipAddress, userName, hasPassword, connectionType, numFloors, secureStorage };

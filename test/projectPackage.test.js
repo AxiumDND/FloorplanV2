@@ -17,11 +17,19 @@ const {
 } = require('../src/Scripts/projectPackage');
 const main = require('../src/Scripts/mainFunctions');
 
-function fakeSecrets() {
+function fakeSecrets({ available = true } = {}) {
     return {
-        isAvailable: () => true,
-        unavailableReason: () => '',
-        encrypt: (text) => Buffer.from(`enc:${text}`),
+        available,
+        isAvailable() {
+            return this.available;
+        },
+        unavailableReason: () => (available ? '' : 'Secure password storage is not available.'),
+        encrypt: (text) => {
+            if (!available) {
+                throw new Error('Secure password storage is not available.');
+            }
+            return Buffer.from(`enc:${text}`);
+        },
         decrypt: (buffer) => buffer.toString().replace(/^enc:/, ''),
     };
 }
@@ -193,6 +201,35 @@ test('newProject clears path and working state without loading demo content', wi
     assert.equal(fresh.connection.hasPassword, true);
     assert.deepEqual(listFloorImages(dir), []);
     await assert.rejects(() => main.saveProject(), /Save As/i);
+}));
+
+test('newProject still resets floors when secure password storage is unavailable', withDir(async (dir) => {
+    const demoDir = path.join(dir, 'demo');
+    fs.mkdirSync(demoDir);
+    fs.writeFileSync(path.join(demoDir, 'floor-1-image.png'), Buffer.from('demo-1'));
+    fs.writeFileSync(path.join(demoDir, 'floor-2-image.png'), Buffer.from('demo-2'));
+
+    main.setDataDir(dir);
+    main.setDemoAssetsDir(demoDir);
+    main.setSecretStore(fakeSecrets({ available: false }));
+    main.setConnectionStatusHandler(() => {});
+
+    await main.loadDemo();
+    assert.equal(main.getSettings().floors.count, 2);
+
+    const fresh = await main.newProject();
+    assert.equal(fresh.project.isDemo, false);
+    assert.equal(fresh.project.isUntitled, true);
+    assert.equal(fresh.floors.count, 1);
+    assert.deepEqual(fresh.floors.names, ['Floor 1']);
+    assert.deepEqual(fresh.lights, []);
+    assert.equal(fresh.connection.host, '10.2.5.103');
+    assert.equal(fresh.connection.username, 'test');
+    assert.equal(fresh.connection.hasPassword, false);
+    assert.equal(fresh.secureStorage.available, false);
+
+    const saved = await main.saveFloorSettings(3, ['Basement', 'Ground', 'First']);
+    assert.deepEqual(saved.floors, { count: 3, names: ['Basement', 'Ground', 'First'] });
 }));
 
 test('loadDemo seeds the temporary connection defaults including password', withDir(async (dir) => {

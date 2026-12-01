@@ -55,6 +55,7 @@
     radial-gradient(1200px 500px at 0% 0%, rgba(61, 184, 232, 0.14), transparent 55%),
     linear-gradient(180deg, var(--settings-panel) 0%, var(--settings-bg) 100%);
   color: var(--settings-text);
+  color-scheme: dark;
   border-right: 1px solid var(--settings-border);
   box-shadow: var(--settings-shadow);
   transform: translateX(-105%);
@@ -143,9 +144,15 @@
   padding: 10px 12px;
   border: 1px solid var(--settings-border);
   border-radius: 8px;
-  background: var(--settings-field-bg);
+  background: #151b24;
   color: var(--settings-text);
   font: inherit;
+}
+
+/* Native dropdown lists ignore the closed-field background; keep option text readable. */
+#settings-page select option {
+  background-color: #1a212b;
+  color: #e8eef6;
 }
 
 #settings-page input:focus,
