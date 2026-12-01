@@ -168,19 +168,53 @@ function isDemoMode() {
     return document.body?.dataset?.demoMode === 'true';
 }
 
+function resyncSceneButtons() {
+    if (isDemoMode()) {
+        return;
+    }
+    const queries = [];
+    document.querySelectorAll('.scene-button').forEach((button) => {
+        const command = stateQuery(button.dataset);
+        if (command) {
+            queries.push(command);
+        }
+    });
+    if (queries.length) {
+        // Prefer one HTTP POST (or one TCP write on legacy control) to seed active highlights.
+        window.myAPI.sendCommand(queries.join(''));
+    }
+}
+
 export function bindSceneFeedback() {
     document.addEventListener('tcp-message', (event) => {
         applySceneReport(parseSceneMessage(event.detail));
     });
 
     let wasConnected = false;
+    let wasListening = false;
     window.myAPI.onConnectionStatus((status) => {
+        if (isDemoMode()) {
+            wasConnected = false;
+            wasListening = false;
+            return;
+        }
+
         const connected = status.state === 'connected';
-        // Events only reach raw TCP sessions; HTTP buttons update from the hover query and their own activation.
-        if (connected && !wasConnected && status.type === 'tcp' && !isDemoMode()) {
+        // Legacy TCP control: enable scene events on the command socket.
+        // HTTP control: main opens a TCP 26 event monitor and enables $EVTSCN there.
+        if (connected && !wasConnected && status.type === 'tcp') {
             window.myAPI.sendCommand(ENABLE_SCENE_EVENTS);
         }
+        // Seed / re-seed active state over the control path (HTTP when preferred).
+        if (connected && !wasConnected) {
+            resyncSceneButtons();
+        }
+        const listening = status.liveEvents === 'listening';
+        if (listening && !wasListening) {
+            resyncSceneButtons();
+        }
         wasConnected = connected;
+        wasListening = listening;
     });
 }
 
@@ -188,8 +222,18 @@ function applySceneReport(report) {
     if (!report) {
         return;
     }
+    // Match by NPU scene id (and area id when known). Demo may resolve area from the
+    // bundled catalog; live projects keep gateway scene ids only until Vol 3 Info
+    // supplies a real catalog — never invent area links from the demo house list.
+    let enriched = report;
+    if (isDemoMode() && report.area == null) {
+        const known = findScene(report.scene);
+        if (known) {
+            enriched = { ...report, area: known.area };
+        }
+    }
     document.querySelectorAll('.scene-button').forEach((button) => {
-        if (reportMatchesScene(button.dataset, report)) {
+        if (reportMatchesScene(button.dataset, enriched)) {
             button.classList.toggle('active', report.active);
             refreshSceneDisplay(button);
         }
@@ -243,12 +287,18 @@ function refreshSceneDisplay(button) {
 
 function describeSceneButton(data) {
     const scene = sceneNumber(data);
-    const area = findArea(data.area);
     if (scene === null) {
         return 'No scene assigned';
     }
-    if (area) {
+    const areaNum = Number(String(data.area || '').trim());
+    const area = Number.isInteger(areaNum) && areaNum > 0 ? findArea(areaNum) : null;
+    // Demo may use the bundled house catalog names. Live projects must not show
+    // invented labels — use Area/Scene ids until Vol 3 Info supplies a real catalog.
+    if (isDemoMode() && area) {
         return `${area.name} · Scene ${scene}`;
+    }
+    if (Number.isInteger(areaNum) && areaNum > 0) {
+        return `Area ${areaNum} · Scene ${scene}`;
     }
     return describeScene(data);
 }

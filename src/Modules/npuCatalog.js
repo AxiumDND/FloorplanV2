@@ -1,6 +1,7 @@
 // Scene/area catalog for the plan editors.
-// Live systems expose this via ?AREANAMES / ?SCNNAMES (gateway 6.4.1).
-// Until that is wired, demo (and offline) use this fake house catalog.
+// Live systems should load Area/Scene ids + names from Vol 3 Info (not invented lists).
+// Until that is wired, only demo/offline use this fake house catalog — live UI must
+// prefer numeric Area/Scene ids and must not treat these demo names as NPU truth.
 
 const SCENE_TEMPLATES = [
     { key: 'day', name: 'Day' },
