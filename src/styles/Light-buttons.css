@@ -142,6 +142,10 @@
   color: var(--settings-text, #e8eef6);
 }
 
+.light.colour-circuit .LightHoverMenu {
+  width: 248px;
+}
+
 .LightHoverMenu-panel {
   padding: 14px;
   border-radius: 12px;
@@ -181,6 +185,46 @@
 .LightHoverMenu .light-level-slider {
   width: 100%;
   margin: 0;
+}
+
+.light-colour-slot {
+  margin-top: 12px;
+}
+
+.light-colour-wheel {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 0 auto;
+  touch-action: none;
+}
+
+.light-colour-wheel[hidden] {
+  display: none !important;
+}
+
+.light-colour-wheel.is-disabled {
+  opacity: 0.45;
+}
+
+.light-colour-wheel-canvas {
+  display: block;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.light-colour-wheel-marker {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .LightHoverMenu,

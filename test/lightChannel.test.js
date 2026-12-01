@@ -8,7 +8,7 @@ const load = () => import('../src/Modules/lightChannel.js');
 test('a light maps to <addr>,<devcode>,<chan-num> from module, device ID and channel', async () => {
     const { channelAddress, levelQuery, fadeCommand } = await load();
     const light = { module: '001', deviceId: '012', channel: '002' };
-    assert.deepStrictEqual(channelAddress(light), { addr: 1, devcode: 12, chan: 2 });
+    assert.deepStrictEqual(channelAddress(light), { addr: 1, devcode: 12, chan: 2, family: 'CHAN' });
     assert.strictEqual(levelQuery(light), '?CHANLEVELX,1,12,2;');
     assert.strictEqual(fadeCommand(light, 30, 3000), '$CHANFADE,1,12,2,30,3000;');
 });
@@ -79,14 +79,81 @@ test('parses documented channel replies and events, ignores everything else', as
 });
 
 test('colour helpers parse wrgb and build a level-scaled display colour', async () => {
-    const { parseWrgb, displayColour, colourQuery, normalizeCircuit } = await load();
+    const { parseWrgb, displayColour, colourQuery, normalizeCircuit, formatWrgb } = await load();
     assert.deepStrictEqual(parseWrgb('#FF0000'), { hex: '#FF0000', r: 255, g: 0, b: 0, w: 0 });
     assert.deepStrictEqual(parseWrgb('#80FF0000'), { hex: '#80FF0000', r: 255, g: 0, b: 0, w: 128 });
     assert.strictEqual(displayColour('#FF0000', 255), '#ff0000');
     assert.strictEqual(displayColour('#FF0000', 0), '#000000');
     assert.strictEqual(colourQuery({ module: '1', deviceId: '18', channel: '2' }), '?CHANRGB,1,18,2;');
-    assert.strictEqual(normalizeCircuit('RGBW'), 'rgb');
+    assert.strictEqual(normalizeCircuit('RGBW'), 'rgbw');
+    assert.strictEqual(normalizeCircuit('rgb'), 'rgb');
     assert.strictEqual(normalizeCircuit('dim'), 'dim');
+    assert.strictEqual(formatWrgb('rgb', '#12AABB'), '#12AABB');
+    assert.strictEqual(formatWrgb('rgbw', '#12AABB'), '#0012AABB');
+    assert.strictEqual(formatWrgb('rgbw', '#80FF0000'), '#80FF0000');
+});
+
+test('DIN-INT Extra DMX zones use DMX fade / colour / query commands', async () => {
+    const {
+        channelAddress,
+        channelOptionsForDevice,
+        colourFadeCommand,
+        colourQuery,
+        describeChannel,
+        fadeCommand,
+        levelQuery,
+        parseChannelMessage,
+    } = await load();
+
+    const options = channelOptionsForDevice('15');
+    assert.ok(options.some((item) => item.value === '8' && item.label === 'Channel 8'));
+    assert.ok(options.some((item) => item.value === 'dmx1' && item.label === 'Extra DMX zone 1'));
+    assert.ok(options.some((item) => item.value === 'dmx6' && item.label === 'Extra DMX zone 6'));
+    assert.strictEqual(channelOptionsForDevice('12'), null);
+
+    const extra = { module: '002', deviceId: '15', channel: 'dmx3', circuit: 'rgb' };
+    assert.deepStrictEqual(channelAddress(extra), { addr: 2, devcode: 15, chan: 3, family: 'DMX' });
+    assert.strictEqual(fadeCommand(extra, 255, 1000), '$DMXFADE,2,15,3,255,1000;');
+    assert.strictEqual(levelQuery(extra), '?DMXLEVELX,2,15,3;');
+    assert.strictEqual(colourQuery(extra), '?DMXRGB,2,15,3;');
+    assert.strictEqual(
+        colourFadeCommand(extra, '#ff0000', 1000),
+        '$DMXRGBCOLRFADE,2,15,3,#FF0000,1000;'
+    );
+    assert.strictEqual(
+        colourFadeCommand({ ...extra, circuit: 'rgbw' }, '#ff0000', 500),
+        '$DMXRGBCOLRFADE,2,15,3,#00FF0000,500;'
+    );
+    assert.match(describeChannel(extra), /Extra DMX zone 3/);
+
+    // DIN-INT Channel 1–8 use CHAN* (ordinary IO channels on the module).
+    const ioChannel = { module: '002', deviceId: '15', channel: '3', circuit: 'rgb' };
+    assert.deepStrictEqual(channelAddress(ioChannel), { addr: 2, devcode: 15, chan: 3, family: 'CHAN' });
+    assert.strictEqual(fadeCommand(ioChannel, 128, 0), '$CHANFADE,2,15,3,128,0;');
+    assert.strictEqual(
+        colourFadeCommand(ioChannel, '#8054A2', 0),
+        '$CHANRGBCOLRFADE,2,15,3,#8054A2,0;'
+    );
+    assert.strictEqual(
+        fadeCommand({ module: '02', deviceId: '15', channel: 'dmx3' }, 255, 1000),
+        '$DMXFADE,2,15,3,255,1000;'
+    );
+
+    assert.deepStrictEqual(parseChannelMessage('!DMXLEVELX,001,015,002,255,033,02500;'), {
+        type: 'level', addr: 1, devcode: 15, chan: 2, level: 255,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!DMXFADE,002,015,006,255,00005000;'), {
+        type: 'level', addr: 2, devcode: 15, chan: 6, level: 255,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!DMXSTOP,002,015,006;'), {
+        type: 'stopped', addr: 2, devcode: 15, chan: 6,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!DMXERR,002,015,001,002;'), {
+        type: 'status', addr: 2, devcode: 15, chan: 1, status: 2,
+    });
+    assert.deepStrictEqual(parseChannelMessage('!DMXRGBCOLR,002,015,003,005,#8054A2;'), {
+        type: 'colour', addr: 2, devcode: 15, chan: 3, colour: '#8054A2', playing: false,
+    });
 });
 
 test('reports match lights by numeric channel identity, ignoring zero padding', async () => {
