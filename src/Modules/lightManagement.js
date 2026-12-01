@@ -222,7 +222,7 @@ export function bindChannelFeedback() {
         if (connected && !wasConnected && status.type === 'tcp' && !isDemoMode()) {
             window.myAPI.sendCommand(ENABLE_OUTPUT_EVENTS);
         }
-        if (connected && !wasConnected) {
+        if (connected && !wasConnected && !isDemoMode()) {
             // One-shot Vol 3 names catalog for edit channel picks (shared with DIN-INT colour).
             ensureNpuNamesCatalog();
         }
@@ -332,11 +332,14 @@ function queryLightLevel(light) {
 
 function sendLightColour(light, colour) {
     const next = formatWrgb(light.dataset.circuit, colour);
-    const command = colourFadeCommand({ ...light.dataset, colour: next }, next);
-    if (!command) {
-        return;
+    // Demo keeps the colour wheel fake-local; main also blocks sendCommand while demo.
+    if (!isDemoMode()) {
+        const command = colourFadeCommand({ ...light.dataset, colour: next }, next);
+        if (!command) {
+            return;
+        }
+        window.myAPI.sendCommand(command);
     }
-    window.myAPI.sendCommand(command);
     setLightColour(light, next);
     // Colour changes are visible only when the zone has level; restore or full-on.
     if (!(Number(light.dataset.level) > 0)) {

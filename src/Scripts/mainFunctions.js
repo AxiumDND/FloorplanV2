@@ -268,6 +268,9 @@ function getConnectionStatus() {
 
 // Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
 async function fetchNpuInfoNames(filters = {}) {
+    if (!allowLiveNpu()) {
+        throw new Error('Demo mode — fake data only (no NPU Info)');
+    }
     let settings;
     try {
         settings = getStore().getConnectionSettings();

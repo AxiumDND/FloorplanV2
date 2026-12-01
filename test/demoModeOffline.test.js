@@ -86,6 +86,11 @@ test('loadDemo stays offline and blocks send/test/connect traffic', withDir(asyn
 
         assert.equal(main.sendCommand('$CHANFADE,001,01,1,100,200;'), false);
 
+        await assert.rejects(
+            () => main.fetchNpuInfoNames(),
+            /demo mode/i
+        );
+
         const probed = await main.testConnection('127.0.0.1', 'test', 'test', 'http', { httpPort: gateway.port });
         assert.equal(probed.ok, false);
         assert.equal(probed.status.state, 'disconnected');
