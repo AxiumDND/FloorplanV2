@@ -116,28 +116,9 @@
         <p id="connection-demo-note" class="connection-demo-note" hidden>
           Demo mode uses fake lights and scenes only. Open or create a project to connect to an NPU.
         </p>
-        <label class="settings-field" for="connection-type">Connection type</label>
-        <select id="connection-type">
-          <option value="http" selected>HTTP (default)</option>
-          <option value="tcp">TCP (port 26)</option>
-        </select>
-
-        <label class="settings-field" for="ip-address">IP Address</label>
-        <input type="text" id="ip-address" />
-
-        <label class="settings-field" for="username">Username</label>
-        <input type="text" id="username" autocomplete="off" />
-
-        <label class="settings-field" for="password">Password</label>
-        <input type="password" id="password" autocomplete="off" />
-
-        <label class="password-clear"><input type="checkbox" id="clear-password" /> Remove saved password</label>
-        <div id="password-storage-note" class="password-storage-note" role="alert" hidden></div>
-        <div class="settings-button-row connection-test-row">
-          <button type="button" id="test-connection-btn" class="settings-action-btn settings-test-btn" data-result="">Test connection</button>
-        </div>
+        <p id="connection-summary" class="connection-summary">No NPU configured</p>
         <div id="connection-status-text" class="connection-status-text" role="status"></div>
-        <button type="button" id="saveSettingsButton" class="settings-primary-btn">Save Settings and Connect</button>
+        <button type="button" id="open-connection-btn" class="settings-primary-btn">Connection…</button>
       </section>
 
       <section class="settings-section">
@@ -243,6 +224,55 @@
       <button type="button" id="save-page-button" class="settings-primary-btn">Save</button>
     </div>
   </aside>
+
+  <!-- Connection popup (focused IT / NPU settings) -->
+  <div id="connection-modal-backdrop" class="connection-modal-backdrop" hidden></div>
+  <div id="connection-modal" class="connection-modal" role="dialog" aria-modal="true" aria-labelledby="connection-modal-title" aria-hidden="true" hidden>
+    <div class="connection-modal-header">
+      <div>
+        <p class="settings-eyebrow">NPU</p>
+        <h2 id="connection-modal-title">Connection</h2>
+      </div>
+      <button type="button" id="close-connection-modal-btn" class="close-editor-btn" title="Close" aria-label="Close connection">
+        <img src="assets/close.png" alt="" />
+      </button>
+    </div>
+    <div class="connection-modal-body">
+      <p id="connection-modal-demo-note" class="connection-demo-note" hidden>
+        Demo mode uses fake lights and scenes only. Open or create a project to connect to an NPU.
+      </p>
+
+      <label class="settings-field" for="connection-type">Connection type</label>
+      <select id="connection-type">
+        <option value="http" selected>HTTP (default)</option>
+        <option value="tcp">TCP (port 26)</option>
+      </select>
+
+      <div class="npu-hosts-header">
+        <label class="settings-field" for="npu-host-list">NPU IP addresses</label>
+        <button type="button" id="add-npu-host-btn" class="settings-action-btn npu-host-add-btn">Add IP</button>
+      </div>
+      <div id="npu-host-list" class="npu-host-list" role="list"></div>
+      <p class="settings-hint">The selected IP is used for the active connection. Extra IPs are stored with the project for later.</p>
+
+      <label class="settings-field" for="username">Username</label>
+      <input type="text" id="username" autocomplete="off" />
+
+      <label class="settings-field" for="password">Password</label>
+      <input type="password" id="password" autocomplete="off" />
+
+      <label class="password-clear"><input type="checkbox" id="clear-password" /> Remove saved password</label>
+      <div id="password-storage-note" class="password-storage-note" role="alert" hidden></div>
+
+      <div class="settings-button-row connection-test-row">
+        <button type="button" id="test-connection-btn" class="settings-action-btn settings-test-btn" data-result="">Test connection</button>
+      </div>
+      <div id="connection-modal-status-text" class="connection-status-text" role="status"></div>
+    </div>
+    <div class="connection-modal-footer">
+      <button type="button" id="saveSettingsButton" class="settings-primary-btn">Save and Connect</button>
+    </div>
+  </div>
 
   <script type="module" src="src/Scripts/renderer.js"></script>
 </body>

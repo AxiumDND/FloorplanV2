@@ -3,8 +3,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('myAPI', {
     initializeSettings: () => ipcRenderer.invoke('initializeSettings'),
     saveFloorSettings: (numFloors, floorNames) => ipcRenderer.invoke('saveFloorSettings', numFloors, floorNames),
-    saveGeneralSettings: (ip, username, password, connectionType, clearPassword) =>
-        ipcRenderer.invoke('saveGeneralSettings', ip, username, password, connectionType, clearPassword),
+    saveGeneralSettings: (ip, username, password, connectionType, clearPassword, hosts) =>
+        ipcRenderer.invoke('saveGeneralSettings', ip, username, password, connectionType, clearPassword, hosts),
     getConnectionStatus: () => ipcRenderer.invoke('getConnectionStatus'),
     reconnect: () => ipcRenderer.invoke('reconnect'),
     testConnection: (ip, username, password, connectionType) =>

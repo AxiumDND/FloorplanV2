@@ -298,8 +298,209 @@
   color: var(--settings-muted);
 }
 
+.connection-summary {
+  margin: 0 0 14px;
+  font-size: 0.95rem;
+  color: var(--settings-text);
+  line-height: 1.4;
+}
+
 #connection-settings-section.connection-disabled {
   opacity: 0.72;
+}
+
+.connection-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  background: rgba(8, 12, 18, 0.55);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+
+.connection-modal-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.connection-modal-backdrop[hidden] {
+  display: block !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.connection-modal {
+  position: fixed;
+  z-index: 2110;
+  top: 50%;
+  left: 50%;
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(90vh, 780px);
+  display: flex;
+  flex-direction: column;
+  transform: translate(-50%, -46%) scale(0.98);
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 420px at 0% 0%, rgba(61, 184, 232, 0.16), transparent 55%),
+    linear-gradient(180deg, var(--settings-panel) 0%, var(--settings-bg) 100%);
+  color: var(--settings-text);
+  color-scheme: dark;
+  border: 1px solid var(--settings-border);
+  border-radius: var(--settings-radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.connection-modal.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.connection-modal[hidden] {
+  display: flex !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.connection-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 20px 12px;
+  border-bottom: 1px solid var(--settings-border);
+  flex-shrink: 0;
+}
+
+.connection-modal-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.connection-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 20px 12px;
+  min-height: 0;
+}
+
+.connection-modal-footer {
+  flex-shrink: 0;
+  padding: 12px 20px 18px;
+  border-top: 1px solid var(--settings-border);
+  background: linear-gradient(180deg, rgba(18, 22, 28, 0.2), rgba(18, 22, 28, 0.55));
+}
+
+.connection-modal-footer .settings-primary-btn {
+  margin-top: 0;
+}
+
+.connection-modal input[type="text"],
+.connection-modal input[type="password"],
+.connection-modal select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--settings-border);
+  border-radius: 8px;
+  background: #151b24;
+  color: var(--settings-text);
+  font: inherit;
+}
+
+.connection-modal select option {
+  background-color: #1a212b;
+  color: #e8eef6;
+}
+
+.connection-modal input:focus,
+.connection-modal select:focus {
+  outline: 2px solid rgba(61, 184, 232, 0.45);
+  outline-offset: 1px;
+}
+
+.connection-modal input:disabled,
+.connection-modal select:disabled,
+.connection-modal button:disabled {
+  opacity: 0.55;
+}
+
+.connection-modal .password-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 12px;
+  font-size: 0.9em;
+  color: var(--settings-muted);
+}
+
+.connection-modal .password-clear input {
+  display: inline;
+  width: auto;
+  margin: 0;
+}
+
+.npu-hosts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.npu-hosts-header .settings-field {
+  margin: 0;
+}
+
+.npu-host-add-btn {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 0.85rem;
+}
+
+.npu-host-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 10px;
+  border: 1px solid var(--settings-border);
+  border-radius: 8px;
+  background: var(--settings-field-bg);
+}
+
+.npu-host-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.npu-host-row .npu-host-active {
+  width: auto;
+  margin: 0;
+}
+
+.npu-host-row .npu-host-input {
+  margin: 0 !important;
+}
+
+.npu-host-remove-btn {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 0.82rem;
 }
 
 .connection-test-row {

@@ -197,14 +197,65 @@ function normalizeFloors(raw) {
 const DEFAULT_CONNECTION = {
     type: 'http',
     host: '10.2.5.103',
+    hosts: ['10.2.5.103'],
     username: 'test',
     password: 'test',
 };
+
+function cleanHost(value) {
+    return String(value ?? '')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u001f\u007f]/g, '')
+        .trim()
+        .slice(0, MAX_TEXT);
+}
+
+// Project connection can hold several NPU IPs; `host` is the active/primary one.
+function normalizeHosts(rawHosts, fallbackHost = '') {
+    const list = [];
+    const seen = new Set();
+    const push = (value) => {
+        const host = cleanHost(value);
+        if (!host || seen.has(host)) {
+            return;
+        }
+        seen.add(host);
+        list.push(host);
+    };
+
+    if (Array.isArray(rawHosts)) {
+        rawHosts.forEach(push);
+    } else if (typeof rawHosts === 'string' && rawHosts.trim()) {
+        rawHosts.split(/[\n,;]+/).forEach(push);
+    }
+
+    const primary = cleanHost(fallbackHost);
+    if (primary && !seen.has(primary)) {
+        list.unshift(primary);
+    }
+    return list;
+}
+
+function normalizeConnectionShape(connection = {}) {
+    const hosts = normalizeHosts(connection.hosts, connection.host);
+    const requested = cleanHost(connection.host);
+    const host = requested && hosts.includes(requested) ? requested : (hosts[0] || '');
+    return {
+        type: normalizeConnectionType(connection.type),
+        host,
+        hosts,
+        username: String(connection.username || ''),
+        password: connection.password && typeof connection.password.encrypted === 'string'
+            ? { encrypted: connection.password.encrypted }
+            : null,
+    };
+}
 
 function emptyConnection() {
     return {
         type: DEFAULT_CONNECTION.type,
         host: DEFAULT_CONNECTION.host,
+        hosts: DEFAULT_CONNECTION.hosts.slice(),
         username: DEFAULT_CONNECTION.username,
         password: null,
     };
@@ -277,18 +328,9 @@ function defaultState() {
 }
 
 function normalizeState(raw) {
-    const connection = (raw && raw.connection) || {};
-    const password = connection.password && typeof connection.password.encrypted === 'string'
-        ? { encrypted: connection.password.encrypted }
-        : null;
     return {
         version: SCHEMA_VERSION,
-        connection: {
-            type: normalizeConnectionType(connection.type),
-            host: String(connection.host || '').trim(),
-            username: String(connection.username || ''),
-            password,
-        },
+        connection: normalizeConnectionShape((raw && raw.connection) || {}),
         legacyPasswordPending: raw && raw.legacyPasswordPending === true,
         floors: normalizeFloors(raw && raw.floors),
         lights: lenientList(raw && raw.lights, normalizeLight),
@@ -406,6 +448,7 @@ function createSettingsStore({ dir, secrets }) {
             connection: {
                 type: connection.type,
                 host: connection.host,
+                hosts: connection.hosts.slice(),
                 username: connection.username,
                 hasPassword: connection.password !== null || state.legacyPasswordPending,
             },
@@ -419,7 +462,13 @@ function createSettingsStore({ dir, secrets }) {
 
     function getConnectionSettings() {
         const { connection } = state;
-        const settings = { type: connection.type, host: connection.host, username: connection.username, password: '' };
+        const settings = {
+            type: connection.type,
+            host: connection.host,
+            hosts: connection.hosts.slice(),
+            username: connection.username,
+            password: '',
+        };
         if (!connection.username) {
             return settings;
         }
@@ -441,9 +490,12 @@ function createSettingsStore({ dir, secrets }) {
         return settings;
     }
 
-    function saveGeneral(ip, username, password, connectionType, clearPassword) {
+    // ip = active/primary host; hosts (optional) = full NPU IP list for the project.
+    function saveGeneral(ip, username, password, connectionType, clearPassword, hosts) {
         const type = normalizeConnectionType(connectionType);
-        const host = String(ip ?? '').trim();
+        const hostList = normalizeHosts(hosts != null ? hosts : [ip], ip);
+        const requested = cleanHost(ip);
+        const host = requested && hostList.includes(requested) ? requested : (hostList[0] || '');
         const user = String(username ?? '');
         const newPassword = String(password ?? '');
         const problem = validateSettings({ host: host || 'localhost', username: user, password: newPassword });
@@ -462,7 +514,11 @@ function createSettingsStore({ dir, secrets }) {
             pending = false;
         }
 
-        commit({ ...state, legacyPasswordPending: pending, connection: { type, host, username: user, password: nextPassword } });
+        commit({
+            ...state,
+            legacyPasswordPending: pending,
+            connection: { type, host, hosts: hostList, username: user, password: nextPassword },
+        });
         if (!pending) {
             retireLegacyFile();
         }
@@ -520,6 +576,7 @@ function createSettingsStore({ dir, secrets }) {
             connection: {
                 type: state.connection.type,
                 host: state.connection.host,
+                hosts: state.connection.hosts.slice(),
                 username: state.connection.username,
                 password: state.connection.password,
             },
@@ -563,6 +620,8 @@ module.exports = {
     writeFileAtomic,
     blankState,
     defaultState,
+    normalizeHosts,
+    normalizeConnectionShape,
     normalizeLight,
     normalizeScene,
     normalizePage,

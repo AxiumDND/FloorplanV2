@@ -62,11 +62,32 @@ export function parseFloorNamesFromSettings(settings, numFloors) {
     return floorNames;
 }
 
+function normalizeHostList(hosts, fallbackHost = '') {
+    const list = [];
+    const seen = new Set();
+    const push = (value) => {
+        const host = String(value || '').trim();
+        if (!host || seen.has(host)) {
+            return;
+        }
+        seen.add(host);
+        list.push(host);
+    };
+    if (Array.isArray(hosts)) {
+        hosts.forEach(push);
+    }
+    push(fallbackHost);
+    return list;
+}
+
 export function parseAdditionalSettings(settings) {
     const connection = (settings && settings.connection) || {};
     const secureStorage = (settings && settings.secureStorage) || { available: false, message: '' };
+    const hosts = normalizeHostList(connection.hosts, connection.host);
+    const activeHost = String(connection.host || '').trim();
     return {
-        ipAddress: connection.host || '',
+        ipAddress: activeHost || hosts[0] || '',
+        hosts,
         userName: connection.username || '',
         hasPassword: connection.hasPassword === true,
         connectionType: connection.type === 'tcp' ? 'tcp' : 'http',
@@ -74,20 +95,125 @@ export function parseAdditionalSettings(settings) {
     };
 }
 
+function describeConnectionSummary({ hosts, ipAddress, userName, connectionType }) {
+    const list = hosts.length ? hosts : (ipAddress ? [ipAddress] : []);
+    if (!list.length && !userName) {
+        return 'No NPU configured';
+    }
+    const protocol = connectionType === 'tcp' ? 'TCP' : 'HTTP';
+    const active = ipAddress || list[0];
+    const extras = list.length > 1 ? ` (+${list.length - 1} more)` : '';
+    const user = userName ? ` · ${userName}` : '';
+    return `${protocol} · ${active || '—'}${extras}${user}`;
+}
+
+function renderHostRows(hosts, activeHost) {
+    const list = document.getElementById('npu-host-list');
+    if (!list) {
+        return;
+    }
+    list.innerHTML = '';
+    const values = hosts.length ? hosts : [''];
+    values.forEach((host, index) => {
+        const row = document.createElement('div');
+        row.className = 'npu-host-row';
+        row.setAttribute('role', 'listitem');
+
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = 'npu-active-host';
+        radio.className = 'npu-host-active';
+        radio.value = String(index);
+        radio.title = 'Use this IP for the active connection';
+        radio.setAttribute('aria-label', `Select IP ${index + 1} as active`);
+        radio.checked = host === activeHost || (!activeHost && index === 0);
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'npu-host-input';
+        input.placeholder = 'e.g. 10.2.5.103';
+        input.value = host;
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        input.setAttribute('aria-label', `NPU IP address ${index + 1}`);
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'settings-action-btn npu-host-remove-btn';
+        remove.textContent = 'Remove';
+        remove.title = 'Remove this IP';
+        remove.disabled = values.length <= 1;
+
+        remove.addEventListener('click', () => {
+            const current = readHostRows();
+            if (current.hosts.length <= 1) {
+                return;
+            }
+            const nextHosts = current.hosts.filter((_, i) => i !== index);
+            const nextActive = current.activeIndex === index
+                ? nextHosts[0]
+                : (current.hosts[current.activeIndex] || nextHosts[0]);
+            renderHostRows(nextHosts.length ? nextHosts : [''], nextActive);
+        });
+
+        row.appendChild(radio);
+        row.appendChild(input);
+        row.appendChild(remove);
+        list.appendChild(row);
+    });
+}
+
+export function readHostRows() {
+    const rows = Array.from(document.querySelectorAll('#npu-host-list .npu-host-row'));
+    const hosts = [];
+    let activeIndex = 0;
+    rows.forEach((row, index) => {
+        const input = row.querySelector('.npu-host-input');
+        const radio = row.querySelector('.npu-host-active');
+        const value = input ? String(input.value || '').trim() : '';
+        if (value) {
+            if (radio && radio.checked) {
+                activeIndex = hosts.length;
+            }
+            hosts.push(value);
+        } else if (radio && radio.checked) {
+            activeIndex = hosts.length;
+        }
+    });
+    if (!hosts.length) {
+        return { hosts: [], activeHost: '', activeIndex: 0 };
+    }
+    if (activeIndex >= hosts.length) {
+        activeIndex = 0;
+    }
+    return { hosts, activeHost: hosts[activeIndex], activeIndex };
+}
+
+export function addHostRow(initialValue = '') {
+    const current = readHostRows();
+    const next = current.hosts.slice();
+    const value = String(initialValue || '').trim();
+    if (value && !next.includes(value)) {
+        next.push(value);
+    } else if (!value) {
+        next.push('');
+    }
+    renderHostRows(next.length ? next : [''], current.activeHost || next[0] || '');
+}
+
 export function populateSettingsForm(settings) {
-    const { ipAddress, userName, hasPassword, connectionType, secureStorage } = parseAdditionalSettings(settings);
+    const { ipAddress, hosts, userName, hasPassword, connectionType, secureStorage } = parseAdditionalSettings(settings);
     const numFloors = parseFloorsFromSettings(settings);
 
-    const ipInput = document.getElementById('ip-address');
     const typeSelect = document.getElementById('connection-type');
     const userInput = document.getElementById('username');
     const passInput = document.getElementById('password');
     const clearPassword = document.getElementById('clear-password');
     const note = document.getElementById('password-storage-note');
     const numFloorsSelect = document.getElementById('number-of-Floors');
+    const summary = document.getElementById('connection-summary');
 
     if (typeSelect) typeSelect.value = connectionType;
-    if (ipInput) ipInput.value = ipAddress;
     if (userInput) userInput.value = userName;
     if (passInput) {
         passInput.value = '';
@@ -103,6 +229,11 @@ export function populateSettingsForm(settings) {
         note.hidden = secureStorage.available;
     }
     if (numFloorsSelect) numFloorsSelect.value = String(numFloors);
+    if (summary) {
+        summary.textContent = describeConnectionSummary({ hosts, ipAddress, userName, connectionType });
+    }
+
+    renderHostRows(hosts.length ? hosts : [ipAddress || ''], ipAddress);
 
     const floorNamesContainer = document.getElementById('floor-names-container');
     if (floorNamesContainer) {
@@ -121,7 +252,7 @@ export function populateSettingsForm(settings) {
 
     updateProjectChrome(settings);
 
-    return { ipAddress, userName, hasPassword, connectionType, numFloors, secureStorage };
+    return { ipAddress, hosts, userName, hasPassword, connectionType, numFloors, secureStorage };
 }
 
 export function updateProjectChrome(settings) {
@@ -160,7 +291,24 @@ function setConnectionControlsEnabled(enabled) {
     const section = document.getElementById('connection-settings-section');
     if (section) {
         section.classList.toggle('connection-disabled', !enabled);
+        // Keep the Connection opener available in demo so the popup (and demo note) can be viewed.
         section.querySelectorAll('input, select, button').forEach((el) => {
+            if (el.id === 'open-connection-btn') {
+                el.disabled = false;
+                return;
+            }
+            el.disabled = !enabled;
+        });
+    }
+
+    const modal = document.getElementById('connection-modal');
+    if (modal) {
+        modal.classList.toggle('connection-disabled', !enabled);
+        modal.querySelectorAll('input, select, button').forEach((el) => {
+            if (el.id === 'close-connection-modal-btn') {
+                el.disabled = false;
+                return;
+            }
             if (!enabled) {
                 el.disabled = true;
                 return;
@@ -176,5 +324,9 @@ function setConnectionControlsEnabled(enabled) {
     const note = document.getElementById('connection-demo-note');
     if (note) {
         note.hidden = enabled;
+    }
+    const modalNote = document.getElementById('connection-modal-demo-note');
+    if (modalNote) {
+        modalNote.hidden = enabled;
     }
 }

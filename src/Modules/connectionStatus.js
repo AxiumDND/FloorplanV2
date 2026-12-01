@@ -21,10 +21,12 @@ export function showConnectionStatus(status) {
         ? status.state
         : 'disconnected';
 
-    const label = document.getElementById('connection-status-text');
-    if (label) {
-        label.textContent = text;
-        label.dataset.state = state;
+    for (const id of ['connection-status-text', 'connection-modal-status-text']) {
+        const label = document.getElementById(id);
+        if (label) {
+            label.textContent = text;
+            label.dataset.state = state;
+        }
     }
 
     const indicator = document.getElementById('connection-indicator');

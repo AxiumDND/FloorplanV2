@@ -2,7 +2,7 @@ import { addLightToCurrentFloor } from './lightManagement.js';
 import { addSceneButtonToCurrentFloor } from './sceneManagement.js';
 import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagement.js';
 import { showConnectionStatus } from './connectionStatus.js';
-import { populateSettingsForm } from './settingsManagement.js';
+import { populateSettingsForm, readHostRows, addHostRow } from './settingsManagement.js';
 import { applySessionView } from './sessionView.js';
 import { resetDemoSceneLevels } from './sceneManagement.js';
 import { getCurrentFloor, renderFloors, setFloorBackground, updateFloorNameInputs } from './floorManagement.js';
@@ -13,6 +13,8 @@ import {
     isEditOpen,
     closeAllEditors,
     closeEditor,
+    setConnectionModalOpen,
+    isConnectionModalOpen,
 } from './panelControls.js';
 import { clearAddWhileLockedWarning } from './planUnlock.js';
 
@@ -75,6 +77,10 @@ export function addEventListeners() {
         if (event.key !== 'Escape') {
             return;
         }
+        if (isConnectionModalOpen()) {
+            setConnectionModalOpen(false);
+            return;
+        }
         if (isSettingsOpen()) {
             setSettingsOpen(false);
             return;
@@ -86,18 +92,40 @@ export function addEventListeners() {
         closeAllEditors();
     });
 
+    document.getElementById('open-connection-btn').addEventListener('click', () => {
+        setConnectionModalOpen(true);
+    });
+
+    document.getElementById('close-connection-modal-btn').addEventListener('click', () => {
+        setConnectionModalOpen(false);
+    });
+
+    document.getElementById('connection-modal-backdrop').addEventListener('click', () => {
+        setConnectionModalOpen(false);
+    });
+
+    document.getElementById('add-npu-host-btn').addEventListener('click', () => {
+        addHostRow('');
+        const inputs = document.querySelectorAll('#npu-host-list .npu-host-input');
+        const last = inputs[inputs.length - 1];
+        if (last) {
+            last.focus();
+        }
+    });
+
     document.getElementById('saveSettingsButton').addEventListener('click', async () => {
         const connectionType = document.getElementById('connection-type').value;
-        const ip = document.getElementById('ip-address').value.trim();
+        const { hosts, activeHost } = readHostRows();
         const username = document.getElementById('username').value;
         const passwordInput = document.getElementById('password');
         const clearPassword = document.getElementById('clear-password');
         const result = await window.myAPI.saveGeneralSettings(
-            ip,
+            activeHost,
             username,
             passwordInput.value,
             connectionType,
-            clearPassword.checked
+            clearPassword.checked,
+            hosts
         );
 
         if (!result.success) {
@@ -107,6 +135,7 @@ export function addEventListeners() {
         }
         passwordInput.value = '';
         populateSettingsForm(result.data);
+        setConnectionModalOpen(false);
     });
 
     document.getElementById('test-connection-btn').addEventListener('click', async () => {
@@ -120,7 +149,7 @@ export function addEventListeners() {
 
         const button = document.getElementById('test-connection-btn');
         const connectionType = document.getElementById('connection-type').value;
-        const ip = document.getElementById('ip-address').value.trim();
+        const { activeHost: ip } = readHostRows();
         const username = document.getElementById('username').value;
         const password = document.getElementById('password').value;
 
