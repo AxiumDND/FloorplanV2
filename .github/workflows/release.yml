@@ -36,7 +36,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npx electron-builder ${{ matrix.args }} --publish never
+      # Retry: electron-builder deb packaging occasionally fails downloading fpm (HTTP 618).
+      - name: Build installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if npx electron-builder ${{ matrix.args }} --publish never; then
+              exit 0
+            fi
+            echo "electron-builder attempt ${attempt} failed; retrying in 15s…"
+            sleep 15
+          done
+          echo "electron-builder failed after 3 attempts"
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: mode-floorplan-${{ matrix.os }}
