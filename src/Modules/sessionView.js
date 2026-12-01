@@ -2,6 +2,7 @@ import { initializeFloors } from './floorManagement.js';
 import { initializeLights, refreshCircuitCatalogForProject } from './lightManagement.js';
 import { initializeSceneButtons, refreshSceneCatalogForProject } from './sceneManagement.js';
 import { initializePageButtons } from './pageManagement.js';
+import { initializePlates } from './plateManagement.js';
 import { populateSettingsForm } from './settingsManagement.js';
 
 export function applySessionView(settingsData) {
@@ -9,10 +10,11 @@ export function applySessionView(settingsData) {
     initializeLights(settingsData);
     initializeSceneButtons(settingsData);
     initializePageButtons(settingsData);
+    initializePlates(settingsData);
     populateSettingsForm(settingsData);
 
     const locked = document.body.dataset.lightsLocked !== 'false';
-    document.querySelectorAll('.light, .scene-button, .page-button').forEach((element) => {
+    document.querySelectorAll('.light, .scene-button, .page-button, .wall-plate').forEach((element) => {
         element.classList.toggle('locked', locked);
     });
 

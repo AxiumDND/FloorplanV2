@@ -7,6 +7,7 @@ const SAMPLE = `!EDIN NAMES FILE
 PROJECTNAME,Demo House
 AREA,1,Kitchen
 AREA,2,Hall
+PLATE,10,2,2,Hall plate
 MODULE,1,12,1,Kitchen dimmer
 MODULE,3,17,2,UBC landing
 CHAN,1,12,1,1,Kitchen downlights
@@ -17,12 +18,21 @@ DALI,3,17,12,2,Main Downlights
 DMX,2,15,3,1,Feature wash
 `;
 
-test('parseNamesFile reads areas, modules and CHAN/DALI/DMX circuits', async () => {
-    const { parseNamesFile, listCircuits, circuitChannelValue, circuitsToChannelOptions } = await load();
+test('parseNamesFile reads areas, plates, modules and CHAN/DALI/DMX circuits', async () => {
+    const {
+        parseNamesFile,
+        listCircuits,
+        listPlates,
+        circuitChannelValue,
+        circuitsToChannelOptions,
+    } = await load();
     const catalog = parseNamesFile(SAMPLE);
 
     assert.strictEqual(catalog.projectName, 'Demo House');
     assert.deepStrictEqual(catalog.areas.map((a) => a.name), ['Kitchen', 'Hall']);
+    assert.deepStrictEqual(listPlates(catalog), [
+        { addr: 10, devcode: 2, area: 2, name: 'Hall plate' },
+    ]);
     assert.strictEqual(catalog.circuits.length, 6);
 
     const ubc = listCircuits(catalog, { deviceCode: 17, addr: 3 });
@@ -86,6 +96,7 @@ test('useDemoNamesCatalog installs modules for demo light addresses', async () =
         useDemoNamesCatalog,
         listCachedModules,
         listCachedCircuits,
+        listCachedPlates,
         clearCachedCatalog,
         moduleSelectValue,
     } = await load();
@@ -97,5 +108,7 @@ test('useDemoNamesCatalog installs modules for demo light addresses', async () =
     assert.ok(modules.some((module) => moduleSelectValue(module) === '3|15'));
     assert.ok(listCachedCircuits({ addr: 1, deviceCode: 12 }).length >= 8);
     assert.ok(listCachedCircuits({ addr: 3, deviceCode: 15 }).some((c) => c.family === 'DMX'));
+    assert.ok(listCachedPlates().some((plate) => plate.addr === 10 && plate.name === 'Hall plate'));
+    assert.ok(listCachedPlates().some((plate) => plate.addr === 13 && plate.name === 'Landing plate'));
     clearCachedCatalog();
 });

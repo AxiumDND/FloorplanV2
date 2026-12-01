@@ -159,6 +159,42 @@ function normalizePage(button) {
     return { ...base, name: cleanText(button.name, 'New Page'), target: String(Number(target)) };
 }
 
+const PLATE_LAYOUT_IDS = new Set(['2', '5', '7', '10']);
+
+function normalizePlateLayout(value) {
+    const id = String(value ?? '').trim();
+    return PLATE_LAYOUT_IDS.has(id) ? id : '5';
+}
+
+function normalizePlate(plate) {
+    const base = checkRecord('Wall plate', plate);
+    const addressRaw = cleanText(plate.address ?? plate.module, '0');
+    if (!/^\d+$/.test(addressRaw)) {
+        throw new Error('Plate address must be a whole number');
+    }
+    const addressNum = Number(addressRaw);
+    if (addressNum !== 0 && (addressNum < 1 || addressNum > 511)) {
+        throw new Error('Plate address must be from 001 to 511');
+    }
+    const address = addressNum === 0 ? '0' : String(addressNum).padStart(3, '0');
+    const deviceRaw = cleanText(plate.deviceId, '2');
+    if (!/^\d+$/.test(deviceRaw) || Number(deviceRaw) < 1 || Number(deviceRaw) > 255) {
+        throw new Error('Plate device ID must be from 1 to 255');
+    }
+    const areaRaw = cleanText(plate.area, '0');
+    if (!/^\d+$/.test(areaRaw)) {
+        throw new Error('Plate area must be a whole number');
+    }
+    return {
+        ...base,
+        name: cleanText(plate.name, 'New Plate'),
+        address,
+        deviceId: String(Number(deviceRaw)),
+        area: String(Number(areaRaw)),
+        layout: normalizePlateLayout(plate.layout),
+    };
+}
+
 function upsert(list, record) {
     const index = list.findIndex((item) => item.id === record.id);
     if (index >= 0) {
@@ -291,6 +327,7 @@ function blankState() {
         lights: [],
         scenes: [],
         pages: [],
+        plates: [],
     };
 }
 
@@ -350,6 +387,15 @@ function defaultState() {
             { id: 1, floor: 1, x: 76, y: 74, name: 'First floor', target: '2' },
             { id: 2, floor: 2, x: 78, y: 76, name: 'Ground floor', target: '1' },
         ],
+        plates: [
+            // At least one plate per floor; layouts 2/5/7/10 for popup testing.
+            // Ground — Kitchen entry wall (2) and Hall corridor (5).
+            { id: 1, floor: 1, x: 34, y: 28, name: 'Kitchen plate', address: '012', deviceId: '2', area: '1', layout: '2' },
+            { id: 2, floor: 1, x: 44, y: 58, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
+            // First — Master bedside (7) and Landing wall (10).
+            { id: 3, floor: 2, x: 12, y: 36, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '7' },
+            { id: 4, floor: 2, x: 48, y: 52, name: 'Landing plate', address: '013', deviceId: '2', area: '10', layout: '10' },
+        ],
     };
 }
 
@@ -362,6 +408,7 @@ function normalizeState(raw) {
         lights: lenientList(raw && raw.lights, normalizeLight),
         scenes: lenientList(raw && raw.scenes, normalizeScene),
         pages: lenientList(raw && raw.pages, normalizePage),
+        plates: lenientList(raw && raw.plates, normalizePlate),
     };
 }
 
@@ -487,6 +534,7 @@ function createSettingsStore({ dir, secrets }) {
             lights: state.lights.map((item) => ({ ...item })),
             scenes: state.scenes.map((item) => ({ ...item })),
             pages: state.pages.map((item) => ({ ...item })),
+            plates: state.plates.map((item) => ({ ...item })),
         };
     }
 
@@ -622,6 +670,7 @@ function createSettingsStore({ dir, secrets }) {
             lights: state.lights.map((item) => ({ ...item })),
             scenes: state.scenes.map((item) => ({ ...item })),
             pages: state.pages.map((item) => ({ ...item })),
+            plates: state.plates.map((item) => ({ ...item })),
         };
     }
 
@@ -638,8 +687,10 @@ function createSettingsStore({ dir, secrets }) {
         saveLight: (light) => saveList('lights', normalizeLight(light)),
         saveScene: (button) => saveList('scenes', normalizeScene(button)),
         savePage: (button) => saveList('pages', normalizePage(button)),
+        savePlate: (plate) => saveList('plates', normalizePlate(plate)),
         deleteLight: (id) => deleteList('lights', id),
         deleteScene: (id) => deleteList('scenes', id),
+        deletePlate: (id) => deleteList('plates', id),
         settingsPath,
     };
 }
@@ -660,4 +711,5 @@ module.exports = {
     normalizeLight,
     normalizeScene,
     normalizePage,
+    normalizePlate,
 };

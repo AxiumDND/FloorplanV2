@@ -1,6 +1,7 @@
 import { bindLightEditor, bindChannelFeedback } from '../Modules/lightManagement.js';
 import { bindSceneEditor, bindSceneFeedback } from '../Modules/sceneManagement.js';
 import { bindPageEditor } from '../Modules/pageManagement.js';
+import { bindPlateEditor, bindPlateFeedback } from '../Modules/plateManagement.js';
 import { addEventListeners } from '../Modules/eventListeners.js';
 import { applySessionView } from '../Modules/sessionView.js';
 import { showConnectionStatus } from '../Modules/connectionStatus.js';
@@ -19,6 +20,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         bindSceneEditor();
         bindSceneFeedback();
         bindPageEditor();
+        bindPlateEditor();
+        bindPlateFeedback();
 
         window.myAPI.onConnectionStatus(showConnectionStatus);
         const status = await window.myAPI.getConnectionStatus();
