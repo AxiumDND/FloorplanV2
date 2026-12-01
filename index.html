@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="src/styles/sliders.css">
   <link rel="stylesheet" href="src/styles/scene-buttons.css">
   <link rel="stylesheet" href="src/styles/page-buttons.css">
+  <link rel="stylesheet" href="src/styles/global-floor.css">
 </head>
 <body>
   <div id="chrome-controls">
@@ -44,6 +45,7 @@
       <div class="floor-pane" id="floor-pane-4" style="display: none;"></div>
       <div class="floor-pane" id="floor-pane-5" style="display: none;"></div>
       <div class="floor-pane" id="floor-pane-6" style="display: none;"></div>
+      <div class="floor-pane global-floor-pane" id="floor-pane-global" style="display: none;"></div>
     </div>
   </div>
 
@@ -131,6 +133,11 @@
           <option value="6">6</option>
         </select>
         <div id="floor-names-container"></div>
+        <label class="editor-check" for="show-global-floor">
+          <input type="checkbox" id="show-global-floor" checked />
+          Show Global floor
+        </label>
+        <p class="settings-hint">Global lists every area as a tile, then every scene in that area for recall. Uses the NPU catalog when connected; demo catalog offline.</p>
         <button type="button" id="save-floor-names-btn" class="settings-primary-btn">Save Floor Names</button>
       </section>
     </div>

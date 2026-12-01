@@ -1,5 +1,5 @@
 import { loadSceneButtonData } from './settingsManagement.js';
-import { getCurrentFloor, getFloorStage } from './floorManagement.js';
+import { getCurrentFloor, getFloorStage, isGlobalFloorActive, refreshGlobalFloor } from './floorManagement.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import {
     ENABLE_SCENE_EVENTS,
@@ -95,13 +95,13 @@ export function initializeSceneButtons(settingsData) {
 }
 
 export async function addSceneButtonToCurrentFloor() {
-    if (!requirePlanUnlockedToAdd()) {
+    if (!requirePlanUnlockedToAdd({ onGlobalFloor: isGlobalFloorActive() })) {
         return;
     }
 
     const floor = getCurrentFloor();
     const stage = getFloorStage(floor);
-    if (!stage) {
+    if (!Number.isInteger(floor) || !stage) {
         console.error('Current floor pane not found.');
         return;
     }
@@ -222,6 +222,9 @@ export function refreshSceneCatalogForProject() {
     if (isDemoMode()) {
         useDemoSceneCatalog();
         invalidateAreaOptions();
+        if (isGlobalFloorActive()) {
+            refreshGlobalFloor();
+        }
         return Promise.resolve({ ok: true, source: 'demo' });
     }
     return ensureNpuSceneCatalog()
@@ -231,10 +234,16 @@ export function refreshSceneCatalogForProject() {
                 syncSceneEditorFields(editingButton);
             }
             document.querySelectorAll('.scene-button').forEach((button) => refreshSceneDisplay(button));
+            if (isGlobalFloorActive()) {
+                refreshGlobalFloor();
+            }
             return result;
         })
         .catch((error) => {
             invalidateAreaOptions();
+            if (isGlobalFloorActive()) {
+                refreshGlobalFloor();
+            }
             return {
                 ok: false,
                 error: error.message || String(error),

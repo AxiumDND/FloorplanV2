@@ -1,5 +1,13 @@
-import { parseFloorsFromSettings, parseFloorNamesFromSettings } from './settingsManagement.js';
+import { parseFloorsFromSettings, parseFloorNamesFromSettings, parseGlobalFloorEnabled } from './settingsManagement.js';
 import { containedRect } from './floorLayout.js';
+import {
+    clearGlobalFloorSelection,
+    ensureGlobalFloorPane,
+    globalFloorKey,
+    isGlobalFloorKey,
+    refreshGlobalFloor,
+    showGlobalFloor,
+} from './globalFloor.js';
 
 const stageObservers = new WeakMap();
 
@@ -9,15 +17,28 @@ export function floorImageUrl(floorNumber) {
 
 export function getCurrentFloor() {
     const activeButton = document.querySelector('#floor-buttons-container button.active');
-    const floor = activeButton ? parseInt(activeButton.dataset.floor, 10) : 1;
-    return Number.isInteger(floor) ? floor : 1;
+    if (!activeButton || isGlobalFloorKey(activeButton.dataset.floor)) {
+        return null;
+    }
+    const floor = parseInt(activeButton.dataset.floor, 10);
+    return Number.isInteger(floor) ? floor : null;
+}
+
+export function isGlobalFloorActive() {
+    const activeButton = document.querySelector('#floor-buttons-container button.active');
+    return Boolean(activeButton && isGlobalFloorKey(activeButton.dataset.floor));
 }
 
 export function getFloorNames() {
-    return [...document.querySelectorAll('#floor-buttons-container button')].map((button) => button.textContent);
+    return [...document.querySelectorAll('#floor-buttons-container button')]
+        .filter((button) => !isGlobalFloorKey(button.dataset.floor))
+        .map((button) => button.textContent);
 }
 
 export function goToFloor(floorNumber) {
+    if (isGlobalFloorKey(floorNumber)) {
+        return goToGlobalFloor();
+    }
     const button = document.querySelector(`#floor-buttons-container button[data-floor="${floorNumber}"]`);
     if (!button) {
         return false;
@@ -27,17 +48,33 @@ export function goToFloor(floorNumber) {
     return true;
 }
 
+export function goToGlobalFloor() {
+    const button = document.querySelector(
+        `#floor-buttons-container button[data-floor="${globalFloorKey()}"]`
+    );
+    if (!button) {
+        return false;
+    }
+    showFloorPane(globalFloorKey());
+    setActiveButton(button);
+    return true;
+}
+
 export function initializeFloors(settingsData) {
     const numFloors = parseFloorsFromSettings(settingsData);
     const floorNames = parseFloorNamesFromSettings(settingsData, numFloors);
-    renderFloors(numFloors, floorNames);
+    const globalEnabled = parseGlobalFloorEnabled(settingsData);
+    renderFloors(numFloors, floorNames, globalEnabled);
 }
 
-export function renderFloors(numFloors, floorNames) {
+export function renderFloors(numFloors, floorNames, globalEnabled = false) {
     updateFloorNameInputs(numFloors, floorNames);
-    updateFloorButtons(floorNames);
+    updateFloorButtons(floorNames, globalEnabled);
     for (let i = 1; i <= numFloors; i++) {
         setFloorBackground(i);
+    }
+    if (globalEnabled) {
+        ensureGlobalFloorPane();
     }
 }
 
@@ -63,6 +100,9 @@ export function updateFloorNameInputs(numFloors, floorNames) {
 
 // Overlay host sized to the contained floor image so left/top % sit on the plan, not the letterbox.
 export function getFloorStage(floorNumber) {
+    if (isGlobalFloorKey(floorNumber) || floorNumber == null) {
+        return null;
+    }
     const pane = document.getElementById(`floor-pane-${floorNumber}`);
     if (!pane) {
         return null;
@@ -149,8 +189,9 @@ function observeFloorPane(floorPane) {
     stageObservers.set(floorPane, observer);
 }
 
-function updateFloorButtons(floorNames) {
+function updateFloorButtons(floorNames, globalEnabled) {
     const header = document.getElementById('floor-buttons-container');
+    const wasGlobal = isGlobalFloorActive();
     header.innerHTML = '';
 
     floorNames.forEach((floorName, index) => {
@@ -165,14 +206,48 @@ function updateFloorButtons(floorNames) {
         header.appendChild(button);
     });
 
-    const firstButton = header.querySelector('button');
+    if (globalEnabled) {
+        ensureGlobalFloorPane();
+        const globalButton = document.createElement('button');
+        globalButton.type = 'button';
+        globalButton.textContent = 'Global';
+        globalButton.dataset.floor = globalFloorKey();
+        globalButton.classList.add('global-floor-tab');
+        globalButton.addEventListener('click', () => {
+            showFloorPane(globalFloorKey());
+            setActiveButton(globalButton);
+        });
+        header.appendChild(globalButton);
+    } else {
+        clearGlobalFloorSelection();
+        const globalPane = document.getElementById('floor-pane-global');
+        if (globalPane) {
+            globalPane.style.display = 'none';
+        }
+    }
+
+    if (wasGlobal && globalEnabled) {
+        const globalButton = header.querySelector(`button[data-floor="${globalFloorKey()}"]`);
+        if (globalButton) {
+            setActiveButton(globalButton);
+            showFloorPane(globalFloorKey());
+            return;
+        }
+    }
+
+    const firstButton = header.querySelector('button:not([data-floor="global"])') || header.querySelector('button');
     if (firstButton) {
         setActiveButton(firstButton);
-        showFloorPane(1);
+        showFloorPane(firstButton.dataset.floor);
     }
 }
 
 function showFloorPane(floorNumber) {
+    if (isGlobalFloorKey(floorNumber)) {
+        showGlobalFloor();
+        return;
+    }
+
     document.querySelectorAll('.floor-pane').forEach((pane) => {
         pane.style.display = 'none';
     });
@@ -190,3 +265,5 @@ function setActiveButton(button) {
     });
     button.classList.add('active');
 }
+
+export { refreshGlobalFloor };

@@ -5,7 +5,7 @@ import { showConnectionStatus } from './connectionStatus.js';
 import { populateSettingsForm, readHostRows, addHostRow } from './settingsManagement.js';
 import { applySessionView } from './sessionView.js';
 import { resetDemoSceneLevels } from './sceneManagement.js';
-import { getCurrentFloor, renderFloors, setFloorBackground, updateFloorNameInputs } from './floorManagement.js';
+import { getCurrentFloor, isGlobalFloorActive, renderFloors, setFloorBackground, updateFloorNameInputs } from './floorManagement.js';
 import {
     setSettingsOpen,
     isSettingsOpen,
@@ -17,7 +17,12 @@ import {
     isConnectionModalOpen,
     isLightManualModalOpen,
 } from './panelControls.js';
-import { clearAddWhileLockedWarning } from './planUnlock.js';
+import { clearAddWhileLockedWarning, showAddWhileLockedWarning } from './planUnlock.js';
+
+const GLOBAL_FLOOR_EDIT_MESSAGE =
+    'Switch to a plan floor before adding lights, scenes, or page buttons. Global is for recalling scenes.';
+const GLOBAL_FLOOR_IMAGE_MESSAGE =
+    'Switch to a plan floor before loading a floor image. Global has no plan image.';
 
 let isLocked = true;
 
@@ -208,8 +213,10 @@ export function addEventListeners() {
             const input = document.getElementById(`floor-name-${i}`);
             floorNames.push(input ? input.value : `Floor ${i}`);
         }
+        const globalToggle = document.getElementById('show-global-floor');
+        const globalEnabled = globalToggle ? globalToggle.checked : true;
 
-        const result = await window.myAPI.saveFloorSettings(numFloors, floorNames);
+        const result = await window.myAPI.saveFloorSettings(numFloors, floorNames, globalEnabled);
         if (!result.success) {
             console.error('Failed to save floor names:', result.error);
             return;
@@ -218,12 +225,17 @@ export function addEventListeners() {
         if (result.data) {
             applySessionView(result.data);
         } else {
-            renderFloors(numFloors, floorNames);
+            renderFloors(numFloors, floorNames, globalEnabled);
             refreshPageButtons();
         }
     });
 
     document.getElementById('load-image-btn').addEventListener('click', () => {
+        if (isGlobalFloorActive()) {
+            showAddWhileLockedWarning(GLOBAL_FLOOR_IMAGE_MESSAGE);
+            return;
+        }
+        clearAddWhileLockedWarning();
         document.getElementById('image-loader').click();
     });
 
@@ -235,6 +247,10 @@ export function addEventListeners() {
         }
 
         const floor = getCurrentFloor();
+        if (!Number.isInteger(floor)) {
+            showAddWhileLockedWarning(GLOBAL_FLOOR_IMAGE_MESSAGE);
+            return;
+        }
         const result = await window.myAPI.copyFloorImage(floor, window.myAPI.pathForFile(file));
         if (!result.success) {
             console.error('Failed to load floor image:', result.error);
