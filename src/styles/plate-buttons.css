@@ -1,27 +1,44 @@
-/* Wall plate — same footprint as a light icon; large popup for live buttons */
+/* Wall plate — brushed stainless SGP face; dark charcoal keys; RGB backlit labels */
 
 .wall-plate {
   position: absolute;
   width: 34px;
   height: 34px;
-  background: rgba(18, 22, 28, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
+  padding: 3px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.18) 100%),
+    repeating-linear-gradient(
+      90deg,
+      #c8ced4 0px,
+      #d5dbe2 1px,
+      #b8c0c8 2px,
+      #cfd5db 3px
+    );
+  border: 1px solid rgba(70, 78, 88, 0.55);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.28);
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d7dee8;
+  color: #7fd7ff;
   box-sizing: border-box;
 }
 
 .wall-plate:hover,
 .wall-plate:focus-within {
   z-index: 1200;
-  border-color: var(--settings-accent, #3db8e8);
-  box-shadow: 0 0 0 1px rgba(61, 184, 232, 0.25);
+  border-color: rgba(61, 184, 232, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+    0 0 0 1px rgba(61, 184, 232, 0.28),
+    0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 .wall-plate:not(.locked) {
@@ -34,12 +51,13 @@
 
 .wall-plate.unassigned {
   border-style: dashed;
+  filter: grayscale(0.35) brightness(0.95);
   color: #9aa8b8;
 }
 
 .wall-plate-glyph {
-  width: 20px;
-  height: 20px;
+  width: 100%;
+  height: 100%;
   display: block;
   pointer-events: none;
   color: inherit;
@@ -156,42 +174,109 @@
   color: var(--settings-ok, #5fe08a);
 }
 
+/* Square brushed stainless plate face — two columns with bottom OFF/icon gap */
 .plate-popup-face {
+  --sgp-gap: 18px;
+  --sgp-col-gap: 22px;
+  --sgp-btn-radius: 3px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(5, minmax(56px, auto));
-  gap: 10px;
-  padding: 14px;
-  border-radius: 14px;
-  background: rgba(8, 12, 18, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--sgp-col-gap);
+  width: min(320px, 100%);
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  padding: 18% 16%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid rgba(90, 98, 108, 0.65);
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.28) 0%, transparent 14%, transparent 86%, rgba(0, 0, 0, 0.2) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 8%, transparent 92%, rgba(0, 0, 0, 0.14) 100%),
+    repeating-linear-gradient(
+      90deg,
+      #b9c1c9 0px,
+      #d7dde3 1px,
+      #aeb6be 2px,
+      #c9d0d7 3px,
+      #b4bcc4 4px
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.18),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.plate-popup-face[data-layout="2"],
+.plate-popup-face[data-layout="5"] {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(210px, 100%);
+  padding-left: 22%;
+  padding-right: 22%;
+}
+
+.plate-popup-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  gap: var(--sgp-gap);
+}
+
+.plate-popup-stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 2px;
+}
+
+.plate-popup-bottom {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .plate-popup-slot {
-  min-height: 56px;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+}
+
+.plate-popup-bottom .plate-popup-slot {
+  flex: 0 0 auto;
+  min-height: 42px;
+  height: 42px;
 }
 
 .plate-popup-slot.is-empty {
   visibility: hidden;
+  pointer-events: none;
 }
 
 .plate-popup-btn {
+  --plate-btn-ink: #7fd7ff;
   width: 100%;
-  min-height: 56px;
-  padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--plate-btn-fill, #5a6570) 88%, #0c1016);
-  color: var(--plate-btn-ink, #f4f7fb);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  height: 100%;
+  min-height: 0;
+  padding: 4px 6px;
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  border-radius: var(--sgp-btn-radius);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, transparent 28%, transparent 72%, rgba(0, 0, 0, 0.35) 100%),
+    linear-gradient(180deg, #2a2d31 0%, #17191c 100%);
+  color: var(--plate-btn-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 1px 1px rgba(0, 0, 0, 0.2);
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  gap: 2px;
-  text-align: left;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  gap: 1px;
+  text-align: center;
+  transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.12s ease;
 }
 
 .plate-popup-btn:hover {
@@ -200,30 +285,79 @@
 
 .plate-popup-btn:active,
 .plate-popup-btn.is-pressed {
-  transform: scale(0.98);
+  transform: translateY(1px) scale(0.99);
   filter: brightness(1.12);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.45),
+    0 0 0 1px color-mix(in srgb, var(--plate-btn-ink) 35%, transparent);
 }
 
 .plate-popup-btn.is-held {
-  outline: 2px solid rgba(255, 255, 255, 0.55);
-  outline-offset: 1px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 2px color-mix(in srgb, var(--plate-btn-ink) 55%, transparent),
+    0 0 12px color-mix(in srgb, var(--plate-btn-ink) 35%, transparent);
+}
+
+/* Demo 10-btn keypad: blue idle faces, green while pressed/held */
+.plate-popup-btn.is-demo-keypad {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, 0.28) 100%),
+    linear-gradient(180deg, #3d7ee8 0%, #2a5fb8 100%);
+  border-color: rgba(12, 28, 64, 0.55);
+  color: #f4f7fb;
+  --plate-btn-ink: #f4f7fb;
+}
+
+.plate-popup-btn.is-demo-keypad:hover {
+  filter: brightness(1.06);
+}
+
+.plate-popup-btn.is-demo-keypad:active,
+.plate-popup-btn.is-demo-keypad.is-pressed,
+.plate-popup-btn.is-demo-keypad.is-held {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, 0.25) 100%),
+    linear-gradient(180deg, #3fbf6a 0%, #2f8f4d 100%);
+  border-color: rgba(10, 48, 24, 0.5);
+  filter: none;
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(95, 224, 138, 0.45),
+    0 0 12px rgba(63, 191, 106, 0.35);
 }
 
 .plate-popup-btn-label {
-  font-size: 0.92rem;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.84rem;
   font-weight: 600;
-  line-height: 1.2;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
+  text-shadow:
+    0 0 4px color-mix(in srgb, var(--plate-btn-ink) 70%, transparent),
+    0 0 10px color-mix(in srgb, var(--plate-btn-ink) 35%, transparent);
 }
 
 .plate-popup-btn-meta {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.72;
+  display: none;
+}
+
+.plate-popup-btn-icon {
+  width: 1.15em;
+  height: 1.15em;
+  display: block;
+  color: inherit;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--plate-btn-ink) 65%, transparent));
+}
+
+.plate-popup-btn-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 @media (max-width: 480px) {
@@ -233,11 +367,23 @@
   }
 
   .plate-popup-face {
-    gap: 8px;
-    padding: 10px;
+    --sgp-gap: 14px;
+    --sgp-col-gap: 16px;
+    width: min(280px, 100%);
+    padding: 16% 14%;
   }
 
-  .plate-popup-btn {
-    min-height: 50px;
+  .plate-popup-face[data-layout="2"],
+  .plate-popup-face[data-layout="5"] {
+    width: min(190px, 100%);
+  }
+
+  .plate-popup-bottom .plate-popup-slot {
+    min-height: 36px;
+    height: 36px;
+  }
+
+  .plate-popup-btn-label {
+    font-size: 0.76rem;
   }
 }

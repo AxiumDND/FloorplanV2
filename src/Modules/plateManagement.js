@@ -20,7 +20,6 @@ import {
     BUTTON_HOLD_MS,
     ENABLE_DISPLAY_EVENTS,
     PLATE_DEVICE_CODES,
-    PLATE_GRID_SLOTS,
     PLATE_LAYOUTS,
     buttonDisplayName,
     buttonLabelColour,
@@ -32,9 +31,9 @@ import {
     layoutButtons,
     layoutLabel,
     normalizePlateLayout,
-    paletteCssRgb,
     parsePlateMessage,
     plateAddress,
+    plateColumnLayout,
     plateDeviceCode,
     pressOnCommand,
     releaseCommand,
@@ -437,22 +436,72 @@ function createPlateElement(plate) {
 
     const glyph = document.createElement('span');
     glyph.className = 'wall-plate-glyph';
-    glyph.innerHTML = plateIconSvg();
     element.appendChild(glyph);
     element.appendChild(buildPlateEditButton(element));
     refreshPlateDisplay(element);
     return element;
 }
 
-function plateIconSvg() {
-    const common = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-    return `<svg ${common}><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="8" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="16" r="1.2"/></svg>`;
+/** Compact brushed-steel glyph sized like a light icon; columns follow layout. */
+function plateIconSvg(layoutId, plateId = '0') {
+    const layout = plateColumnLayout(layoutId);
+    const showRight = layout.columns.some((column) => column.id === 'right');
+    const leftKeys = showRight
+        ? [[6.2, 4.2], [6.2, 7.4], [6.2, 10.6], [6.2, 13.8], [6.2, 18.2]]
+        : [[8.5, 4.2], [8.5, 7.4], [8.5, 10.6], [8.5, 13.8], [8.5, 18.2]];
+    const rightKeys = [[14.2, 4.2], [14.2, 7.4], [14.2, 10.6], [14.2, 13.8], [14.2, 18.2]];
+    const keyW = showRight ? 3.6 : 7;
+    const keyH = 2.6;
+    const left = layout.columns.find((column) => column.id === 'left');
+    const right = layout.columns.find((column) => column.id === 'right');
+    const leftActive = new Set([...(left?.stack || []), ...(left?.bottom != null ? [left.bottom] : [])]);
+    const rightActive = new Set([...(right?.stack || []), ...(right?.bottom != null ? [right.bottom] : [])]);
+    const leftSlots = [1, 2, 3, 4, 9];
+    const rightSlots = [5, 6, 7, 8, 10];
+    const gradId = `sgp-sheen-${String(plateId).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+    const keys = [];
+    leftSlots.forEach((btn, index) => {
+        if (!leftActive.has(btn)) {
+            return;
+        }
+        const [x, y] = leftKeys[index];
+        keys.push(`<rect x="${x}" y="${y}" width="${keyW}" height="${keyH}" rx="0.4" fill="#1a1c1e"/>`);
+    });
+    if (showRight) {
+        rightSlots.forEach((btn, index) => {
+            if (!rightActive.has(btn)) {
+                return;
+            }
+            const [x, y] = rightKeys[index];
+            keys.push(`<rect x="${x}" y="${y}" width="${keyW}" height="${keyH}" rx="0.4" fill="#1a1c1e"/>`);
+        });
+    }
+
+    return `
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <defs>
+                <linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#9aa3ad"/>
+                    <stop offset="35%" stop-color="#d7dde3"/>
+                    <stop offset="70%" stop-color="#b7c0c8"/>
+                    <stop offset="100%" stop-color="#8e97a1"/>
+                </linearGradient>
+            </defs>
+            <rect x="2.5" y="2.5" width="19" height="19" rx="2.2" fill="url(#${gradId})" stroke="#6f7882" stroke-width="0.8"/>
+            ${keys.join('')}
+        </svg>
+    `;
 }
 
 function refreshPlateDisplay(plate) {
     const assigned = plateAddress(plate.dataset) !== null && plateDeviceCode(plate.dataset) !== null;
     plate.classList.toggle('unassigned', !assigned);
     plate.title = `${plate.dataset.name || 'Plate'} — ${describePlate(plate.dataset)}`;
+    const glyph = plate.querySelector('.wall-plate-glyph');
+    if (glyph) {
+        glyph.innerHTML = plateIconSvg(plate.dataset.layout, plate.dataset.id);
+    }
 }
 
 function buildPlateEditButton(plate) {
@@ -641,18 +690,59 @@ function facesForPlate(plate) {
             name: (face && face.name) || '',
             text: (face && face.text) || '',
             colour: face && Number.isInteger(face.colour) ? face.colour : 9,
+            demoKeypad: false,
         };
     });
 }
 
+function filmStripIconSvg() {
+    return `
+        <svg viewBox="0 0 24 12" fill="currentColor" aria-hidden="true">
+            <rect x="1" y="1" width="22" height="10" rx="1.2"/>
+            <rect x="4.5" y="3" width="3.2" height="6" fill="#17191c"/>
+            <rect x="10.4" y="3" width="3.2" height="6" fill="#17191c"/>
+            <rect x="16.3" y="3" width="3.2" height="6" fill="#17191c"/>
+        </svg>
+    `;
+}
+
+function shouldUseFilmIcon(info, caption) {
+    if (Number(info.btn) !== 10) {
+        return false;
+    }
+    const text = String(caption || '').trim().toLowerCase();
+    return !text || text === 'button 10' || text === 'all on' || text === 'film' || text === 'icon';
+}
+
 function applyFaceToButtonElement(button, info) {
     const caption = buttonDisplayName(info, info.btn);
-    const fill = paletteCssRgb(info.colour);
-    button.style.setProperty('--plate-btn-fill', fill);
-    button.style.setProperty('--plate-btn-ink', buttonLabelColour(info.colour));
+    const demoKeypad = info.demoKeypad === true || button.classList.contains('is-demo-keypad');
+    button.classList.toggle('is-demo-keypad', demoKeypad);
+    // Demo 10-btn keypad: blue faces / light legends; NPU plates keep RGB legend colour.
+    const ink = demoKeypad ? '#f4f7fb' : buttonLabelColour(info.colour);
+    button.style.setProperty('--plate-btn-ink', ink);
     const label = button.querySelector('.plate-popup-btn-label');
-    if (label) {
-        label.textContent = caption;
+    const icon = button.querySelector('.plate-popup-btn-icon');
+    if (shouldUseFilmIcon(info, caption)) {
+        if (label) {
+            label.hidden = true;
+            label.textContent = caption;
+        }
+        if (icon) {
+            icon.hidden = false;
+            icon.innerHTML = filmStripIconSvg();
+        }
+    } else {
+        if (label) {
+            label.hidden = false;
+            label.textContent = Number(info.btn) === 9 && /^off$/i.test(caption)
+                ? 'OFF'
+                : caption;
+        }
+        if (icon) {
+            icon.hidden = true;
+            icon.innerHTML = '';
+        }
     }
     button.title = `${caption} (button ${info.btn}) — press or hold`;
 }
@@ -800,6 +890,28 @@ function bindPlatePopupButton(plate, btn, button) {
     });
 }
 
+function buildPlatePopupSlot(plate, btn, faces, { empty = false } = {}) {
+    const slot = document.createElement('div');
+    slot.className = 'plate-popup-slot';
+    if (empty || btn == null) {
+        slot.classList.add('is-empty');
+        return slot;
+    }
+    const info = faces.get(btn) || { btn, name: '', text: '', colour: 9 };
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'plate-popup-btn';
+    button.dataset.btn = String(btn);
+    button.innerHTML = `
+        <span class="plate-popup-btn-label"></span>
+        <span class="plate-popup-btn-icon" hidden></span>
+    `;
+    applyFaceToButtonElement(button, info);
+    bindPlatePopupButton(plate, btn, button);
+    slot.appendChild(button);
+    return slot;
+}
+
 function renderPlatePopupButtons(plate) {
     if (!platePopup) {
         return;
@@ -807,31 +919,31 @@ function renderPlatePopupButtons(plate) {
     clearActiveButtonPress();
     const face = platePopup.querySelector('.plate-popup-face');
     face.innerHTML = '';
-    face.dataset.layout = normalizePlateLayout(plate.dataset.layout);
-    const active = new Set(layoutButtons(plate.dataset.layout));
+    const layoutId = normalizePlateLayout(plate.dataset.layout);
+    face.dataset.layout = layoutId;
     const faces = new Map(facesForPlate(plate).map((item) => [item.btn, item]));
+    const { columns } = plateColumnLayout(layoutId);
 
-    PLATE_GRID_SLOTS.forEach((btn) => {
-        const slot = document.createElement('div');
-        slot.className = 'plate-popup-slot';
-        if (!active.has(btn)) {
-            slot.classList.add('is-empty');
-            face.appendChild(slot);
-            return;
-        }
-        const info = faces.get(btn) || { btn, name: '', text: '', colour: 9 };
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'plate-popup-btn';
-        button.dataset.btn = String(btn);
-        button.innerHTML = `
-            <span class="plate-popup-btn-label"></span>
-            <span class="plate-popup-btn-meta">B${String(btn).padStart(2, '0')}</span>
-        `;
-        applyFaceToButtonElement(button, info);
-        bindPlatePopupButton(plate, btn, button);
-        slot.appendChild(button);
-        face.appendChild(slot);
+    columns.forEach((column) => {
+        const columnEl = document.createElement('div');
+        columnEl.className = 'plate-popup-column';
+        columnEl.dataset.column = column.id;
+
+        const stack = document.createElement('div');
+        stack.className = 'plate-popup-stack';
+        column.stackSlots.forEach((btn) => {
+            const present = column.stack.includes(btn);
+            stack.appendChild(buildPlatePopupSlot(plate, btn, faces, { empty: !present }));
+        });
+        columnEl.appendChild(stack);
+
+        const bottom = document.createElement('div');
+        bottom.className = 'plate-popup-bottom';
+        bottom.appendChild(
+            buildPlatePopupSlot(plate, column.bottom, faces, { empty: column.bottom == null })
+        );
+        columnEl.appendChild(bottom);
+        face.appendChild(columnEl);
     });
 }
 
