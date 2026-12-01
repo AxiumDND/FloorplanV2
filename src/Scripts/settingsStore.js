@@ -318,6 +318,9 @@ function defaultState() {
             { id: 3, floor: 1, x: 56, y: 53, name: 'Day', area: '4', scene: '41' },
             { id: 4, floor: 2, x: 58, y: 48, name: 'Night', area: '10', scene: '103' },
             { id: 5, floor: 2, x: 58, y: 56, name: 'Off', area: '10', scene: '104' },
+            // Master bedroom — area 6 includes a demo DBM tuneable-white colour row.
+            { id: 6, floor: 2, x: 28, y: 28, name: 'Day', area: '6', scene: '61' },
+            { id: 7, floor: 2, x: 28, y: 36, name: 'Evening', area: '6', scene: '62' },
         ],
         pages: [
             // Bottom of stairs / lower landing — stays on-plan via floor-stage.
