@@ -206,6 +206,10 @@ export function bindLightEditor() {
     });
 }
 
+function isDemoMode() {
+    return document.body?.dataset?.demoMode === 'true';
+}
+
 export function bindChannelFeedback() {
     document.addEventListener('tcp-message', (event) => {
         applyChannelReport(parseChannelMessage(event.detail));
@@ -215,10 +219,10 @@ export function bindChannelFeedback() {
     window.myAPI.onConnectionStatus((status) => {
         const connected = status.state === 'connected';
         // Events only reach raw TCP sessions; HTTP lights update from the hover query and their own commands.
-        if (connected && !wasConnected && status.type === 'tcp') {
+        if (connected && !wasConnected && status.type === 'tcp' && !isDemoMode()) {
             window.myAPI.sendCommand(ENABLE_OUTPUT_EVENTS);
         }
-        if (connected && !wasConnected) {
+        if (connected && !wasConnected && !isDemoMode()) {
             // One-shot Vol 3 names catalog for edit channel picks (shared with DIN-INT colour).
             ensureNpuNamesCatalog();
         }
@@ -245,19 +249,6 @@ function applyChannelReport(report) {
             queryLightLevel(light);
         }
     });
-}
-
-function queryLightLevel(light) {
-    const level = levelQuery(light.dataset);
-    if (level) {
-        window.myAPI.sendCommand(level);
-    }
-    if (isColourCircuit(light.dataset.circuit)) {
-        const colour = colourQuery(light.dataset);
-        if (colour) {
-            window.myAPI.sendCommand(colour);
-        }
-    }
 }
 
 function resetLightLevel(light) {
@@ -313,21 +304,42 @@ function applyLightAppearance(light) {
 }
 
 function sendLightLevel(light, level) {
-    const command = fadeCommand(light.dataset, level);
-    if (!command) {
+    // Demo keeps the hover UI fake-local; main also blocks sendCommand while demo.
+    if (!isDemoMode()) {
+        const command = fadeCommand(light.dataset, level);
+        if (command) {
+            window.myAPI.sendCommand(command);
+        }
+    }
+    setLightLevel(light, level);
+}
+
+function queryLightLevel(light) {
+    if (isDemoMode()) {
         return;
     }
-    window.myAPI.sendCommand(command);
-    setLightLevel(light, level);
+    const level = levelQuery(light.dataset);
+    if (level) {
+        window.myAPI.sendCommand(level);
+    }
+    if (isColourCircuit(light.dataset.circuit)) {
+        const colour = colourQuery(light.dataset);
+        if (colour) {
+            window.myAPI.sendCommand(colour);
+        }
+    }
 }
 
 function sendLightColour(light, colour) {
     const next = formatWrgb(light.dataset.circuit, colour);
-    const command = colourFadeCommand({ ...light.dataset, colour: next }, next);
-    if (!command) {
-        return;
+    // Demo keeps the colour wheel fake-local; main also blocks sendCommand while demo.
+    if (!isDemoMode()) {
+        const command = colourFadeCommand({ ...light.dataset, colour: next }, next);
+        if (!command) {
+            return;
+        }
+        window.myAPI.sendCommand(command);
     }
-    window.myAPI.sendCommand(command);
     setLightColour(light, next);
     // Colour changes are visible only when the zone has level; restore or full-on.
     if (!(Number(light.dataset.level) > 0)) {

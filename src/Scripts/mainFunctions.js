@@ -44,7 +44,8 @@ function setDataDir(dir) {
     storeError = null;
     connectionProblem = null;
     currentProjectPath = null;
-    sessionKind = 'demo';
+    // App startup always follows with loadDemo(). Tests may connect without demo.
+    sessionKind = 'untitled';
 }
 
 function setDemoAssetsDir(dir) {
@@ -154,7 +155,38 @@ function getProjectInfo() {
     return projectMeta();
 }
 
+// Demo = fake lights/scenes only. Live gateway / Info / Test connection need New or Load.
+function isDemoSession() {
+    return sessionKind === 'demo';
+}
+
+function allowLiveNpu() {
+    return !isDemoSession();
+}
+
+function demoDisconnectedStatus() {
+    return {
+        state: 'disconnected',
+        type: 'http',
+        host: '',
+        user: '',
+        message: 'Demo mode — fake data only (no NPU connection)',
+    };
+}
+
+function stayOfflineInDemo() {
+    connection.disconnect();
+    connectionProblem = null;
+    const status = demoDisconnectedStatus();
+    onConnectionStatus(status);
+    return status;
+}
+
 async function connectFromSettings() {
+    if (!allowLiveNpu()) {
+        return stayOfflineInDemo();
+    }
+
     let settings;
     try {
         settings = getStore().getConnectionSettings();
@@ -175,6 +207,11 @@ async function connectFromSettings() {
 // Probe with the form values over the live gateway path (same TX/RX as normal traffic).
 // Blank password keeps the saved one when the username still matches.
 async function testConnection(ip, username, password, connectionType, options = {}) {
+    if (!allowLiveNpu()) {
+        const status = stayOfflineInDemo();
+        return { ok: false, status };
+    }
+
     const host = String(ip || '').trim();
     const user = String(username || '');
     let resolvedPassword = String(password || '');
@@ -216,15 +253,24 @@ async function testConnection(ip, username, password, connectionType, options = 
 }
 
 function sendCommand(command) {
+    if (!allowLiveNpu()) {
+        return false;
+    }
     return connection.send(command);
 }
 
 function getConnectionStatus() {
+    if (!allowLiveNpu()) {
+        return demoDisconnectedStatus();
+    }
     return connectionProblem ? { ...connectionProblem } : connection.getStatus();
 }
 
 // Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
 async function fetchNpuInfoNames(filters = {}) {
+    if (!allowLiveNpu()) {
+        throw new Error('Demo mode — fake data only (no NPU Info)');
+    }
     let settings;
     try {
         settings = getStore().getConnectionSettings();
@@ -243,6 +289,10 @@ async function fetchNpuInfoNames(filters = {}) {
 
 async function saveGeneralSettings(ip, username, password, connectionType, clearPassword) {
     getStore().saveGeneral(ip, username, password, connectionType, clearPassword);
+    if (!allowLiveNpu()) {
+        stayOfflineInDemo();
+        return sessionView();
+    }
     await connectFromSettings();
     return sessionView();
 }
@@ -343,7 +393,8 @@ async function loadDemo() {
     store.resetToDefault();
     applyDefaultConnection(store);
     seedDemoFloorImages(demoAssetsDir, { force: true });
-    await connectFromSettings();
+    // Demo stays offline: no gateway connect, Info, or CHAN/DMX/DALI traffic.
+    stayOfflineInDemo();
     return sessionView();
 }
 
@@ -404,6 +455,8 @@ module.exports = {
     ensureSettings,
     getSettings,
     getProjectInfo,
+    isDemoSession,
+    allowLiveNpu,
     connectFromSettings,
     testConnection,
     getConnectionStatus,

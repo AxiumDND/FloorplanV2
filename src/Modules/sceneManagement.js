@@ -123,6 +123,10 @@ export function bindSceneEditor() {
     });
 }
 
+function isDemoMode() {
+    return document.body?.dataset?.demoMode === 'true';
+}
+
 export function bindSceneFeedback() {
     document.addEventListener('tcp-message', (event) => {
         applySceneReport(parseSceneMessage(event.detail));
@@ -132,7 +136,7 @@ export function bindSceneFeedback() {
     window.myAPI.onConnectionStatus((status) => {
         const connected = status.state === 'connected';
         // Events only reach raw TCP sessions; HTTP buttons update from the hover query and their own activation.
-        if (connected && !wasConnected && status.type === 'tcp') {
+        if (connected && !wasConnected && status.type === 'tcp' && !isDemoMode()) {
             window.myAPI.sendCommand(ENABLE_SCENE_EVENTS);
         }
         wasConnected = connected;
@@ -152,6 +156,9 @@ function applySceneReport(report) {
 }
 
 function querySceneState(button) {
+    if (isDemoMode()) {
+        return;
+    }
     const command = stateQuery(button.dataset);
     if (command) {
         window.myAPI.sendCommand(command);
@@ -159,6 +166,18 @@ function querySceneState(button) {
 }
 
 function activateScene(button) {
+    // Demo stays local: toggle active among the same area without gateway traffic.
+    if (isDemoMode()) {
+        const area = String(button.dataset.area || '0');
+        document.querySelectorAll('.scene-button').forEach((peer) => {
+            if (String(peer.dataset.area || '0') !== area) {
+                return;
+            }
+            peer.classList.toggle('active', peer === button);
+            refreshSceneDisplay(peer);
+        });
+        return;
+    }
     const command = activateCommand(button.dataset);
     if (command) {
         window.myAPI.sendCommand(command);
