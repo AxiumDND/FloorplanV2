@@ -1,13 +1,13 @@
-## Mode Floorplan 1.29.0
+## Mode Floorplan 1.30.0
 
-- **PC menu bar**: Hide the native Electron File / Edit / View / Window / Help menu on Windows/Linux.
-- **Android Open / fullscreen / Close**: Open `.modefloorplan` via the system document picker; immersive fullscreen shell; Settings → Close app.
-- **Scene tap / hold**: Locked scene buttons open the master menu on click/tap (no hover); press-and-hold still opens channel-level edit — same pattern as lights.
+- **Android Info catalog**: Opened `.modefloorplan` projects load NPU Info names/levels over HTTP so Global and scene pickers fill like on PC.
+- **Android TCP 26 live events**: HTTP control plus a `ModeTcpSocket` event monitor for scene/light feedback (`$EVTSCN` / `!SCNSTATE`).
+- **~10″ tablet touch targets**: Shared `touch-targets.css` enlarges hits/spacing on Capacitor and coarse-pointer tablets without a second visual language.
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.29.0.exe`
-- Linux: `Mode-Floorplan-1.29.0.AppImage`, `Mode-Floorplan-1.29.0.deb`
-- Android (sideload debug, separate prerelease): `Mode-Floorplan-1.29.0-debug.apk`
+- Windows: `Mode-Floorplan-Setup-1.30.0.exe`
+- Linux: `Mode-Floorplan-1.30.0.AppImage`, `Mode-Floorplan-1.30.0.deb`
+- Android (sideload debug, separate prerelease): `Mode-Floorplan-1.30.0-debug.apk`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
