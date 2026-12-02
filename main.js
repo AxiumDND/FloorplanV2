@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, safeStorage } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const winston = require('winston');
@@ -104,11 +104,21 @@ function registerFloorImageProtocol() {
     });
 }
 
+function hideNativeMenuBar() {
+    // PC (Windows/Linux): drop the default File/Edit/View/Window/Help bar.
+    // macOS keeps the system application menu; Android (Capacitor) is unaffected.
+    if (process.platform === 'darwin') {
+        return;
+    }
+    Menu.setApplicationMenu(null);
+}
+
 function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1100,
         height: 750,
         title: appWindowTitle(),
+        autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'src', 'Scripts', 'preload.js'),
             nodeIntegration: false,
@@ -154,6 +164,7 @@ function openDebugWindow() {
         minHeight: 320,
         title: 'Mode Floorplan — NPU Debug',
         backgroundColor: '#12161c',
+        autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'src', 'Scripts', 'preload.js'),
             nodeIntegration: false,
@@ -353,6 +364,7 @@ app.whenReady().then(async () => {
         sendDebugEntry(entry);
     });
     registerIpc();
+    hideNativeMenuBar();
     createWindow();
     startAutoUpdateCheck();
 });
