@@ -5,10 +5,11 @@ import { bindPlateEditor, bindPlateFeedback } from '../Modules/plateManagement.j
 import { addEventListeners } from '../Modules/eventListeners.js';
 import { applySessionView } from '../Modules/sessionView.js';
 import { showConnectionStatus } from '../Modules/connectionStatus.js';
+import { hostApi } from '../Modules/hostApi.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     try {
-        const result = await window.myAPI.initializeSettings();
+        const result = await hostApi.initializeSettings();
         if (!result.success || !result.data) {
             throw new Error(result.error || 'Settings data is empty.');
         }
@@ -23,13 +24,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         bindPlateEditor();
         bindPlateFeedback();
 
-        window.myAPI.onConnectionStatus(showConnectionStatus);
-        const status = await window.myAPI.getConnectionStatus();
+        hostApi.onConnectionStatus(showConnectionStatus);
+        const status = await hostApi.getConnectionStatus();
         if (status.success) {
             showConnectionStatus(status.data);
         }
 
-        window.myAPI.onTcpMessage((message) => {
+        hostApi.onTcpMessage((message) => {
             document.dispatchEvent(new CustomEvent('tcp-message', { detail: message }));
         });
     } catch (error) {

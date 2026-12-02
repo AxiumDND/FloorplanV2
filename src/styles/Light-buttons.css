@@ -107,17 +107,15 @@
   color: var(--settings-muted, #9aa8b8);
 }
 
-/* Shown while hovered, focused, or held open by JS (delayed leave). */
-.light:hover .LightHoverMenu,
+/* Shown while held open by click/tap (menu-open) or keyboard focus-within. */
 .light:focus-within .LightHoverMenu,
 .light.menu-open .LightHoverMenu {
   display: block;
 }
 
 /*
- * Wrapper sits flush under the lamp (top: 100%). Transparent padding-top is the
- * visual gap AND the hover bridge — a detached gap + ::before on a display:none
- * menu cannot receive the pointer, so the menu was closing before you reached it.
+ * Wrapper sits flush under the lamp (top: 100%). Transparent padding-top keeps a
+ * small visual gap before the panel; menus open via click/tap, not hover.
  */
 .LightHoverMenu {
   display: none;
