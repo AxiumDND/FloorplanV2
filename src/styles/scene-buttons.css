@@ -30,9 +30,9 @@
   transform: translateY(1px);
 }
 
-/* Keep hover master menu above sibling scene buttons while using the slider. */
-.scene-button:hover,
+/* Keep click/tap master menu above sibling scene buttons while using the slider. */
 .scene-button:focus-within,
+.scene-button.menu-open,
 .scene-button.levels-open {
   z-index: 1200;
 }
@@ -76,12 +76,16 @@
   border-color: var(--settings-accent, #3db8e8);
 }
 
-/* Live master level — same hover-bridge pattern as lights. */
-.scene-button:hover .SceneHoverMenu,
-.scene-button:focus-within .SceneHoverMenu {
+/* Shown while held open by click/tap (menu-open) or keyboard focus-within. */
+.scene-button:focus-within .SceneHoverMenu,
+.scene-button.menu-open .SceneHoverMenu {
   display: block;
 }
 
+/*
+ * Wrapper sits flush under the button (top: 100%). Transparent padding-top keeps a
+ * small visual gap before the panel; menus open via click/tap, not hover.
+ */
 .SceneHoverMenu {
   display: none;
   position: absolute;
@@ -134,13 +138,6 @@
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 10px;
-}
-
-.scene-menu-level-label {
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--settings-muted, #9aa8b8);
 }
 
 .scene-master-value {
