@@ -1,10 +1,13 @@
 /**
  * Capacitor / Android shell adapter — implements window.myAPI for the shared renderer.
- * Demo-first; HTTP gateway when not in demo (New / Open project). TCP / Save / Keystore stubs.
+ * Demo-first; HTTP gateway when not in demo (New / Open project).
+ * Info catalog via browser HTTP GET /info; live events via ModeTcpSocket (TCP 26).
  * Open uses SAF document picker + JSZip; floor images via blob URLs.
  */
 
 import { createBrowserHttpGateway } from '../Modules/browserHttpGateway.js';
+import { createBrowserEventMonitor } from '../Modules/browserEventMonitor.js';
+import { fetchAndParseNames, fetchAndParseLevels } from '../Modules/browserNpuInfo.js';
 import { pickModeFloorplanFile } from '../Modules/capacitorProjectPicker.js';
 import { unpackProjectBytes } from '../Modules/browserProjectPackage.js';
 
@@ -142,6 +145,8 @@ export function installCapacitorHost() {
     const statusListeners = new Set();
     const tcpListeners = new Set();
     const debugListeners = new Set();
+    // Connection Test must not open TCP 26; Save / reconnect re-enables the monitor.
+    let eventMonitorAllowed = true;
 
     function revokeFloorImages() {
         Object.values(floorImageUrls).forEach((url) => {
@@ -229,6 +234,16 @@ export function installCapacitorHost() {
         };
     }
 
+    function publishTcpMessage(message) {
+        tcpListeners.forEach((cb) => {
+            try {
+                cb(message);
+            } catch {
+                // ignore
+            }
+        });
+    }
+
     function publishStatus(status) {
         const snapshot = { ...status };
         statusListeners.forEach((cb) => {
@@ -240,26 +255,82 @@ export function installCapacitorHost() {
         });
     }
 
+    function publishConnectionStatus(status) {
+        const liveEvents = eventMonitor ? eventMonitor.getStatus() : { state: 'off', host: '', message: '' };
+        publishStatus({
+            ...status,
+            liveEvents: liveEvents.state,
+            liveEventsHost: liveEvents.host || '',
+            liveEventsMessage: liveEvents.message || '',
+        });
+    }
+
+    function stopEventMonitor(reason) {
+        if (eventMonitor) {
+            eventMonitor.stop(reason);
+        }
+    }
+
+    function syncEventMonitor(controlStatus) {
+        const status = controlStatus || gateway.getStatus();
+        if (!eventMonitor || !status) {
+            return;
+        }
+        if (!eventMonitorAllowed || !allowLiveNpu()) {
+            stopEventMonitor(eventMonitorAllowed ? 'demo' : 'test');
+            return;
+        }
+        const connState = status.state;
+        if (connState === 'login-failed' || connState === 'error' || connState === 'disconnected') {
+            stopEventMonitor(connState || 'control-down');
+            return;
+        }
+        // Legacy TCP control already carries events on the command socket.
+        if (String(status.type || '').toLowerCase() === 'tcp') {
+            stopEventMonitor('legacy-tcp-control');
+            return;
+        }
+        if (connState !== 'connected') {
+            return;
+        }
+        const savedHost = String(state.connection.host || '').trim();
+        const controlHost = String(status.host || '').trim();
+        if (!savedHost || savedHost !== controlHost) {
+            stopEventMonitor('host-mismatch');
+            return;
+        }
+        eventMonitor.start({
+            host: savedHost,
+            username: state.connection.username,
+            password: state.connection.password || '',
+        });
+    }
+
     const gateway = createBrowserHttpGateway({
-        onMessage: (message) => {
-            tcpListeners.forEach((cb) => {
-                try {
-                    cb(message);
-                } catch {
-                    // ignore
-                }
-            });
-        },
+        onMessage: (message) => publishTcpMessage(message),
         onStatus: (status) => {
             if (sessionKind === 'demo') {
                 return;
             }
-            publishStatus({
-                ...status,
-                liveEvents: 'off',
-                liveEventsHost: '',
-                liveEventsMessage: '',
-            });
+            syncEventMonitor(status);
+            publishConnectionStatus(status);
+        },
+    });
+
+    const eventMonitor = createBrowserEventMonitor({
+        onEvent: (message) => publishTcpMessage(message),
+        onStatus: () => {
+            if (sessionKind === 'demo') {
+                return;
+            }
+            publishConnectionStatus(gateway.getStatus());
+        },
+        log: (line) => {
+            try {
+                console.info(line);
+            } catch {
+                // ignore
+            }
         },
     });
 
@@ -304,16 +375,39 @@ export function installCapacitorHost() {
     }
 
     function stayOfflineInDemo() {
+        eventMonitorAllowed = true;
+        stopEventMonitor('demo');
         gateway.disconnect();
         const status = demoDisconnectedStatus();
         publishStatus(status);
         return status;
     }
 
+    function infoConnectionSettings() {
+        if (!allowLiveNpu()) {
+            throw new Error('Demo mode — fake data only (no NPU Info)');
+        }
+        const host = String(state.connection.host || '').trim();
+        if (!host) {
+            throw new Error('No IP address set.');
+        }
+        if (state.connection.username && !state.connection.password) {
+            throw new Error(
+                'Enter the NPU password in Connection… to load areas/scenes (Info /info export needs administrator credentials).'
+            );
+        }
+        return {
+            host,
+            username: state.connection.username,
+            password: state.connection.password || '',
+        };
+    }
+
     async function connectFromSettings() {
         if (!allowLiveNpu()) {
             return stayOfflineInDemo();
         }
+        eventMonitorAllowed = true;
         gateway.connect({
             type: state.connection.type,
             host: state.connection.host,
@@ -391,17 +485,18 @@ export function installCapacitorHost() {
             if (!allowLiveNpu()) {
                 return ok(demoDisconnectedStatus());
             }
-            const status = gateway.getStatus();
+            const liveEvents = eventMonitor.getStatus();
             return ok({
-                ...status,
-                liveEvents: 'off',
-                liveEventsHost: '',
-                liveEventsMessage: '',
+                ...gateway.getStatus(),
+                liveEvents: liveEvents.state,
+                liveEventsHost: liveEvents.host || '',
+                liveEventsMessage: liveEvents.message || '',
             });
         },
 
         reconnect: async () => {
             try {
+                eventMonitorAllowed = true;
                 const status = await connectFromSettings();
                 return ok(status);
             } catch (error) {
@@ -414,6 +509,9 @@ export function installCapacitorHost() {
                 const status = stayOfflineInDemo();
                 return ok({ ok: false, status });
             }
+            // Match Electron: Connection Test must not open TCP 26.
+            eventMonitorAllowed = false;
+            stopEventMonitor('test');
             let resolvedPassword = String(password || '');
             if (!resolvedPassword && username && username === state.connection.username) {
                 resolvedPassword = state.connection.password || '';
@@ -430,8 +528,23 @@ export function installCapacitorHost() {
             return ok(command);
         },
 
-        fetchNpuInfoNames: async () => ok(''),
-        fetchNpuInfoLevels: async () => ok(''),
+        fetchNpuInfoNames: async (filters) => {
+            try {
+                const catalog = await fetchAndParseNames(infoConnectionSettings(), filters || {});
+                return ok(catalog);
+            } catch (error) {
+                return fail(error);
+            }
+        },
+
+        fetchNpuInfoLevels: async (filters) => {
+            try {
+                const catalog = await fetchAndParseLevels(infoConnectionSettings(), filters || {});
+                return ok(catalog);
+            } catch (error) {
+                return fail(error);
+            }
+        },
 
         onConnectionStatus: (callback) => {
             statusListeners.add(callback);

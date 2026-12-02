@@ -21,6 +21,7 @@ const SKIP_SCRIPT_FILES = new Set([
     'legacySettings.js',
     'npuDebugLog.js',
     'npuInfoNamesParse.js',
+    'npuInfoLevelsParse.js',
     'npuInfoService.js',
     'projectPackage.js',
     'sessionStore.js',

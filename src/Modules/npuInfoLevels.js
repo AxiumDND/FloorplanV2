@@ -3,14 +3,13 @@
 // catalog lights can infer circuit type (names CSV has no type codes).
 // Pure parse helpers (no HTTP).
 //
-// CommonJS on purpose: Electron's main process cannot dynamic-import ESM `.js`
-// without package.json "type":"module" (Unexpected token 'export'). Renderer
-// never imports this file — only main (`npuInfoService`) and Node tests do.
+// ESM for Capacitor / browser Info client. Electron main uses the CJS twin
+// Scripts/npuInfoLevelsParse.js (same parse; cannot dynamic-import this file).
 
-const LEVELS_FILE_MARKER = '!EDIN LEVELS FILE';
+export const LEVELS_FILE_MARKER = '!EDIN LEVELS FILE';
 
 /** Info levels colour / TW scene tokens that imply a fixture circuit type. */
-const CIRCUIT_TYPE_TOKENS = Object.freeze({
+export const CIRCUIT_TYPE_TOKENS = Object.freeze({
     SCNCHANRGBCOLR: { family: 'CHAN', circuit: 'rgb' },
     SCNDMXRGBCOLR: { family: 'DMX', circuit: 'rgb' },
     SCNCHANRGBPLAY: { family: 'CHAN', circuit: 'rgb' },
@@ -19,7 +18,7 @@ const CIRCUIT_TYPE_TOKENS = Object.freeze({
     SCNDMXTWCOLR: { family: 'DMX', circuit: 'tw' },
 });
 
-function emptyLevelsCatalog() {
+export function emptyLevelsCatalog() {
     return {
         areas: [],
         scenes: [],
@@ -40,7 +39,7 @@ function splitCsvLine(line) {
     return String(line).split(',');
 }
 
-function circuitRank(circuit) {
+export function circuitRank(circuit) {
     const kind = String(circuit || '').trim().toLowerCase();
     if (kind === 'rgbw') {
         return 3;
@@ -52,7 +51,7 @@ function circuitRank(circuit) {
 }
 
 /** Stable key for addr/devcode/chan (+ family) lookups. */
-function circuitTypeKey({ family, addr, devcode, chan } = {}) {
+export function circuitTypeKey({ family, addr, devcode, chan } = {}) {
     const fam = String(family || 'CHAN').trim().toUpperCase() || 'CHAN';
     return `${fam}|${Number(addr)}|${Number(devcode)}|${Number(chan)}`;
 }
@@ -112,7 +111,7 @@ function mergeCircuitType(byKey, entry) {
  *   rawLineCount: number,
  * }}
  */
-function parseLevelsFile(text) {
+export function parseLevelsFile(text) {
     const catalog = emptyLevelsCatalog();
     const lines = String(text ?? '').split(/\r?\n/);
     catalog.rawLineCount = lines.length;
@@ -216,7 +215,7 @@ function parseLevelsFile(text) {
  * Look up an inferred circuit (`dim` when unknown) for a channel address.
  * `light` may be a plan light, dataset, or `{ family, module|addr, deviceId|devcode, channel|chan }`.
  */
-function lookupCircuitType(circuitTypes, light) {
+export function lookupCircuitType(circuitTypes, light) {
     const list = Array.isArray(circuitTypes) ? circuitTypes : [];
     if (!list.length || !light) {
         return 'dim';
@@ -241,12 +240,3 @@ function lookupCircuitType(circuitTypes, light) {
     return found ? found.circuit : 'dim';
 }
 
-module.exports = {
-    LEVELS_FILE_MARKER,
-    CIRCUIT_TYPE_TOKENS,
-    emptyLevelsCatalog,
-    parseLevelsFile,
-    circuitTypeKey,
-    lookupCircuitType,
-    circuitRank,
-};

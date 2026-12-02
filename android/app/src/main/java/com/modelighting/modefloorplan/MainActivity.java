@@ -9,6 +9,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Local UTF-8 TCP plugin for NPU event monitor (port 26).
+        registerPlugin(ModeTcpSocketPlugin.class);
         super.onCreate(savedInstanceState);
         applyImmersiveMode();
     }
