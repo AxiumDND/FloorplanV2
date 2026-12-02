@@ -47,4 +47,6 @@ contextBridge.exposeInMainWorld('myAPI', {
         ipcRenderer.on('npu-debug-entry', listener);
         return () => ipcRenderer.removeListener('npu-debug-entry', listener);
     },
+    // Android Capacitor only — desktop uses the window chrome Close control.
+    exitApp: async () => ({ success: false, error: 'Close app is only available on Android.' }),
 });

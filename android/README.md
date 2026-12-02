@@ -30,7 +30,9 @@ Other scripts:
 - Shared renderer (HTML/CSS/modules) via Capacitor WebView
 - Capacitor `window.myAPI` adapter (`src/Scripts/capacitorAdapter.js`)
 - Starts in **demo mode** with bundled floor plans
+- **Open…** uses the system SAF document picker (`.modefloorplan` → JSZip unpack + blob floor images)
 - **New** project enables **HTTP** NPU gateway (TCP not yet)
+- Immersive fullscreen (hide system bars); **Settings → Close app** exits
 - Cleartext HTTP allowed for LAN NPUs
 
 Electron desktop packaging is unchanged.

@@ -12,8 +12,13 @@ import {
 const stageObservers = new WeakMap();
 
 export function floorImageUrl(floorNumber) {
-    // Capacitor / browser shell: bundled demo PNGs (no floorplan: protocol).
+    // Capacitor / browser shell: opened project blob URLs, else bundled demo PNGs.
     if (typeof window !== 'undefined' && window.__MODE_FLOORPLAN_SHELL__ === 'capacitor') {
+        const fromProject = window.__MODE_FLOORPLAN_FLOOR_IMAGES__
+            && window.__MODE_FLOORPLAN_FLOOR_IMAGES__[floorNumber];
+        if (fromProject) {
+            return fromProject;
+        }
         return `assets/demo/floor-${floorNumber}-image.png?t=${Date.now()}`;
     }
     return `floorplan://image/floor-${floorNumber}-image.png?t=${Date.now()}`;

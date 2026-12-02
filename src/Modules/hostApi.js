@@ -11,7 +11,7 @@
  *   onConnectionStatus, onTcpMessage, fetchNpuInfoNames, fetchNpuInfoLevels
  * - Project: new/open/save/loadDemo, floor image copy, entity CRUD
  * - Secrets: password fields only via saveGeneralSettings (never in .modefloorplan)
- * - Shell extras: checkForUpdates, openNpuDebug, debug log stream
+ * - Shell extras: checkForUpdates, openNpuDebug, debug log stream, exitApp (Android)
  */
 
 function getBacking() {
@@ -73,10 +73,11 @@ export const hostApi = {
     savePlate: (plate) => call('savePlate', plate),
     deletePlate: (id) => call('deletePlate', id),
 
-    // Shell extras (Electron-only today; no-op or alternate on other shells later)
+    // Shell extras (desktop updates / debug; Android exitApp)
     checkForUpdates: () => call('checkForUpdates'),
     openNpuDebug: () => call('openNpuDebug'),
     getNpuDebugLog: () => call('getNpuDebugLog'),
     clearNpuDebugLog: () => call('clearNpuDebugLog'),
     onNpuDebugEntry: (callback) => call('onNpuDebugEntry', callback),
+    exitApp: () => call('exitApp'),
 };
