@@ -69,9 +69,12 @@ import {
 let editingButton = null;
 let levelsPopup = null;
 let levelsState = null;
+/** One shared dismiss listener for click/tap scene menus. */
+let sceneMenuDismissBound = false;
 
 export function clearSceneButtons() {
     closeSceneLevelsPopup();
+    closeAllSceneControlMenus();
     document.querySelectorAll('.floor-pane .scene-button').forEach((element) => element.remove());
     clearSceneAreaBoxes();
 }
@@ -395,9 +398,11 @@ function syncSceneMasterSlider(button) {
         return;
     }
     const slider = menu.querySelector('.scene-master-slider');
+    const toggle = menu.querySelector('.scene-power-toggle');
     const valueLabel = menu.querySelector('.scene-master-value');
     const assigned = sceneNumber(button.dataset) !== null;
-    const percent = levelToPercent(Number(button.dataset.level) || 0);
+    const level = Number(button.dataset.level) || 0;
+    const percent = levelToPercent(level);
     if (slider) {
         slider.disabled = !assigned;
         if (slider._pipSlider) {
@@ -405,6 +410,10 @@ function syncSceneMasterSlider(button) {
         } else {
             slider.value = String(percent);
         }
+    }
+    if (toggle) {
+        toggle.disabled = !assigned;
+        toggle.checked = button.classList.contains('active') || level > 0;
     }
     if (valueLabel && !(slider && slider._pipSlider)) {
         valueLabel.textContent = `${percent}%`;
@@ -419,7 +428,10 @@ function buildSceneHoverMenu(button) {
             <p class="scene-menu-eyebrow">Scene</p>
             <strong class="scene-menu-name"></strong>
             <div class="scene-menu-controls">
-                <span class="scene-menu-level-label">Master</span>
+                <label class="switch" title="Recall">
+                    <input type="checkbox" class="scene-power-toggle" />
+                    <span class="slider"></span>
+                </label>
                 <span class="scene-master-value">0%</span>
             </div>
             <input type="range" class="scene-master-slider" min="0" max="100" step="1" value="0" aria-label="Scene master level" />
@@ -429,6 +441,7 @@ function buildSceneHoverMenu(button) {
     const nameEl = menu.querySelector('.scene-menu-name');
     nameEl.textContent = button.dataset.name || 'Scene';
     const slider = menu.querySelector('.scene-master-slider');
+    const toggle = menu.querySelector('.scene-power-toggle');
     const valueLabel = menu.querySelector('.scene-master-value');
     enhanceRangeWithPip(slider, {
         variant: SLIDER_VARIANT_LEVEL,
@@ -441,9 +454,75 @@ function buildSceneHoverMenu(button) {
     slider.addEventListener('change', () => {
         sendSceneMasterLevel(button, percentToLevel(slider.value));
     });
+    toggle.addEventListener('change', () => {
+        if (toggle.checked) {
+            activateScene(button);
+        } else {
+            sendSceneMasterLevel(button, 0);
+        }
+    });
     menu.addEventListener('pointerdown', (event) => event.stopPropagation());
     menu.addEventListener('click', (event) => event.stopPropagation());
     return menu;
+}
+
+function openSceneControlMenu(button) {
+    closeOtherSceneMenus(button);
+    closeSceneLevelsPopup();
+    button.classList.add('menu-open');
+    button.dataset.restoreTitle = button.title || '';
+    button.removeAttribute('title');
+    querySceneState(button);
+}
+
+function closeSceneControlMenu(button) {
+    if (!button || !button.classList.contains('menu-open')) {
+        return;
+    }
+    button.classList.remove('menu-open');
+    const active = document.activeElement;
+    if (active && button.contains(active) && typeof active.blur === 'function') {
+        active.blur();
+    }
+    if (button.dataset.restoreTitle !== undefined) {
+        button.title = button.dataset.restoreTitle;
+        delete button.dataset.restoreTitle;
+    }
+}
+
+function closeOtherSceneMenus(exceptButton) {
+    document.querySelectorAll('.scene-button.menu-open').forEach((openButton) => {
+        if (openButton !== exceptButton) {
+            closeSceneControlMenu(openButton);
+        }
+    });
+}
+
+function closeAllSceneControlMenus() {
+    document.querySelectorAll('.scene-button.menu-open').forEach((openButton) => {
+        closeSceneControlMenu(openButton);
+    });
+}
+
+function ensureSceneMenuDismissListener() {
+    if (sceneMenuDismissBound) {
+        return;
+    }
+    sceneMenuDismissBound = true;
+    // pointerdown so touch and mouse both dismiss before a competing click elsewhere.
+    document.addEventListener('pointerdown', (event) => {
+        const open = document.querySelector('.scene-button.menu-open');
+        if (!open) {
+            return;
+        }
+        if (open.contains(event.target)) {
+            return;
+        }
+        if (levelsPopup && !levelsPopup.hidden && levelsPopup.contains(event.target)) {
+            return;
+        }
+        closeSceneControlMenu(open);
+    }, true);
 }
 
 function resetSceneState(button) {
@@ -467,7 +546,14 @@ function refreshSceneDisplay(button) {
         const percent = levelToPercent(Number(button.dataset.level) || 0);
         parts.push(`Master ${percent}%`);
     }
-    button.title = parts.join(' - ');
+    const tip = parts.join(' - ');
+    if (button.classList.contains('menu-open')) {
+        // Keep the native tooltip off while the panel is open so it does not cover controls.
+        button.dataset.restoreTitle = tip;
+        button.removeAttribute('title');
+    } else {
+        button.title = tip;
+    }
     syncSceneMasterSlider(button);
 }
 
@@ -532,6 +618,8 @@ function buildSceneEditButton(button) {
 }
 
 function attachSceneInteractions(button) {
+    ensureSceneMenuDismissListener();
+
     let holdTimer = null;
     let holdOpened = false;
     let suppressClick = false;
@@ -556,6 +644,7 @@ function attachSceneInteractions(button) {
         // Unlocked plan: drag to reposition (existing behaviour).
         if (!button.classList.contains('locked')) {
             event.preventDefault();
+            closeSceneControlMenu(button);
             const parent = button.parentElement;
             const parentRect = parent.getBoundingClientRect();
             const peers = collectSceneDragPeers(button, parent);
@@ -594,7 +683,7 @@ function attachSceneInteractions(button) {
             return;
         }
 
-        // Locked plan: press-and-hold opens channel-level editor; short press recalls.
+        // Locked plan: press-and-hold opens channel-level editor; short press opens menu.
         if (sceneNumber(button.dataset) === null) {
             return;
         }
@@ -610,6 +699,7 @@ function attachSceneInteractions(button) {
             holdTimer = null;
             holdOpened = true;
             suppressClick = true;
+            closeSceneControlMenu(button);
             openSceneLevelsPopup(button);
         }, HOLD_MS);
 
@@ -629,7 +719,7 @@ function attachSceneInteractions(button) {
         button.addEventListener('pointercancel', cancelHold);
     });
 
-    // A locked plan is for using the buttons; unlock to move or edit them.
+    // Locked plan: click/tap the scene to toggle the control menu (no hover required).
     button.addEventListener('click', (event) => {
         if (
             event.target.closest('.plan-edit-btn')
@@ -645,13 +735,16 @@ function attachSceneInteractions(button) {
             event.stopPropagation();
             return;
         }
-        if (button.classList.contains('locked')) {
-            activateScene(button);
+        if (!button.classList.contains('locked')) {
+            return;
         }
-    });
-
-    button.addEventListener('mouseenter', () => {
-        querySceneState(button);
+        event.preventDefault();
+        event.stopPropagation();
+        if (button.classList.contains('menu-open')) {
+            closeSceneControlMenu(button);
+        } else {
+            openSceneControlMenu(button);
+        }
     });
 
     button.addEventListener('dblclick', (event) => {
@@ -984,6 +1077,7 @@ async function openSceneLevelsPopup(button) {
         return;
     }
 
+    closeSceneControlMenu(button);
     levelsState = { button, definition: null, saving: false };
     popup.hidden = false;
     button.classList.add('levels-open');
