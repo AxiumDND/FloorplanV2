@@ -1,0 +1,13 @@
+{
+  "appId": "com.modelighting.modefloorplan",
+  "appName": "Mode Floorplan",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#1a1a1a"
+  }
+}

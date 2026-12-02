@@ -1,5 +1,6 @@
 node_modules/
 dist/
+www/
 *.log
 *.zip
 .env
@@ -8,3 +9,13 @@ combined_All.txt
 
 # Site data (settings, floor images) stays on the machine.
 userData/*
+
+# Android local SDK / build outputs (keep project sources under android/)
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/captures/
+*.apk
+*.aab
+*.ap_

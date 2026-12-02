@@ -49,6 +49,10 @@ An older `settings.csv` is migrated when present: floors, lights, scene buttons,
 
 Run the tests with `npm test`.
 
+## Android tablet (Capacitor debug)
+
+A Capacitor Android shell loads the same renderer (minSdk 29). Demo mode works offline; **New** enables HTTP NPU. Build a sideloadable debug APK with `npm run android:apk` (see [`android/README.md`](android/README.md)). Electron desktop packaging is unchanged.
+
 ## Using the app
 
 - Floor buttons switch the plan. Names and the floor count are saved from Settings.
