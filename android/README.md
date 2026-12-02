@@ -39,8 +39,8 @@ Electron desktop packaging is unchanged.
 
 ## Publish to public Releases (prerelease only)
 
-GitHub Actions workflow **Publish Android debug APK** (`.github/workflows/publish-android-debug.yml`) builds the APK and uploads it to `AxiumDND/Mode-Floorplan-releases` as prerelease tag `v1.28.0-android-debug` using `RELEASES_REPO_TOKEN`. It sets `--prerelease --latest=false` and never uploads `latest.yml`.
+GitHub Actions workflow **Publish Android debug APK** (`.github/workflows/publish-android-debug.yml`) builds the APK and uploads it to `AxiumDND/Mode-Floorplan-releases` as prerelease tag `v1.29.0-android-debug` using `RELEASES_REPO_TOKEN`. It sets `--prerelease --latest=false` and never uploads `latest.yml`.
 
 ```bash
-gh workflow run publish-android-debug.yml --ref <branch> -f tag=v1.28.0-android-debug
+gh workflow run publish-android-debug.yml --ref <branch> -f tag=v1.29.0-android-debug
 ```
