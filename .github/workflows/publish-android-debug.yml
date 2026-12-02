@@ -1,0 +1,165 @@
+name: Publish Android debug APK
+
+# Builds a sideloadable debug APK and publishes it to the public feed as a
+# dedicated prerelease. Does not touch desktop Latest / latest.yml.
+#
+# Requires secret RELEASES_REPO_TOKEN (contents:write on Mode-Floorplan-releases).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Public prerelease tag (must not be a desktop vX.Y.Z tag)
+        required: true
+        default: v1.28.0-android-debug
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+      PUBLIC_REPO: AxiumDND/Mode-Floorplan-releases
+      TAG: ${{ inputs.tag }}
+      APK_NAME: Mode-Floorplan-1.28.0-debug.apk
+    steps:
+      - name: Require RELEASES_REPO_TOKEN
+        run: |
+          if [ -z "$RELEASES_REPO_TOKEN" ]; then
+            echo "RELEASES_REPO_TOKEN secret is missing"
+            exit 1
+          fi
+
+      - name: Refuse desktop / latest feed tags
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            *-android-debug) ;;
+            *)
+              echo "Tag must end with -android-debug (got: ${TAG})" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$TAG" = "latest" ]; then
+            echo "Refusing tag 'latest'" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build-tools
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Install npm deps
+        run: npm ci
+
+      - name: Build debug APK
+        run: npm run android:apk
+
+      - name: Stage APK asset
+        run: |
+          set -euo pipefail
+          SRC=android/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$SRC"
+          mkdir -p dist-android
+          cp "$SRC" "dist-android/${APK_NAME}"
+          sha256sum "dist-android/${APK_NAME}" | tee dist-android/SHA256SUMS.txt
+          ls -lh dist-android
+
+      - name: Ensure public repo has an initial commit
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh api "repos/${PUBLIC_REPO}/contents/README.md" >/dev/null 2>&1; then
+            echo "${PUBLIC_REPO} already has README.md — skipping init"
+          else
+            CONTENT=$(printf '%s\n' \
+              '# Mode Floorplan releases' \
+              '' \
+              'Public installers and electron-updater metadata for Mode Floorplan.' \
+              'Source remains private in AxiumDND/FloorplanV2.' \
+              | base64 -w0)
+            gh api --method PUT "repos/${PUBLIC_REPO}/contents/README.md" \
+              -f message='Initial commit: public Mode Floorplan release feed' \
+              -f content="$CONTENT" \
+              -f branch=main
+            echo "Initialized ${PUBLIC_REPO}"
+          fi
+
+      - name: Ensure public git tag exists
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          MAIN_SHA=$(gh api "repos/${PUBLIC_REPO}/git/ref/heads/main" --jq .object.sha)
+          if gh api "repos/${PUBLIC_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} already exists on ${PUBLIC_REPO}"
+          else
+            echo "Creating tag ${TAG} -> ${MAIN_SHA}"
+            gh api --method POST "repos/${PUBLIC_REPO}/git/refs" \
+              -f ref="refs/tags/${TAG}" \
+              -f sha="${MAIN_SHA}"
+          fi
+
+      - name: Publish prerelease APK (not Latest)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          NOTES=$(mktemp)
+          {
+            echo "Sideloadable **debug** APK for Android tablet testing (minSdk 29 / Android 10+)."
+            echo
+            echo "- Not a Play Store build"
+            echo "- Does **not** replace the desktop Latest release or \`latest.yml\`"
+            echo "- Starts in Demo mode; use Settings → New for HTTP NPU"
+            echo
+            echo "**Asset:** \`${APK_NAME}\`"
+          } > "$NOTES"
+
+          if gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist-android/${APK_NAME}" --repo "$PUBLIC_REPO" --clobber
+            gh release edit "$TAG" --repo "$PUBLIC_REPO" \
+              --prerelease \
+              --latest=false \
+              --title "Mode Floorplan Android debug ${TAG}" \
+              --notes-file "$NOTES"
+          else
+            gh release create "$TAG" "dist-android/${APK_NAME}" \
+              --repo "$PUBLIC_REPO" \
+              --target main \
+              --prerelease \
+              --latest=false \
+              --title "Mode Floorplan Android debug ${TAG}" \
+              --notes-file "$NOTES"
+          fi
+
+          VIEW=$(gh release view "$TAG" --repo "$PUBLIC_REPO" \
+            --json url,isDraft,isPrerelease,tagName,assets \
+            --jq '{url, isDraft, isPrerelease, tagName, assets:[.assets[] | {name, url:.url}]}')
+          echo "$VIEW"
+          echo "$VIEW" | jq -e '.isDraft == false and .isPrerelease == true and .tagName == env.TAG' >/dev/null
+
+          DOWNLOAD=$(gh api "repos/${PUBLIC_REPO}/releases/tags/${TAG}" \
+            --jq ".assets[] | select(.name == \"${APK_NAME}\") | .browser_download_url")
+          echo "browser_download_url=${DOWNLOAD}"
+          test -n "$DOWNLOAD"
