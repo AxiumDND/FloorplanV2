@@ -93,7 +93,8 @@
 
 .plate-popup-panel {
   position: relative;
-  width: min(420px, calc(100vw - 32px));
+  /* Wider so left/right BTNTEXT callout chips fit beside the metal face. */
+  width: min(640px, calc(100vw - 32px));
   padding: 18px;
   border-radius: 16px;
   border: 1px solid var(--settings-border, rgba(255, 255, 255, 0.08));
@@ -174,18 +175,105 @@
   color: var(--settings-ok, #5fe08a);
 }
 
+/* Stage: metal face centred with name callouts left/right + SVG leaders */
+.plate-popup-stage {
+  --plate-face-size: 260px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) var(--plate-face-size) minmax(120px, 1fr);
+  align-items: center;
+  justify-items: stretch;
+  column-gap: 12px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  min-height: calc(var(--plate-face-size) + 28px);
+  box-sizing: border-box;
+}
+
+.plate-popup-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 1;
+}
+
+.plate-popup-chip {
+  position: absolute;
+  z-index: 2;
+  width: 118px;
+  max-width: calc(100% - 8px);
+  /* Compact single-line chips so five rows fit beside the face without stacking. */
+  padding: 5px 10px 5px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(61, 184, 232, 0.28);
+  background: rgba(18, 22, 28, 0.92);
+  color: var(--settings-text, #e8eef6);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+  pointer-events: none;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.plate-popup-chip::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--settings-accent, #3db8e8);
+  opacity: 0.85;
+}
+
+.plate-popup-chip[data-side="right"]::before {
+  left: auto;
+  right: 0;
+}
+
+.plate-popup-chip-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Button index lives in title/aria; omit on-chip to keep vertical pitch clear. */
+.plate-popup-chip-hint {
+  display: none;
+}
+
+.plate-popup-chip.is-active {
+  border-color: rgba(61, 184, 232, 0.7);
+  background: rgba(61, 184, 232, 0.14);
+}
+
 /* Square brushed stainless plate face — two columns with bottom OFF/icon gap */
 .plate-popup-face {
   --sgp-gap: 7px;
   --sgp-col-gap: 22px;
   --sgp-btn-radius: 3px;
   --sgp-btn-gap: 2px;
+  position: relative;
+  z-index: 0;
+  grid-column: 2;
+  justify-self: center;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   column-gap: var(--sgp-col-gap);
-  width: min(340px, 100%);
-  aspect-ratio: 1 / 1;
-  margin: 0 auto;
+  width: var(--plate-face-size);
+  height: var(--plate-face-size);
+  margin: 0;
   padding: 16% 15%;
   box-sizing: border-box;
   border-radius: 10px;
@@ -327,10 +415,21 @@
     padding: 14px;
   }
 
+  .plate-popup-stage {
+    --plate-face-size: 200px;
+    grid-template-columns: minmax(96px, 1fr) var(--plate-face-size) minmax(96px, 1fr);
+    column-gap: 8px;
+  }
+
+  .plate-popup-chip {
+    width: 100px;
+    padding: 4px 8px 4px 10px;
+    font-size: 0.7rem;
+  }
+
   .plate-popup-face {
     --sgp-gap: 6px;
     --sgp-col-gap: 16px;
-    width: min(300px, 100%);
     padding: 15% 13%;
   }
 }

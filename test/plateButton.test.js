@@ -112,6 +112,8 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
         buttonDisplayName,
         demoButtonFaces,
         plateColumnLayout,
+        plateCalloutSide,
+        plateCallouts,
         PLATE_GRID_SLOTS,
     } = await loadPlate();
     assert.equal(paletteColour(3).name, 'Green');
@@ -159,4 +161,25 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
     assert.equal(two.columns[0].bottom, 9);
     assert.deepEqual(two.columns[1].stack, []);
     assert.equal(two.columns[1].bottom, null);
+    assert.equal(plateCalloutSide(1), 'left');
+    assert.equal(plateCalloutSide(9), 'left');
+    assert.equal(plateCalloutSide(6), 'right');
+    assert.equal(plateCalloutSide(10), 'right');
+    assert.deepEqual(plateCallouts('2'), [
+        { btn: 1, side: 'left' },
+        { btn: 9, side: 'left' },
+    ]);
+    assert.deepEqual(plateCallouts('5').map((item) => item.btn), [1, 2, 3, 4, 9]);
+    assert.ok(plateCallouts('5').every((item) => item.side === 'left'));
+    assert.deepEqual(plateCallouts('7'), [
+        { btn: 1, side: 'left' },
+        { btn: 2, side: 'left' },
+        { btn: 3, side: 'left' },
+        { btn: 4, side: 'left' },
+        { btn: 6, side: 'right' },
+        { btn: 8, side: 'right' },
+        { btn: 9, side: 'left' },
+    ]);
+    assert.equal(plateCallouts('10').length, 10);
+    assert.equal(plateCallouts('10').filter((item) => item.side === 'right').length, 5);
 });
