@@ -32,6 +32,7 @@ const {
     newProject,
     openProject,
     saveProject,
+    restoreLastSession,
 } = require('./src/Scripts/mainFunctions');
 const { createElectronSecrets } = require('./src/Scripts/electronSecrets');
 const { createAutoUpdater } = require('./src/Scripts/autoUpdate');
@@ -328,8 +329,12 @@ app.whenReady().then(async () => {
     setSecretStore(createElectronSecrets(safeStorage));
     configureLogging();
     try {
-        await loadDemo();
-        winston.info('Started in demo mode');
+        const view = await restoreLastSession();
+        if (view && view.project && view.project.isDemo) {
+            winston.info('Started in demo mode');
+        } else {
+            winston.info(`Started with project ${view && view.project && view.project.projectPath}`);
+        }
     } catch (error) {
         winston.error(`settings: ${error.message}`);
     }

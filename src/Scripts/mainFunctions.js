@@ -10,6 +10,7 @@ const {
     packProject,
     unpackProject,
 } = require('./projectPackage');
+const { readSession, writeSession } = require('./sessionStore');
 const npuDebugLog = require('./npuDebugLog');
 
 let dataDir = null;
@@ -143,8 +144,37 @@ function setDataDir(dir) {
     storeError = null;
     connectionProblem = null;
     currentProjectPath = null;
-    // App startup always follows with loadDemo(). Tests may connect without demo.
+    // Cleared until loadDemo / openProject / restoreLastSession; tests may connect without.
     sessionKind = 'untitled';
+}
+
+function persistSession() {
+    if (!dataDir) {
+        return;
+    }
+    writeSession(dataDir, {
+        kind: sessionKind,
+        projectPath: currentProjectPath,
+    });
+}
+
+/**
+ * Cold start / post-update: reopen the last .modefloorplan when present;
+ * otherwise stay in (or enter) demo. Untitled without a file → demo.
+ */
+async function restoreLastSession() {
+    if (!dataDir) {
+        throw new Error('Data directory is not set');
+    }
+    const saved = readSession(dataDir);
+    if (saved.kind === 'file' && saved.projectPath && fs.existsSync(saved.projectPath)) {
+        try {
+            return await openProject(saved.projectPath);
+        } catch (error) {
+            console.error(`session restore failed (${saved.projectPath}): ${error.message || error}`);
+        }
+    }
+    return loadDemo();
 }
 
 function setDemoAssetsDir(dir) {
@@ -583,6 +613,7 @@ async function loadDemo() {
     }
     currentProjectPath = null;
     sessionKind = 'demo';
+    persistSession();
     clearFloorImages(dataDir);
     const store = adoptStore(createStoreHandle());
     store.resetToDefault();
@@ -600,6 +631,7 @@ async function newProject() {
     }
     currentProjectPath = null;
     sessionKind = 'untitled';
+    persistSession();
     clearFloorImages(dataDir);
     const store = adoptStore(createStoreHandle());
     store.resetToBlank();
@@ -651,6 +683,7 @@ async function openProject(filePath) {
     adoptStore(createStoreHandle()).replaceState(settings);
     currentProjectPath = ensureProjectExtension(filePath);
     sessionKind = 'file';
+    persistSession();
     await connectFromSettings();
     return sessionView();
 }
@@ -670,6 +703,7 @@ async function saveProject(destinationPath) {
     });
     currentProjectPath = savedPath;
     sessionKind = 'file';
+    persistSession();
     return sessionView();
 }
 
@@ -711,4 +745,7 @@ module.exports = {
     newProject,
     openProject,
     saveProject,
+    restoreLastSession,
+    persistSession,
+    readSession,
 };
