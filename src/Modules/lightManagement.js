@@ -72,6 +72,7 @@ import {
     TW_KELVIN_MIN,
     TW_KELVIN_STEP,
 } from './valuePipSlider.js';
+import { hostApi } from './hostApi.js';
 
 const MANUAL_MODULE_VALUE = '__manual__';
 
@@ -79,8 +80,8 @@ let editingLight = null;
 let selectedIcon = 'general';
 /** Manual override when the light’s module is not in the Info catalog. */
 let manualModuleSelection = null;
-const menuHideTimers = new WeakMap();
-const MENU_HIDE_DELAY_MS = 220;
+/** One shared dismiss listener for click/tap light menus. */
+let lightMenuDismissBound = false;
 let namesRefreshInFlight = null;
 
 function resolveChannelOptions(deviceId, moduleAddr) {
@@ -348,11 +349,11 @@ export function bindChannelFeedback() {
     });
 
     let wasConnected = false;
-    window.myAPI.onConnectionStatus((status) => {
+    hostApi.onConnectionStatus((status) => {
         const connected = status.state === 'connected';
         // Events only reach raw TCP sessions; HTTP lights update from the hover query and their own commands.
         if (connected && !wasConnected && status.type === 'tcp' && !isDemoMode()) {
-            window.myAPI.sendCommand(ENABLE_OUTPUT_EVENTS);
+            hostApi.sendCommand(ENABLE_OUTPUT_EVENTS);
         }
         if (connected && !wasConnected && !isDemoMode()) {
             // One-shot Vol 3 names catalog for edit channel picks (shared with DIN-INT colour).
@@ -509,11 +510,11 @@ function applyLightAppearance(light) {
 }
 
 function sendLightLevel(light, level) {
-    // Demo keeps the hover UI fake-local; main also blocks sendCommand while demo.
+    // Demo keeps the control UI fake-local; main also blocks sendCommand while demo.
     if (!isDemoMode()) {
         const command = fadeCommand(light.dataset, level);
         if (command) {
-            window.myAPI.sendCommand(command);
+            hostApi.sendCommand(command);
         }
     }
     setLightLevel(light, level);
@@ -525,20 +526,20 @@ function queryLightLevel(light) {
     }
     const level = levelQuery(light.dataset);
     if (level) {
-        window.myAPI.sendCommand(level);
+        hostApi.sendCommand(level);
     }
     // Colour / TW second sides share the same channel address as brightness.
     if (hasColourChannelPair(light.dataset)) {
         const colour = colourQuery(light.dataset);
         if (colour) {
-            window.myAPI.sendCommand(colour);
+            hostApi.sendCommand(colour);
         }
         return;
     }
     if (hasTwChannelPair(light.dataset)) {
         const tw = twColourQuery(light.dataset);
         if (tw) {
-            window.myAPI.sendCommand(tw);
+            hostApi.sendCommand(tw);
         }
         return;
     }
@@ -548,7 +549,7 @@ function queryLightLevel(light) {
     }
     const status = statusQuery(light.dataset);
     if (status) {
-        window.myAPI.sendCommand(status);
+        hostApi.sendCommand(status);
     }
 }
 
@@ -560,7 +561,7 @@ function sendLightColour(light, colour) {
         if (!command) {
             return;
         }
-        window.myAPI.sendCommand(command);
+        hostApi.sendCommand(command);
     }
     setLightColour(light, next);
     // Colour changes are visible only when the zone has level; restore or full-on.
@@ -576,7 +577,7 @@ function sendLightTwColour(light, kelvin) {
         if (!command) {
             return;
         }
-        window.myAPI.sendCommand(command);
+        hostApi.sendCommand(command);
     }
     setLightTwColour(light, next);
     if (!(Number(light.dataset.level) > 0)) {
@@ -819,7 +820,60 @@ function buildLightEditButton(light) {
     return button;
 }
 
+function openLightControlMenu(light) {
+    closeOtherLightMenus(light);
+    light.classList.add('menu-open');
+    light.dataset.restoreTitle = light.title || lightTitle(light);
+    light.removeAttribute('title');
+    queryLightLevel(light);
+}
+
+function closeLightControlMenu(light) {
+    if (!light || !light.classList.contains('menu-open')) {
+        return;
+    }
+    light.classList.remove('menu-open');
+    // Inputs keep :focus-within after a click; blur so the menu can hide.
+    const active = document.activeElement;
+    if (active && light.contains(active) && typeof active.blur === 'function') {
+        active.blur();
+    }
+    if (light.dataset.restoreTitle !== undefined) {
+        light.title = light.dataset.restoreTitle;
+        delete light.dataset.restoreTitle;
+    }
+}
+
+function closeOtherLightMenus(exceptLight) {
+    document.querySelectorAll('.light.menu-open').forEach((openLight) => {
+        if (openLight !== exceptLight) {
+            closeLightControlMenu(openLight);
+        }
+    });
+}
+
+function ensureLightMenuDismissListener() {
+    if (lightMenuDismissBound) {
+        return;
+    }
+    lightMenuDismissBound = true;
+    // pointerdown so touch and mouse both dismiss before a competing click elsewhere.
+    document.addEventListener('pointerdown', (event) => {
+        const open = document.querySelector('.light.menu-open');
+        if (!open) {
+            return;
+        }
+        // Stay open while dragging sliders / using the colour wheel inside the menu.
+        if (open.contains(event.target)) {
+            return;
+        }
+        closeLightControlMenu(open);
+    }, true);
+}
+
 function attachLightInteractions(light) {
+    ensureLightMenuDismissListener();
+
     light.addEventListener('mousedown', (event) => {
         if (
             event.button !== 0
@@ -853,37 +907,21 @@ function attachLightInteractions(light) {
         }, { once: true });
     });
 
-    light.addEventListener('mouseenter', () => {
-        const pending = menuHideTimers.get(light);
-        if (pending) {
-            clearTimeout(pending);
-            menuHideTimers.delete(light);
+    // Locked plan: click/tap the lamp to toggle the control menu (no hover required).
+    light.addEventListener('click', (event) => {
+        if (!light.classList.contains('locked')) {
+            return;
         }
-        light.classList.add('menu-open');
-        light.dataset.restoreTitle = light.title || lightTitle(light);
-        light.removeAttribute('title');
-        queryLightLevel(light);
-    });
-
-    // Delayed leave so a diagonal move into the wide menu does not dismiss it instantly.
-    light.addEventListener('mouseleave', () => {
-        const pending = menuHideTimers.get(light);
-        if (pending) {
-            clearTimeout(pending);
+        if (event.target.closest('.LightHoverMenu') || event.target.closest('.plan-edit-btn')) {
+            return;
         }
-        menuHideTimers.set(light, setTimeout(() => {
-            light.classList.remove('menu-open');
-            menuHideTimers.delete(light);
-            // Inputs keep :focus-within after a click; blur so the menu can hide.
-            const active = document.activeElement;
-            if (active && light.contains(active) && typeof active.blur === 'function') {
-                active.blur();
-            }
-            if (light.dataset.restoreTitle !== undefined) {
-                light.title = light.dataset.restoreTitle;
-                delete light.dataset.restoreTitle;
-            }
-        }, MENU_HIDE_DELAY_MS));
+        event.preventDefault();
+        event.stopPropagation();
+        if (light.classList.contains('menu-open')) {
+            closeLightControlMenu(light);
+        } else {
+            openLightControlMenu(light);
+        }
     });
 
     // Fallback: double-click still opens the editor while unlocked.
@@ -1581,7 +1619,7 @@ function lightRecord(light) {
 }
 
 async function persistLight(light) {
-    const result = await window.myAPI.saveLight(lightRecord(light));
+    const result = await hostApi.saveLight(lightRecord(light));
     if (!result.success) {
         console.error('Failed to save light:', result.error);
     }
@@ -1590,16 +1628,12 @@ async function persistLight(light) {
 
 async function removeLight(light) {
     const id = Number(light.dataset.id);
-    const result = await window.myAPI.deleteLight(id);
+    const result = await hostApi.deleteLight(id);
     if (!result.success) {
         console.error('Failed to delete light:', result.error);
         return false;
     }
-    const hideTimer = menuHideTimers.get(light);
-    if (hideTimer) {
-        clearTimeout(hideTimer);
-        menuHideTimers.delete(light);
-    }
+    closeLightControlMenu(light);
     light.remove();
     return true;
 }
