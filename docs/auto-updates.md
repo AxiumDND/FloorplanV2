@@ -11,7 +11,7 @@ Mode Floorplan checks for updates on launch (packaged builds only) using `electr
 
 ## One-time setup (James)
 
-1. Create a **public** empty repository: `https://github.com/AxiumDND/Mode-Floorplan-releases`
+1. Create a **public** repository `https://github.com/AxiumDND/Mode-Floorplan-releases` with an initial commit (a README is enough). GitHub cannot create Releases on a completely empty repo.
 2. In `FloorplanV2` → Settings → Secrets and variables → Actions, add:
    - `RELEASES_REPO_TOKEN`: a fine-grained PAT (or classic PAT) with `contents: write` on `Mode-Floorplan-releases`
 3. Tag and push a release (for example `v1.3.0`). The release workflow builds Windows/Linux, attaches artifacts to the private tag release, and mirrors the same files to the public releases repo.

@@ -1,0 +1,83 @@
+name: Init public releases and mirror v1.3.0
+
+# One-shot: seed AxiumDND/Mode-Floorplan-releases (empty repos cannot host
+# GitHub Releases) and mirror private v1.3.0 assets. Safe to re-run.
+on:
+  push:
+    paths:
+      - ".github/workflows/init-public-releases.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  init-and-mirror:
+    runs-on: ubuntu-latest
+    env:
+      RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+      SOURCE_REPO: AxiumDND/FloorplanV2
+      PUBLIC_REPO: AxiumDND/Mode-Floorplan-releases
+      TAG: v1.3.0
+    steps:
+      - name: Require RELEASES_REPO_TOKEN
+        run: |
+          if [ -z "$RELEASES_REPO_TOKEN" ]; then
+            echo "RELEASES_REPO_TOKEN secret is not set" >&2
+            exit 1
+          fi
+
+      - name: Initialize public releases repo if empty
+        env:
+          GH_TOKEN: ${{ env.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          size=$(gh api "repos/${PUBLIC_REPO}" --jq .size)
+          if [ "$size" != "0" ]; then
+            echo "Public repo already has commits; skipping init"
+            exit 0
+          fi
+          echo "Public repo is empty; creating initial README via Contents API"
+          content=$(printf '%s\n' \
+            '# Mode Floorplan releases' \
+            '' \
+            'Public installers and auto-update metadata for **Mode Floorplan**.' \
+            '' \
+            'Source code stays private in [AxiumDND/FloorplanV2](https://github.com/AxiumDND/FloorplanV2). Packaged builds check this repository'\''s GitHub Releases (`latest.yml` / `latest-linux.yml`) on launch.' \
+            '' \
+            'Do not put source here—release assets only.' \
+            | base64 -w0)
+          gh api --method PUT "repos/${PUBLIC_REPO}/contents/README.md" \
+            -f message='Initial commit: public Mode Floorplan release feed' \
+            -f content="$content" \
+            -f branch=main
+
+      - name: Download private v1.3.0 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh release download "$TAG" --repo "$SOURCE_REPO" --dir artifacts
+          ls -la artifacts
+
+      - name: Publish / update public v1.3.0 release
+        env:
+          GH_TOKEN: ${{ env.RELEASES_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          notes=$(mktemp)
+          gh release view "$TAG" --repo "$SOURCE_REPO" --json body --jq .body > "$notes"
+          if gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --repo "$PUBLIC_REPO" --clobber
+            gh release edit "$TAG" --repo "$PUBLIC_REPO" \
+              --title "Mode Floorplan ${TAG}" \
+              --notes-file "$notes"
+          else
+            gh release create "$TAG" artifacts/* \
+              --repo "$PUBLIC_REPO" \
+              --title "Mode Floorplan ${TAG}" \
+              --notes-file "$notes"
+          fi
+          gh release view "$TAG" --repo "$PUBLIC_REPO" --json url,assets \
+            --jq '{url, assets: [.assets[].name]}'
