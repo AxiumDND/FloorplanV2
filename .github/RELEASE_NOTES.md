@@ -1,11 +1,10 @@
-## Mode Floorplan 1.25.0
+## Mode Floorplan 1.26.0
 
-- **Session restore**: After an update or relaunch, the last opened `.modefloorplan` is restored instead of always starting in demo. Demo mode stays in demo.
-- **Scene area labels**: Area frames on the plan show Info catalog names (Hall, Kitchen, …) as soon as levels load — no need to edit a scene first.
+- **Plate button names**: Wall-plate popup shows each button’s BTNTEXT name as a dark glass callout chip beside the stainless face, with a soft cyan leader line to the key (2 / 5 / 7 / 10 layouts). Pressing a key highlights its chip.
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.25.0.exe`
-- Linux: `Mode-Floorplan-1.25.0.AppImage`, `Mode-Floorplan-1.25.0.deb`
+- Windows: `Mode-Floorplan-Setup-1.26.0.exe`
+- Linux: `Mode-Floorplan-1.26.0.AppImage`, `Mode-Floorplan-1.26.0.deb`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
