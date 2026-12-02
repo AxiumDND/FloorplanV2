@@ -232,10 +232,13 @@
   flex-direction: column;
   gap: 12px;
   max-height: min(50vh, 420px);
+  /* Reserve gutter + clip focus/active overflow so ± presses never flash a scrollbar. */
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   margin: 0 0 14px;
-  padding-right: 4px;
+  padding: 2px 4px 2px 0;
+  box-sizing: border-box;
 }
 
 .scene-levels-group {
@@ -342,6 +345,9 @@
   line-height: 1;
   cursor: pointer;
   flex: 0 0 auto;
+  /* Keep focus/active paint inside the control so the list scrollHeight stays stable. */
+  outline: none;
+  box-sizing: border-box;
 }
 
 .scene-levels-nudge:hover {
@@ -349,8 +355,15 @@
   background: rgba(61, 184, 232, 0.18);
 }
 
+.scene-levels-nudge:focus-visible {
+  border-color: var(--settings-accent, #3db8e8);
+  box-shadow: inset 0 0 0 1px rgba(61, 184, 232, 0.65);
+}
+
 .scene-levels-nudge:active {
-  transform: translateY(1px);
+  /* Avoid transform — it expands scrollable overflow and flashes a scrollbar. */
+  background: rgba(61, 184, 232, 0.28);
+  border-color: var(--settings-accent, #3db8e8);
 }
 
 .scene-levels-actions {
