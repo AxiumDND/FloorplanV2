@@ -186,6 +186,26 @@ export function plateColumnLayout(layoutId) {
     };
 }
 
+/** Left-column SGP buttons (1–4 + OFF/9). */
+export const PLATE_LEFT_BUTTONS = new Set([1, 2, 3, 4, 9]);
+
+/** Which side a button’s name callout sits on. */
+export function plateCalloutSide(btn) {
+    return PLATE_LEFT_BUTTONS.has(Number(btn)) ? 'left' : 'right';
+}
+
+/**
+ * Name-callout descriptors for a layout — one per active button.
+ * Side follows the real SGP columns (2/5 left-only; 7/10 use right when present).
+ * @returns {{ btn: number, side: 'left'|'right' }[]}
+ */
+export function plateCallouts(layoutId) {
+    return layoutButtons(layoutId).map((btn) => ({
+        btn,
+        side: plateCalloutSide(btn),
+    }));
+}
+
 /** Prefer BTNTEXT; fall back to BTNSTYLE name when text is blank. */
 export function buttonDisplayName(face, btnNum) {
     const text = String((face && face.text) || '').trim();

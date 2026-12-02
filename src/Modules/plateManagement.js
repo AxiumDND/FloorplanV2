@@ -33,6 +33,7 @@ import {
     normalizePlateLayout,
     parsePlateMessage,
     plateAddress,
+    plateCallouts,
     plateColumnLayout,
     plateDeviceCode,
     pressOnCommand,
@@ -48,6 +49,10 @@ let platePopup = null;
 let popupPlate = null;
 /** @type {{ plate: HTMLElement, btn: number, held: boolean, timer: ReturnType<typeof setTimeout>|null }|null} */
 let activeButtonPress = null;
+/** @type {ResizeObserver|null} */
+let plateCalloutResizeObserver = null;
+/** @type {number|null} */
+let plateCalloutRedrawRaf = null;
 /** @type {Map<string, { name: string, text: string, colour: number }>} */
 const buttonFaceCache = new Map();
 
@@ -651,7 +656,10 @@ function ensurePlatePopup() {
                 </button>
             </div>
             <div class="plate-popup-status" role="status"></div>
-            <div class="plate-popup-face" aria-label="Plate buttons"></div>
+            <div class="plate-popup-stage" aria-label="Plate buttons and names">
+                <div class="plate-popup-face" aria-label="Plate buttons"></div>
+                <svg class="plate-popup-leaders" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+            </div>
         </div>
     `;
     popup.querySelector('.plate-popup-close').addEventListener('click', (event) => {
@@ -665,6 +673,12 @@ function ensurePlatePopup() {
     });
     document.body.appendChild(popup);
     platePopup = popup;
+    const stage = popup.querySelector('.plate-popup-stage');
+    if (typeof ResizeObserver === 'function' && stage) {
+        plateCalloutResizeObserver = new ResizeObserver(() => schedulePlateCalloutLeaders());
+        plateCalloutResizeObserver.observe(stage);
+    }
+    window.addEventListener('resize', schedulePlateCalloutLeaders);
     return popup;
 }
 
@@ -710,6 +724,146 @@ function applyFaceToButtonElement(button, info) {
     button.setAttribute('aria-label', `${caption}, button ${info.btn}`);
 }
 
+function applyFaceToCalloutChip(chip, info) {
+    const caption = buttonDisplayName(info, info.btn);
+    const nameEl = chip.querySelector('.plate-popup-chip-name');
+    if (nameEl) {
+        nameEl.textContent = caption;
+    }
+    chip.title = `${caption} (button ${info.btn})`;
+}
+
+function setActivePlateCallout(btn) {
+    if (!platePopup) {
+        return;
+    }
+    platePopup.querySelectorAll('.plate-popup-chip').forEach((chip) => {
+        chip.classList.toggle('is-active', btn != null && Number(chip.dataset.btn) === Number(btn));
+    });
+}
+
+function schedulePlateCalloutLeaders() {
+    if (plateCalloutRedrawRaf != null) {
+        return;
+    }
+    plateCalloutRedrawRaf = window.requestAnimationFrame(() => {
+        plateCalloutRedrawRaf = null;
+        drawPlateCalloutLeaders();
+    });
+}
+
+function drawPlateCalloutLeaders() {
+    if (!platePopup || platePopup.hidden) {
+        return;
+    }
+    const stage = platePopup.querySelector('.plate-popup-stage');
+    const svg = platePopup.querySelector('.plate-popup-leaders');
+    if (!stage || !svg) {
+        return;
+    }
+    const stageRect = stage.getBoundingClientRect();
+    if (stageRect.width < 1 || stageRect.height < 1) {
+        return;
+    }
+    while (svg.firstChild) {
+        svg.removeChild(svg.firstChild);
+    }
+    const ns = 'http://www.w3.org/2000/svg';
+    platePopup.querySelectorAll('.plate-popup-chip').forEach((chip) => {
+        const btn = Number(chip.dataset.btn);
+        const button = platePopup.querySelector(`.plate-popup-btn[data-btn="${btn}"]`);
+        if (!button) {
+            return;
+        }
+        const chipRect = chip.getBoundingClientRect();
+        const btnRect = button.getBoundingClientRect();
+        const left = chip.dataset.side !== 'right';
+        const x1 = ((left ? chipRect.right : chipRect.left) - stageRect.left) / stageRect.width * 100;
+        const y1 = ((chipRect.top + chipRect.height / 2) - stageRect.top) / stageRect.height * 100;
+        const x2 = ((left ? btnRect.left : btnRect.right) - stageRect.left) / stageRect.width * 100;
+        const y2 = ((btnRect.top + btnRect.height / 2) - stageRect.top) / stageRect.height * 100;
+        const mid = left ? x1 + (x2 - x1) * 0.45 : x1 - (x1 - x2) * 0.45;
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'rgba(61,184,232,0.45)');
+        path.setAttribute('stroke-width', '0.35');
+        svg.appendChild(path);
+        const dot = document.createElementNS(ns, 'circle');
+        dot.setAttribute('cx', String(x2));
+        dot.setAttribute('cy', String(y2));
+        dot.setAttribute('r', '0.7');
+        dot.setAttribute('fill', '#3db8e8');
+        svg.appendChild(dot);
+    });
+}
+
+function positionPlateCalloutChips() {
+    if (!platePopup) {
+        return;
+    }
+    const stage = platePopup.querySelector('.plate-popup-stage');
+    const face = platePopup.querySelector('.plate-popup-face');
+    if (!stage || !face) {
+        return;
+    }
+    const stageRect = stage.getBoundingClientRect();
+    if (stageRect.width < 1 || stageRect.height < 1 || face.getBoundingClientRect().height < 1) {
+        return;
+    }
+    // Side gutters from the stage grid; chips hug the outer edges, centred on keys.
+    platePopup.querySelectorAll('.plate-popup-chip').forEach((chip) => {
+        const btn = Number(chip.dataset.btn);
+        const button = platePopup.querySelector(`.plate-popup-btn[data-btn="${btn}"]`);
+        if (!button) {
+            return;
+        }
+        const btnRect = button.getBoundingClientRect();
+        if (chip.dataset.side === 'right') {
+            chip.style.left = 'auto';
+            chip.style.right = '4px';
+        } else {
+            chip.style.right = 'auto';
+            chip.style.left = '4px';
+        }
+        const chipHeight = chip.offsetHeight || 36;
+        const topPx = (btnRect.top + btnRect.height / 2) - stageRect.top - (chipHeight / 2);
+        const maxTop = Math.max(0, stageRect.height - chipHeight);
+        chip.style.top = `${Math.min(maxTop, Math.max(0, topPx))}px`;
+    });
+    drawPlateCalloutLeaders();
+}
+
+function renderPlateCalloutChips(plate, faces) {
+    if (!platePopup) {
+        return;
+    }
+    const stage = platePopup.querySelector('.plate-popup-stage');
+    if (!stage) {
+        return;
+    }
+    stage.querySelectorAll('.plate-popup-chip').forEach((chip) => chip.remove());
+    const layoutId = normalizePlateLayout(plate.dataset.layout);
+    plateCallouts(layoutId).forEach(({ btn, side }) => {
+        const info = faces.get(btn) || { btn, name: '', text: '', colour: 9 };
+        const chip = document.createElement('div');
+        chip.className = 'plate-popup-chip';
+        chip.dataset.btn = String(btn);
+        chip.dataset.side = side;
+        chip.innerHTML = `
+            <span class="plate-popup-chip-name"></span>
+            <span class="plate-popup-chip-hint">Btn ${btn}</span>
+        `;
+        applyFaceToCalloutChip(chip, info);
+        stage.appendChild(chip);
+    });
+    window.requestAnimationFrame(() => {
+        positionPlateCalloutChips();
+        // Second pass after fonts/layout settle (chip height can shift top).
+        window.requestAnimationFrame(positionPlateCalloutChips);
+    });
+}
+
 function refreshPlatePopupFaceStyles(plate) {
     if (!platePopup) {
         return;
@@ -720,6 +874,12 @@ function refreshPlatePopupFaceStyles(plate) {
         const info = faces.get(btn) || { btn, name: '', text: '', colour: 9 };
         applyFaceToButtonElement(button, info);
     });
+    platePopup.querySelectorAll('.plate-popup-chip').forEach((chip) => {
+        const btn = Number(chip.dataset.btn);
+        const info = faces.get(btn) || { btn, name: '', text: '', colour: 9 };
+        applyFaceToCalloutChip(chip, info);
+    });
+    schedulePlateCalloutLeaders();
 }
 
 function clearActiveButtonPress() {
@@ -727,6 +887,7 @@ function clearActiveButtonPress() {
         clearTimeout(activeButtonPress.timer);
     }
     activeButtonPress = null;
+    setActivePlateCallout(null);
 }
 
 function sendPlateCommand(command) {
@@ -749,6 +910,7 @@ function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
         }
     }
     buttonEl.classList.add('is-pressed');
+    setActivePlateCallout(btn);
 
     if (isDemoMode()) {
         activeButtonPress = { plate, btn, held: false, timer: null, demo: true };
@@ -767,6 +929,7 @@ function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
     const press = pressOnCommand(plate.dataset, btn);
     if (!sendPlateCommand(press)) {
         buttonEl.classList.remove('is-pressed');
+        setActivePlateCallout(null);
         setPopupStatus('Plate address is not assigned.', 'error');
         return;
     }
@@ -789,6 +952,7 @@ function endPlateButtonPress(plate, btn, buttonEl) {
     const active = activeButtonPress;
     if (!active || active.btn !== btn || active.plate !== plate) {
         buttonEl.classList.remove('is-pressed', 'is-held');
+        setActivePlateCallout(null);
         return;
     }
     if (active.timer) {
@@ -798,6 +962,7 @@ function endPlateButtonPress(plate, btn, buttonEl) {
     const held = active.held === true;
     activeButtonPress = null;
     buttonEl.classList.remove('is-pressed', 'is-held');
+    setActivePlateCallout(null);
 
     if (active.demo) {
         setPopupStatus(
@@ -877,10 +1042,15 @@ function renderPlatePopupButtons(plate) {
         return;
     }
     clearActiveButtonPress();
+    setActivePlateCallout(null);
     const face = platePopup.querySelector('.plate-popup-face');
     face.innerHTML = '';
     const layoutId = normalizePlateLayout(plate.dataset.layout);
     face.dataset.layout = layoutId;
+    const stage = platePopup.querySelector('.plate-popup-stage');
+    if (stage) {
+        stage.dataset.layout = layoutId;
+    }
     const faces = new Map(facesForPlate(plate).map((item) => [item.btn, item]));
     const { columns } = plateColumnLayout(layoutId);
 
@@ -905,6 +1075,7 @@ function renderPlatePopupButtons(plate) {
         columnEl.appendChild(bottom);
         face.appendChild(columnEl);
     });
+    renderPlateCalloutChips(plate, faces);
 }
 
 function openPlatePopup(plate) {
@@ -934,6 +1105,7 @@ function openPlatePopup(plate) {
 
 export function closePlatePopup() {
     clearActiveButtonPress();
+    setActivePlateCallout(null);
     popupPlate = null;
     if (!platePopup) {
         return;
