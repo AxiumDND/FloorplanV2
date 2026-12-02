@@ -109,8 +109,8 @@ async function fetchAndParseNames(settings, filters = {}) {
 
 async function fetchAndParseLevels(settings, filters = {}) {
     const text = await fetchInfoCsv(settings, { what: 'levels', ...filters });
-    // CJS require — same Electron ESM limitation as names (see npuInfoLevels.js header).
-    const { parseLevelsFile } = require('../Modules/npuInfoLevels');
+    // CJS twin — Electron main cannot dynamic-import ESM Modules/npuInfoLevels.js.
+    const { parseLevelsFile } = require('./npuInfoLevelsParse');
     return parseLevelsFile(text);
 }
 

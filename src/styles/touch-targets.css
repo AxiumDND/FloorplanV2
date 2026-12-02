@@ -1,0 +1,198 @@
+/*
+ * Shared touch / tablet sizing — same visual language as desktop.
+ * Only bumps hit targets and spacing; colours, radii, and chrome stay shared.
+ *
+ * Applies when Capacitor Android shell is active, or on coarse-pointer
+ * tablet-class viewports (~7–12″). Mouse desktop keeps stylesheet defaults.
+ */
+
+body[data-shell="capacitor"],
+html:has(body[data-shell="capacitor"]) {
+  --touch-target: 48px;
+  --touch-chrome: 44px;
+  --touch-plan-icon: 44px;
+  --touch-scene-pad-y: 12px;
+  --touch-scene-pad-x: 16px;
+  --touch-scene-font: 15px;
+  --touch-header-height: 60px;
+  --touch-gap: 10px;
+}
+
+@media (pointer: coarse) and (min-width: 600px) and (max-width: 1400px) {
+  :root {
+    --touch-target: 48px;
+    --touch-chrome: 44px;
+    --touch-plan-icon: 44px;
+    --touch-scene-pad-y: 12px;
+    --touch-scene-pad-x: 16px;
+    --touch-scene-font: 15px;
+    --touch-header-height: 60px;
+    --touch-gap: 10px;
+  }
+}
+
+body[data-shell="capacitor"] #header-bar {
+  height: var(--touch-header-height);
+  gap: var(--touch-gap);
+}
+
+body[data-shell="capacitor"] #main-body {
+  height: calc(100% - var(--touch-header-height));
+}
+
+body[data-shell="capacitor"] .chrome-btn,
+body[data-shell="capacitor"] #header-minimise-btn,
+body[data-shell="capacitor"] #open-settings-btn,
+body[data-shell="capacitor"] #footer-edit-btn,
+body[data-shell="capacitor"] #close-edit-btn {
+  width: var(--touch-chrome);
+  height: var(--touch-chrome);
+  min-width: var(--touch-chrome);
+  min-height: var(--touch-chrome);
+}
+
+body[data-shell="capacitor"] #floor-buttons-container {
+  gap: var(--touch-gap);
+}
+
+body[data-shell="capacitor"] #header-bar button {
+  min-height: var(--touch-target);
+  padding: 10px 16px;
+  font-size: 15px;
+}
+
+body[data-shell="capacitor"] .light,
+body[data-shell="capacitor"] .wall-plate {
+  width: var(--touch-plan-icon);
+  height: var(--touch-plan-icon);
+}
+
+body[data-shell="capacitor"] .light-glyph {
+  width: calc(var(--touch-plan-icon) * 0.58);
+  height: calc(var(--touch-plan-icon) * 0.58);
+}
+
+body[data-shell="capacitor"] .scene-button,
+body[data-shell="capacitor"] .page-button {
+  min-width: max(72px, calc(var(--touch-target) * 1.6));
+  min-height: var(--touch-target);
+  padding: var(--touch-scene-pad-y) var(--touch-scene-pad-x);
+  font-size: var(--touch-scene-font);
+}
+
+body[data-shell="capacitor"] .plan-edit-btn {
+  width: 28px;
+  height: 28px;
+  top: -12px;
+  right: -12px;
+}
+
+body[data-shell="capacitor"] .global-floor-back {
+  min-height: var(--touch-target);
+  padding: 10px 16px;
+  font-size: 15px;
+}
+
+body[data-shell="capacitor"] .global-floor-grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+body[data-shell="capacitor"] .global-floor-tile {
+  min-height: max(96px, calc(var(--touch-target) * 2.2));
+  padding: 18px;
+}
+
+body[data-shell="capacitor"] .global-floor-tile-name {
+  font-size: 1.1rem;
+}
+
+body[data-shell="capacitor"] .settings-primary-btn,
+body[data-shell="capacitor"] .settings-action-btn,
+body[data-shell="capacitor"] .settings-test-btn {
+  min-height: var(--touch-target);
+}
+
+@media (pointer: coarse) and (min-width: 600px) and (max-width: 1400px) {
+  #header-bar {
+    height: var(--touch-header-height);
+    gap: var(--touch-gap);
+  }
+
+  #main-body {
+    height: calc(100% - var(--touch-header-height));
+  }
+
+  .chrome-btn,
+  #header-minimise-btn,
+  #open-settings-btn,
+  #footer-edit-btn,
+  #close-edit-btn {
+    width: var(--touch-chrome);
+    height: var(--touch-chrome);
+    min-width: var(--touch-chrome);
+    min-height: var(--touch-chrome);
+  }
+
+  #floor-buttons-container {
+    gap: var(--touch-gap);
+  }
+
+  #header-bar button {
+    min-height: var(--touch-target);
+    padding: 10px 16px;
+    font-size: 15px;
+  }
+
+  .light,
+  .wall-plate {
+    width: var(--touch-plan-icon);
+    height: var(--touch-plan-icon);
+  }
+
+  .light-glyph {
+    width: calc(var(--touch-plan-icon) * 0.58);
+    height: calc(var(--touch-plan-icon) * 0.58);
+  }
+
+  .scene-button,
+  .page-button {
+    min-width: max(72px, calc(var(--touch-target) * 1.6));
+    min-height: var(--touch-target);
+    padding: var(--touch-scene-pad-y) var(--touch-scene-pad-x);
+    font-size: var(--touch-scene-font);
+  }
+
+  .plan-edit-btn {
+    width: 28px;
+    height: 28px;
+    top: -12px;
+    right: -12px;
+  }
+
+  .global-floor-back {
+    min-height: var(--touch-target);
+    padding: 10px 16px;
+    font-size: 15px;
+  }
+
+  .global-floor-grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+  }
+
+  .global-floor-tile {
+    min-height: max(96px, calc(var(--touch-target) * 2.2));
+    padding: 18px;
+  }
+
+  .global-floor-tile-name {
+    font-size: 1.1rem;
+  }
+
+  .settings-primary-btn,
+  .settings-action-btn,
+  .settings-test-btn {
+    min-height: var(--touch-target);
+  }
+}

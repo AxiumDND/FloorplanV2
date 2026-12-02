@@ -9,7 +9,7 @@ const {
     parseLevelsFile,
     lookupCircuitType,
     circuitTypeKey,
-} = require('../src/Modules/npuInfoLevels.js');
+} = require('../src/Scripts/npuInfoLevelsParse.js');
 
 // Real NPU export shape (AREA list, then SCENE,<SceneNum>,<AreaNum>,<SceneName>).
 const SAMPLE_EXPORT = `!EDIN LEVELS FILE - this must be the first line of the file
