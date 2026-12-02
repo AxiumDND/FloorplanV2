@@ -328,6 +328,20 @@ export function addEventListeners() {
             }
         }
     });
+
+    const exitAppBtn = document.getElementById('exit-app-btn');
+    if (exitAppBtn) {
+        exitAppBtn.addEventListener('click', async () => {
+            if (!window.myAPI || typeof window.myAPI.exitApp !== 'function') {
+                return;
+            }
+            const result = await window.myAPI.exitApp();
+            if (!result.success) {
+                console.error('Failed to close app:', result.error);
+                showConnectionStatus({ state: 'error', message: result.error || 'Failed to close app' });
+            }
+        });
+    }
 }
 
 async function handleProjectResult(result, action) {

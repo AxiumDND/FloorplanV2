@@ -62,6 +62,7 @@ copyFile(path.join(root, 'index.html'), path.join(www, 'index.html'));
 copyTree(path.join(root, 'assets'), path.join(www, 'assets'));
 copyTree(path.join(root, 'src', 'styles'), path.join(www, 'src', 'styles'));
 copyTree(path.join(root, 'src', 'Modules'), path.join(www, 'src', 'Modules'));
+copyTree(path.join(root, 'src', 'vendor'), path.join(www, 'src', 'vendor'));
 copyTree(
     path.join(root, 'src', 'Scripts'),
     path.join(www, 'src', 'Scripts'),

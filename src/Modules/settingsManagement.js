@@ -325,6 +325,13 @@ export function updateProjectChrome(settings) {
 
     document.body.dataset.demoMode = isDemo ? 'true' : 'false';
     document.body.dataset.untitledProject = isUntitled ? 'true' : 'false';
+    const isCapacitorShell = typeof window !== 'undefined'
+        && window.__MODE_FLOORPLAN_SHELL__ === 'capacitor';
+    document.body.dataset.shell = isCapacitorShell ? 'capacitor' : (document.body.dataset.shell || '');
+    const androidActions = document.getElementById('android-shell-actions');
+    if (androidActions) {
+        androidActions.hidden = !isCapacitorShell;
+    }
     // Scene Area/Scene pickers: demo keeps the fake house list; real projects stay
     // empty until Vol 3 Info levels fills numeric Area/Scene ids (never invent names).
     // Light Address picker uses the same Vol 3 names catalog (MODULE/CHAN rows).

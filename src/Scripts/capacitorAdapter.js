@@ -1,13 +1,17 @@
 /**
  * Capacitor / Android shell adapter — implements window.myAPI for the shared renderer.
- * Demo-first; HTTP gateway when not in demo (New project). TCP / SAF / Keystore stubs.
+ * Demo-first; HTTP gateway when not in demo (New / Open project). TCP / Save / Keystore stubs.
+ * Open uses SAF document picker + JSZip; floor images via blob URLs.
  */
 
 import { createBrowserHttpGateway } from '../Modules/browserHttpGateway.js';
+import { pickModeFloorplanFile } from '../Modules/capacitorProjectPicker.js';
+import { unpackProjectBytes } from '../Modules/browserProjectPackage.js';
 
 const DEFAULT_HOST = '10.2.5.103';
 const DEFAULT_USER = 'test';
 const DEFAULT_PASSWORD = 'test';
+const PROJECT_EXTENSION = '.modefloorplan';
 
 function clone(value) {
     return JSON.parse(JSON.stringify(value));
@@ -127,12 +131,103 @@ export function installCapacitorHost() {
     }
 
     window.__MODE_FLOORPLAN_SHELL__ = 'capacitor';
+    document.body.dataset.shell = 'capacitor';
 
     let sessionKind = 'demo';
     let state = demoState();
+    let currentProjectPath = null;
+    let currentProjectName = null;
+    /** @type {Record<number, string>} floor number → blob: URL */
+    let floorImageUrls = {};
     const statusListeners = new Set();
     const tcpListeners = new Set();
     const debugListeners = new Set();
+
+    function revokeFloorImages() {
+        Object.values(floorImageUrls).forEach((url) => {
+            try {
+                URL.revokeObjectURL(url);
+            } catch {
+                // ignore
+            }
+        });
+        floorImageUrls = {};
+        window.__MODE_FLOORPLAN_FLOOR_IMAGES__ = {};
+    }
+
+    function publishFloorImages(imageBytesByFloor) {
+        revokeFloorImages();
+        const next = {};
+        Object.keys(imageBytesByFloor || {}).forEach((key) => {
+            const floorNumber = Number(key);
+            const bytes = imageBytesByFloor[key];
+            if (!Number.isInteger(floorNumber) || !bytes) {
+                return;
+            }
+            const blob = new Blob([bytes], { type: 'image/png' });
+            next[floorNumber] = URL.createObjectURL(blob);
+        });
+        floorImageUrls = next;
+        window.__MODE_FLOORPLAN_FLOOR_IMAGES__ = { ...next };
+    }
+
+    function projectNameFromPath(filePath) {
+        const base = String(filePath || '').split(/[/\\]/).pop() || '';
+        if (!base) {
+            return null;
+        }
+        return base.toLowerCase().endsWith(PROJECT_EXTENSION)
+            ? base.slice(0, -PROJECT_EXTENSION.length)
+            : base.replace(/\.[^.]+$/, '') || base;
+    }
+
+    function applySettingsFromProject(raw, { retainPassword } = {}) {
+        const connection = (raw && raw.connection) || {};
+        const hosts = Array.isArray(connection.hosts)
+            ? connection.hosts.map((host) => String(host || '').trim()).filter(Boolean)
+            : [];
+        const host = String(connection.host || '').trim() || hosts[0] || '';
+        if (host && !hosts.includes(host)) {
+            hosts.unshift(host);
+        }
+        const openedUser = String(connection.username || '');
+        let password = '';
+        if (
+            retainPassword
+            && openedUser
+            && openedUser === String(state.connection.username || '')
+            && state.connection.password
+        ) {
+            password = state.connection.password;
+        }
+        const floorsRaw = (raw && raw.floors) || {};
+        const names = defaultFloorNames();
+        const incomingNames = Array.isArray(floorsRaw.names) ? floorsRaw.names : [];
+        for (let i = 0; i < names.length; i += 1) {
+            if (incomingNames[i]) {
+                names[i] = String(incomingNames[i]);
+            }
+        }
+        const count = Math.max(1, Math.min(6, Number(floorsRaw.count) || 1));
+        state = {
+            connection: {
+                type: String(connection.type || '').toLowerCase() === 'tcp' ? 'tcp' : 'http',
+                host,
+                hosts: hosts.length ? hosts : (host ? [host] : []),
+                username: openedUser,
+                password,
+            },
+            floors: {
+                count,
+                names,
+                globalEnabled: floorsRaw.globalEnabled !== false,
+            },
+            lights: Array.isArray(raw.lights) ? raw.lights.map((item) => ({ ...item })) : [],
+            scenes: Array.isArray(raw.scenes) ? raw.scenes.map((item) => ({ ...item })) : [],
+            pages: Array.isArray(raw.pages) ? raw.pages.map((item) => ({ ...item })) : [],
+            plates: Array.isArray(raw.plates) ? raw.plates.map((item) => ({ ...item })) : [],
+        };
+    }
 
     function publishStatus(status) {
         const snapshot = { ...status };
@@ -172,8 +267,8 @@ export function installCapacitorHost() {
         return {
             isDemo: sessionKind === 'demo',
             isUntitled: sessionKind === 'untitled',
-            projectPath: null,
-            projectName: null,
+            projectPath: currentProjectPath,
+            projectName: currentProjectName,
         };
     }
 
@@ -350,6 +445,9 @@ export function installCapacitorHost() {
         newProject: async () => {
             try {
                 sessionKind = 'untitled';
+                currentProjectPath = null;
+                currentProjectName = null;
+                revokeFloorImages();
                 state = blankState();
                 await connectFromSettings();
                 return ok(sessionView());
@@ -358,16 +456,56 @@ export function installCapacitorHost() {
             }
         },
 
-        openProject: async () => fail(new Error('Open project is not available on Android yet (SAF coming later).')),
+        openProject: async () => {
+            try {
+                const picked = await pickModeFloorplanFile();
+                if (!picked) {
+                    return ok({ cancelled: true, ...sessionView() });
+                }
+                const unpacked = await unpackProjectBytes(picked.bytes, picked.name);
+                applySettingsFromProject(unpacked.settings, { retainPassword: true });
+                publishFloorImages(unpacked.images);
+                currentProjectPath = unpacked.fileName;
+                currentProjectName = projectNameFromPath(unpacked.fileName);
+                sessionKind = 'file';
+                await connectFromSettings();
+                return ok(sessionView());
+            } catch (error) {
+                return fail(error);
+            }
+        },
+
         saveProject: async () => fail(new Error('Save project is not available on Android yet.')),
         saveProjectAs: async () => fail(new Error('Save As is not available on Android yet.')),
 
         loadDemo: async () => {
             try {
                 sessionKind = 'demo';
+                currentProjectPath = null;
+                currentProjectName = null;
+                revokeFloorImages();
                 state = demoState();
                 stayOfflineInDemo();
                 return ok(sessionView());
+            } catch (error) {
+                return fail(error);
+            }
+        },
+
+        exitApp: async () => {
+            try {
+                const App = window.Capacitor && window.Capacitor.Plugins
+                    ? window.Capacitor.Plugins.App
+                    : null;
+                if (App && typeof App.exitApp === 'function') {
+                    await App.exitApp();
+                    return ok(undefined);
+                }
+                // Fallback when the App plugin is not synced yet.
+                if (typeof window.close === 'function') {
+                    window.close();
+                }
+                return fail(new Error('Unable to close the app on this device.'));
             } catch (error) {
                 return fail(error);
             }
@@ -415,6 +553,7 @@ export function installCapacitorHost() {
         },
     };
 
+    window.__MODE_FLOORPLAN_FLOOR_IMAGES__ = {};
     // Expose a tiny clone helper for tests without leaking mutable state.
     window.__MODE_FLOORPLAN_CAPACITOR_DEMO__ = () => clone(demoState());
 }
