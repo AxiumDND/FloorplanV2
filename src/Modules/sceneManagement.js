@@ -222,6 +222,8 @@ export function refreshSceneCatalogForProject() {
     if (isDemoMode()) {
         useDemoSceneCatalog();
         invalidateAreaOptions();
+        // Area frames were drawn before catalog names existed — refresh labels.
+        syncSceneAreaBoxes();
         if (isGlobalFloorActive()) {
             refreshGlobalFloor();
         }
@@ -234,6 +236,8 @@ export function refreshSceneCatalogForProject() {
                 syncSceneEditorFields(editingButton);
             }
             document.querySelectorAll('.scene-button').forEach((button) => refreshSceneDisplay(button));
+            // Catalog arrives after initializeSceneButtons painted Area N fallbacks.
+            syncSceneAreaBoxes();
             if (isGlobalFloorActive()) {
                 refreshGlobalFloor();
             }
@@ -241,6 +245,7 @@ export function refreshSceneCatalogForProject() {
         })
         .catch((error) => {
             invalidateAreaOptions();
+            syncSceneAreaBoxes();
             if (isGlobalFloorActive()) {
                 refreshGlobalFloor();
             }

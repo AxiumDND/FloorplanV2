@@ -12,6 +12,21 @@ test('scenes without an area are not framed', async () => {
     assert.deepEqual(buildSceneAreaGroups([{ id: 1, floor: 1, area: '0', groupByArea: true }]), []);
 });
 
+test('area labels use Area N until a live catalog is installed', async () => {
+    const { areaLabelFor, buildSceneAreaGroups } = await loadBoxes();
+    const catalog = await import('../src/Modules/npuCatalog.js');
+    catalog.useEmptySceneCatalog();
+    assert.equal(areaLabelFor({ area: '4', floor: 1 }), 'Area 4');
+    catalog.setLiveSceneCatalog({
+        areas: [{ number: 4, name: 'Hall' }],
+        scenes: [],
+    });
+    assert.equal(areaLabelFor({ area: '4', floor: 1 }), 'Hall');
+    const groups = buildSceneAreaGroups([{ id: 1, floor: 1, area: '4', groupByArea: true }]);
+    assert.equal(groups[0].label, 'Hall');
+    catalog.useDemoSceneCatalog();
+});
+
 test('same-area scenes share one group when groupByArea is on', async () => {
     const { buildSceneAreaGroups, sceneAreaGroupKey } = await loadBoxes();
     const buttons = [
