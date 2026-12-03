@@ -314,3 +314,79 @@ test('empty live catalog shows a waiting message on Global', async () => {
     delete global.window;
     delete global.document;
 });
+
+test('Global multi-NPU merges catalogs and recalls on the bound host', async () => {
+    mountDom();
+    document.body.dataset.demoMode = 'false';
+    const commands = [];
+    global.window = {
+        myAPI: {
+            sendCommand(command, options) {
+                commands.push({ command, options: options || {} });
+            },
+            fetchNpuInfoLevels: async (filters = {}) => {
+                const host = String(filters.host || '');
+                if (host === '10.0.0.1') {
+                    return {
+                        success: true,
+                        data: {
+                            areas: [{ number: 1, name: 'Hall A' }],
+                            scenes: [{ number: 11, name: 'Day', area: 1 }],
+                        },
+                    };
+                }
+                if (host === '10.0.0.2') {
+                    return {
+                        success: true,
+                        data: {
+                            areas: [{ number: 1, name: 'Hall B' }],
+                            scenes: [{ number: 12, name: 'Night', area: 1 }],
+                        },
+                    };
+                }
+                return { success: false, error: `unexpected ${host}` };
+            },
+        },
+    };
+
+    const { useEmptySceneCatalog, useDemoSceneCatalog } = await loadCatalog();
+    const { setCachedNpuConnection } = await loadSettings();
+    const {
+        ensureGlobalFloorPane,
+        refreshGlobalFloor,
+        clearGlobalFloorSelection,
+    } = await loadGlobal();
+
+    useEmptySceneCatalog();
+    setCachedNpuConnection({
+        host: '10.0.0.1',
+        hosts: ['10.0.0.1', '10.0.0.2'],
+    });
+    clearGlobalFloorSelection();
+    ensureGlobalFloorPane();
+    await refreshGlobalFloor();
+
+    const pane = document.getElementById('floor-pane-global');
+    const areaTiles = pane.querySelectorAll('.global-floor-area-tile');
+    assert.equal(areaTiles.length, 2);
+    assert.ok([...areaTiles].every((tile) => tile.querySelector('.global-floor-tile-host')));
+
+    const hallB = pane.querySelector('.global-floor-area-tile[data-area="1"][data-host="10.0.0.2"]');
+    assert.ok(hallB);
+    assert.equal(hallB.querySelector('.global-floor-tile-name').textContent, 'Hall B');
+    assert.equal(hallB.querySelector('.global-floor-tile-host').textContent, '10.0.0.2');
+    hallB.click();
+
+    const night = pane.querySelector('.global-floor-scene-tile[data-scene="12"][data-host="10.0.0.2"]');
+    assert.ok(night);
+    night.click();
+
+    assert.equal(commands.length, 1);
+    assert.equal(commands[0].command, '$SCNRECALL,12;?SCN,12;');
+    assert.deepEqual(commands[0].options, { host: '10.0.0.2' });
+
+    setCachedNpuConnection({ host: '', hosts: [] });
+    useDemoSceneCatalog();
+    delete global.window;
+    delete global.document;
+});

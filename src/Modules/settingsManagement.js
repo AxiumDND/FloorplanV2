@@ -82,6 +82,17 @@ export function getCachedNpuConnection() {
     };
 }
 
+/** Update the renderer-side connection cache (tests / Connection save path helpers). */
+export function setCachedNpuConnection(connection = {}) {
+    const host = String(connection.host || '').trim();
+    const hosts = normalizeHostList(connection.hosts, host);
+    cachedNpuConnection = {
+        host: host || hosts[0] || '',
+        hosts,
+    };
+    return getCachedNpuConnection();
+}
+
 export function defaultHostForNewPlanObject() {
     return hostBinding.defaultHostForNewObject(getCachedNpuConnection());
 }

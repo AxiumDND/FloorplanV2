@@ -1,27 +1,47 @@
 // Global floor: area tiles → scenes for that area → $SCNRECALL.
 // Catalog comes from NPU Info levels when live; demo falls back to the fake house list.
+// Multi-NPU: merge Area/Scene Info from every connection.hosts entry and recall on that host.
 
 import {
-    ensureNpuSceneCatalog,
-    findArea,
+    ensureAllHostsSceneCatalog,
+    findGlobalArea,
     getCatalogSource,
     getSceneCatalogStatus,
-    listAreas,
-    listScenesForArea,
+    listGlobalAreas,
+    listGlobalScenesForArea,
 } from './npuCatalog.js';
 import { activateCommand } from './sceneButton.js';
 import { activateDemoScene, getDemoActiveScene } from './demoSceneSync.js';
 import { hasHostApi, hostApi } from './hostApi.js';
+import {
+    getCachedNpuConnection,
+    sendOptionsForObjectHost,
+} from './settingsManagement.js';
+import './npuHostBinding.js';
+
+const hostBinding = globalThis.ModeFloorplanNpuHostBinding;
 
 const GLOBAL_PANE_ID = 'floor-pane-global';
 const GLOBAL_FLOOR_KEY = 'global';
 
+/** @type {number|null} */
 let selectedArea = null;
+/** Host IP for the selected Global area when multi-NPU; empty otherwise. */
+let selectedHost = '';
 let activeSceneNumber = null;
+let activeSceneHost = '';
 let demoSceneListenerBound = false;
 
 function isDemoMode() {
     return typeof document !== 'undefined' && document.body?.dataset?.demoMode === 'true';
+}
+
+function configuredHosts() {
+    return getCachedNpuConnection().hosts || [];
+}
+
+function isMultiHost() {
+    return hostBinding.shouldShowHostPicker(configuredHosts());
 }
 
 function ensureDemoSceneListener() {
@@ -38,6 +58,7 @@ function ensureDemoSceneListener() {
             return;
         }
         activeSceneNumber = Number(detail.scene);
+        activeSceneHost = '';
         const pane = document.getElementById(GLOBAL_PANE_ID);
         if (!pane || selectedArea == null) {
             return;
@@ -78,7 +99,9 @@ export function ensureGlobalFloorPane() {
 
 export function clearGlobalFloorSelection() {
     selectedArea = null;
+    selectedHost = '';
     activeSceneNumber = null;
+    activeSceneHost = '';
 }
 
 export function showGlobalFloor() {
@@ -105,10 +128,12 @@ export async function refreshGlobalFloor() {
         return;
     }
 
-    await ensureNpuSceneCatalog().catch(() => null);
+    const hosts = configuredHosts();
+    await ensureAllHostsSceneCatalog(hosts).catch(() => null);
 
-    if (selectedArea != null && !findArea(selectedArea)) {
+    if (selectedArea != null && !findGlobalArea(selectedArea, selectedHost, hosts)) {
         selectedArea = null;
+        selectedHost = '';
     }
 
     if (selectedArea == null) {
@@ -118,8 +143,9 @@ export async function refreshGlobalFloor() {
         if (isDemoMode()) {
             const active = getDemoActiveScene(selectedArea);
             activeSceneNumber = active ? active.scene : activeSceneNumber;
+            activeSceneHost = '';
         }
-        renderSceneTiles(pane, selectedArea);
+        renderSceneTiles(pane, selectedArea, selectedHost);
     }
 }
 
@@ -164,8 +190,10 @@ function renderShell(pane, { title, subtitle, onBack = null }) {
 
 function catalogSubtitle() {
     const source = getCatalogSource();
-    if (source === 'live') {
-        return 'Scenes from the NPU area catalog';
+    if (source === 'live' || (isMultiHost() && listGlobalAreas(configuredHosts()).length)) {
+        return isMultiHost()
+            ? 'Scenes from all connected NPU area catalogs'
+            : 'Scenes from the NPU area catalog';
     }
     if (source === 'demo') {
         return 'Demo areas and scenes';
@@ -176,13 +204,22 @@ function catalogSubtitle() {
         : 'Waiting for NPU area catalog';
 }
 
+function appendHostMeta(tile, host) {
+    if (!isMultiHost() || !host) {
+        return;
+    }
+    const hostMeta = document.createElement('span');
+    hostMeta.className = 'global-floor-tile-host';
+    hostMeta.textContent = host;
+    tile.appendChild(hostMeta);
+}
+
 function renderAreaTiles(pane) {
-    const areas = listAreas();
+    const hosts = configuredHosts();
+    const areas = listGlobalAreas(hosts);
     const grid = renderShell(pane, {
         title: 'Global',
-        subtitle: areas.length
-            ? catalogSubtitle()
-            : catalogSubtitle(),
+        subtitle: catalogSubtitle(),
     });
 
     if (!areas.length) {
@@ -196,11 +233,15 @@ function renderAreaTiles(pane) {
     }
 
     areas.forEach((area) => {
-        const scenes = listScenesForArea(area.number);
+        const host = area.host || '';
+        const scenes = listGlobalScenesForArea(area.number, host, hosts);
         const tile = document.createElement('button');
         tile.type = 'button';
         tile.className = 'global-floor-tile global-floor-area-tile';
         tile.dataset.area = String(area.number);
+        if (host) {
+            tile.dataset.host = host;
+        }
 
         const name = document.createElement('span');
         name.className = 'global-floor-tile-name';
@@ -213,23 +254,28 @@ function renderAreaTiles(pane) {
             ? '1 scene'
             : `${scenes.length} scenes`;
         tile.appendChild(meta);
+        appendHostMeta(tile, host);
 
         tile.addEventListener('click', () => {
             selectedArea = area.number;
-            renderSceneTiles(pane, area.number);
+            selectedHost = host;
+            renderSceneTiles(pane, area.number, host);
         });
         grid.appendChild(tile);
     });
 }
 
-function renderSceneTiles(pane, areaNumber) {
-    const area = findArea(areaNumber);
-    const scenes = listScenesForArea(areaNumber);
+function renderSceneTiles(pane, areaNumber, host = '') {
+    const hosts = configuredHosts();
+    const area = findGlobalArea(areaNumber, host, hosts);
+    const scenes = listGlobalScenesForArea(areaNumber, host, hosts);
+    const title = (area && area.name) || `Area ${areaNumber}`;
     const grid = renderShell(pane, {
-        title: (area && area.name) || `Area ${areaNumber}`,
+        title: isMultiHost() && host ? `${title} · ${host}` : title,
         subtitle: 'Select a scene to recall',
         onBack: () => {
             selectedArea = null;
+            selectedHost = '';
             renderAreaTiles(pane);
         },
     });
@@ -243,12 +289,18 @@ function renderSceneTiles(pane, areaNumber) {
     }
 
     scenes.forEach((scene) => {
+        const sceneHost = scene.host || host || '';
         const tile = document.createElement('button');
         tile.type = 'button';
         tile.className = 'global-floor-tile global-floor-scene-tile';
         tile.dataset.scene = String(scene.number);
         tile.dataset.area = String(scene.area);
-        if (activeSceneNumber === scene.number) {
+        if (sceneHost) {
+            tile.dataset.host = sceneHost;
+        }
+        const isActive = activeSceneNumber === scene.number
+            && (!isMultiHost() || activeSceneHost === sceneHost);
+        if (isActive) {
             tile.classList.add('active');
         }
 
@@ -261,12 +313,17 @@ function renderSceneTiles(pane, areaNumber) {
         meta.className = 'global-floor-tile-meta';
         meta.textContent = `Scene ${scene.number}`;
         tile.appendChild(meta);
+        appendHostMeta(tile, sceneHost);
 
         tile.addEventListener('click', () => {
             recallScene(scene);
             activeSceneNumber = scene.number;
+            activeSceneHost = sceneHost;
             grid.querySelectorAll('.global-floor-scene-tile').forEach((node) => {
-                node.classList.toggle('active', Number(node.dataset.scene) === scene.number);
+                const sameScene = Number(node.dataset.scene) === scene.number;
+                const sameHost = !isMultiHost()
+                    || String(node.dataset.host || '') === sceneHost;
+                node.classList.toggle('active', sameScene && sameHost);
             });
         });
         grid.appendChild(tile);
@@ -286,5 +343,5 @@ function recallScene(scene) {
     if (!command || !hasHostApi()) {
         return;
     }
-    hostApi.sendCommand(command);
+    hostApi.sendCommand(command, sendOptionsForObjectHost(scene.host || ''));
 }

@@ -147,3 +147,86 @@ test('ensureNpuSceneCatalog loads Info levels from empty (Open → Add Scene pat
         useDemoSceneCatalog();
     }
 });
+
+test('ensureAllHostsSceneCatalog merges Area/Scene Info from every host', async () => {
+    const {
+        ensureAllHostsSceneCatalog,
+        listGlobalAreas,
+        listGlobalScenesForArea,
+        findGlobalArea,
+        useEmptySceneCatalog,
+        useDemoSceneCatalog,
+        getCatalogSource,
+        listAreas,
+    } = await load();
+
+    useEmptySceneCatalog();
+    const fetches = [];
+    const previousWindow = globalThis.window;
+    globalThis.window = {
+        myAPI: {
+            fetchNpuInfoLevels: async (filters = {}) => {
+                const host = String(filters.host || '');
+                fetches.push(host);
+                if (host === '10.0.0.1') {
+                    return {
+                        success: true,
+                        data: {
+                            areas: [{ number: 1, name: 'Kitchen A' }],
+                            scenes: [{ number: 11, name: 'Day', area: 1 }],
+                        },
+                    };
+                }
+                if (host === '10.0.0.2') {
+                    return {
+                        success: true,
+                        data: {
+                            areas: [
+                                { number: 1, name: 'Kitchen B' },
+                                { number: 2, name: 'Lounge' },
+                            ],
+                            scenes: [
+                                { number: 21, name: 'Evening', area: 1 },
+                                { number: 22, name: 'Off', area: 2 },
+                            ],
+                        },
+                    };
+                }
+                return { success: false, error: `unexpected host ${host}` };
+            },
+        },
+    };
+
+    try {
+        const hosts = ['10.0.0.1', '10.0.0.2'];
+        const result = await ensureAllHostsSceneCatalog(hosts);
+        assert.equal(result.ok, true);
+        assert.equal(result.merged, true);
+        assert.deepEqual(fetches.sort(), ['10.0.0.1', '10.0.0.2']);
+        assert.equal(getCatalogSource(), 'live');
+        // Active editor catalog stays on primary only.
+        assert.deepEqual(listAreas(), [{ number: 1, name: 'Kitchen A' }]);
+
+        const areas = listGlobalAreas(hosts);
+        assert.equal(areas.length, 3);
+        assert.ok(areas.some((area) => area.number === 1 && area.host === '10.0.0.1' && area.name === 'Kitchen A'));
+        assert.ok(areas.some((area) => area.number === 1 && area.host === '10.0.0.2' && area.name === 'Kitchen B'));
+        assert.ok(areas.some((area) => area.number === 2 && area.host === '10.0.0.2'));
+
+        assert.deepEqual(
+            listGlobalScenesForArea(1, '10.0.0.2', hosts).map((scene) => scene.number),
+            [21]
+        );
+        assert.equal(findGlobalArea(1, '10.0.0.1', hosts).name, 'Kitchen A');
+        assert.equal(findGlobalArea(1, '10.0.0.2', hosts).name, 'Kitchen B');
+        assert.equal(listGlobalAreas(['10.0.0.1']).length, 1);
+        assert.equal(listGlobalAreas(['10.0.0.1'])[0].host, undefined);
+    } finally {
+        if (previousWindow === undefined) {
+            delete globalThis.window;
+        } else {
+            globalThis.window = previousWindow;
+        }
+        useDemoSceneCatalog();
+    }
+});

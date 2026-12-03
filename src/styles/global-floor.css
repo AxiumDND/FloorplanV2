@@ -105,6 +105,17 @@
   color: rgba(232, 238, 246, 0.62);
 }
 
+.global-floor-tile-host {
+  font-size: 0.75rem;
+  color: rgba(61, 184, 232, 0.9);
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+.global-floor-scene-tile.active .global-floor-tile-host {
+  color: rgba(4, 16, 24, 0.72);
+}
+
 .global-floor-empty {
   grid-column: 1 / -1;
   margin: 8px 0 0;

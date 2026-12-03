@@ -46,25 +46,30 @@ let liveScenes = [];
 /** Inferred circuit types from Info levels SCN*RGB* / SCN*TW* rows (names have no type codes). */
 let liveCircuitTypes = [];
 let catalogStatus = { loaded: false, error: '', at: 0 };
-/** Host key for the live catalog (`''` = primary / unspecified). */
+/** Host key for the active editor catalog (`''` = primary / unspecified). */
 let catalogHostKey = '';
-let refreshInFlight = null;
-let refreshInFlightHostKey = null;
+/**
+ * Per-host Info levels cache so Global can merge every NPU without clobbering
+ * the single-host catalog editors bind to.
+ * Key: host IP string, or `''` for a primary/unspecified fetch.
+ */
+const catalogsByHost = new Map();
+const refreshInFlightByHost = new Map();
 
 function cloneArea(area) {
-    return { number: area.number, name: area.name };
+    const out = { number: area.number, name: area.name };
+    if (area.host != null && String(area.host).trim()) {
+        out.host = String(area.host).trim();
+    }
+    return out;
 }
 
 function cloneScene(scene) {
-    return { number: scene.number, name: scene.name, area: scene.area };
-}
-
-export function getCatalogSource() {
-    return catalogSource;
-}
-
-export function getSceneCatalogStatus() {
-    return { ...catalogStatus, source: catalogSource };
+    const out = { number: scene.number, name: scene.name, area: scene.area };
+    if (scene.host != null && String(scene.host).trim()) {
+        out.host = String(scene.host).trim();
+    }
+    return out;
 }
 
 function cloneCircuitType(entry) {
@@ -77,8 +82,103 @@ function cloneCircuitType(entry) {
     };
 }
 
+function normalizeHostList(hosts) {
+    const list = [];
+    const seen = new Set();
+    (Array.isArray(hosts) ? hosts : []).forEach((value) => {
+        const host = String(value || '').trim();
+        if (!host || seen.has(host)) {
+            return;
+        }
+        seen.add(host);
+        list.push(host);
+    });
+    return list;
+}
+
+function normalizeCatalogPayload(catalog = {}) {
+    const areas = (Array.isArray(catalog.areas) ? catalog.areas : [])
+        .map((area) => ({
+            number: Number(area.number),
+            name: String(area.name ?? ''),
+        }))
+        .filter((area) => Number.isInteger(area.number) && area.number >= 0)
+        .map(cloneArea);
+    const scenes = (Array.isArray(catalog.scenes) ? catalog.scenes : [])
+        .map((scene) => ({
+            number: Number(scene.number),
+            name: String(scene.name ?? ''),
+            area: Number(scene.area),
+        }))
+        .filter((scene) => (
+            Number.isInteger(scene.number)
+            && scene.number >= 1
+            && Number.isInteger(scene.area)
+            && scene.area >= 0
+        ))
+        .map(cloneScene);
+    const circuitTypes = (Array.isArray(catalog.circuitTypes) ? catalog.circuitTypes : [])
+        .map(cloneCircuitType)
+        .filter((entry) => (
+            Number.isInteger(entry.addr)
+            && entry.addr >= 1
+            && Number.isInteger(entry.devcode)
+            && entry.devcode >= 1
+            && Number.isInteger(entry.chan)
+            && entry.chan >= 1
+            && entry.circuit
+            && entry.circuit !== 'dim'
+        ));
+    return { areas, scenes, circuitTypes };
+}
+
+function storeHostCatalog(hostKey, catalog, meta = {}) {
+    const normalized = normalizeCatalogPayload(catalog);
+    const entry = {
+        ...normalized,
+        loaded: Boolean(meta.loaded ?? true),
+        error: String(meta.error || ''),
+        at: meta.at || Date.now(),
+    };
+    catalogsByHost.set(hostKey, entry);
+    return entry;
+}
+
+function applyEntryToLive(hostKey, entry, meta = {}) {
+    liveAreas = entry.areas.map(cloneArea);
+    liveScenes = entry.scenes.map(cloneScene);
+    liveCircuitTypes = entry.circuitTypes.map(cloneCircuitType);
+    catalogSource = 'live';
+    catalogHostKey = hostKey;
+    catalogStatus = {
+        loaded: Boolean(meta.loaded ?? entry.loaded ?? true),
+        error: String(meta.error ?? entry.error ?? ''),
+        at: meta.at || entry.at || Date.now(),
+    };
+    if (typeof document !== 'undefined') {
+        document.dispatchEvent(new CustomEvent('npu-levels-catalog', {
+            detail: { source: catalogSource, circuitTypes: listCircuitTypes() },
+        }));
+    }
+}
+
+function clearHostCatalogCache() {
+    catalogsByHost.clear();
+    refreshInFlightByHost.clear();
+    catalogHostKey = '';
+}
+
+export function getCatalogSource() {
+    return catalogSource;
+}
+
+export function getSceneCatalogStatus() {
+    return { ...catalogStatus, source: catalogSource };
+}
+
 /** Demo mode: Day/Evening/Night/Off fake house catalog. */
 export function useDemoSceneCatalog() {
+    clearHostCatalogCache();
     catalogSource = 'demo';
     liveAreas = [];
     liveScenes = [];
@@ -89,8 +189,15 @@ export function useDemoSceneCatalog() {
 /**
  * Real project with no Info catalog yet (or after clear).
  * listAreas / listScenes return [] — never the demo house list.
+ * Pass `{ clearHostCache: false }` when a single-host fetch fails so other
+ * NPUs already cached for Global are preserved.
  */
-export function useEmptySceneCatalog(error = '') {
+export function useEmptySceneCatalog(error = '', { clearHostCache = true } = {}) {
+    if (clearHostCache) {
+        clearHostCatalogCache();
+    } else {
+        catalogHostKey = '';
+    }
     catalogSource = 'empty';
     liveAreas = [];
     liveScenes = [];
@@ -104,52 +211,9 @@ export function useEmptySceneCatalog(error = '') {
  * Also keeps SCN*RGB* / SCN*TW* circuit-type hints for catalog lights.
  */
 export function setLiveSceneCatalog(catalog, meta = {}) {
-    const areas = Array.isArray(catalog && catalog.areas) ? catalog.areas : [];
-    const scenes = Array.isArray(catalog && catalog.scenes) ? catalog.scenes : [];
-    const circuitTypes = Array.isArray(catalog && catalog.circuitTypes) ? catalog.circuitTypes : [];
-    liveAreas = areas
-        .map((area) => ({
-            number: Number(area.number),
-            name: String(area.name ?? ''),
-        }))
-        .filter((area) => Number.isInteger(area.number) && area.number >= 0)
-        .map(cloneArea);
-    liveScenes = scenes
-        .map((scene) => ({
-            number: Number(scene.number),
-            name: String(scene.name ?? ''),
-            area: Number(scene.area),
-        }))
-        .filter((scene) => (
-            Number.isInteger(scene.number)
-            && scene.number >= 1
-            && Number.isInteger(scene.area)
-            && scene.area >= 0
-        ))
-        .map(cloneScene);
-    liveCircuitTypes = circuitTypes
-        .map(cloneCircuitType)
-        .filter((entry) => (
-            Number.isInteger(entry.addr)
-            && entry.addr >= 1
-            && Number.isInteger(entry.devcode)
-            && entry.devcode >= 1
-            && Number.isInteger(entry.chan)
-            && entry.chan >= 1
-            && entry.circuit
-            && entry.circuit !== 'dim'
-        ));
-    catalogSource = 'live';
-    catalogStatus = {
-        loaded: Boolean(meta.loaded ?? true),
-        error: String(meta.error || ''),
-        at: meta.at || Date.now(),
-    };
-    if (typeof document !== 'undefined') {
-        document.dispatchEvent(new CustomEvent('npu-levels-catalog', {
-            detail: { source: catalogSource, circuitTypes: listCircuitTypes() },
-        }));
-    }
+    const hostKey = meta.host != null ? String(meta.host).trim() : catalogHostKey;
+    const entry = storeHostCatalog(hostKey, catalog || {}, meta);
+    applyEntryToLive(hostKey, entry, meta);
     return {
         areas: listAreas(),
         scenes: liveScenes.map(cloneScene),
@@ -262,26 +326,64 @@ function hostKeyFromFilters(filters = {}) {
     return filters && filters.host != null ? String(filters.host).trim() : '';
 }
 
-export async function refreshNpuSceneCatalog(filters = {}) {
+function cachedHostEntryReady(hostKey) {
+    const entry = catalogsByHost.get(hostKey);
+    return Boolean(
+        entry
+        && entry.loaded
+        && !entry.error
+        && entry.areas.length > 0
+    );
+}
+
+/**
+ * Fetch one host into the per-host cache. Optionally install it as the active
+ * editor catalog (`activate: true`, default).
+ */
+async function fetchHostSceneCatalog(hostKey, filters = {}, { activate = true } = {}) {
     if (!hasHostApi()) {
-        useEmptySceneCatalog('Info levels API unavailable.');
-        return { ok: false, error: catalogStatus.error, source: catalogSource };
+        if (activate) {
+            useEmptySceneCatalog('Info levels API unavailable.');
+        }
+        return { ok: false, error: 'Info levels API unavailable.', source: catalogSource, host: hostKey };
     }
-    const hostKey = hostKeyFromFilters(filters);
-    const result = await hostApi.fetchNpuInfoLevels(filters);
+    const requestFilters = hostKey
+        ? { ...(filters || {}), host: hostKey }
+        : { ...(filters || {}) };
+    if (!hostKey) {
+        delete requestFilters.host;
+    }
+    const result = await hostApi.fetchNpuInfoLevels(requestFilters);
     if (!result || result.success === false) {
         const error = (result && result.error) || 'Failed to load NPU scene catalog.';
-        // Keep a previous live catalog if we already had one; otherwise stay empty.
-        if (catalogSource !== 'live') {
-            useEmptySceneCatalog(error);
-        } else {
-            catalogStatus = { ...catalogStatus, error, at: Date.now() };
+        if (activate) {
+            // Keep a previous live catalog if we already had one; otherwise stay empty.
+            // Do not wipe other hosts already cached for Global.
+            if (catalogSource !== 'live') {
+                useEmptySceneCatalog(error, { clearHostCache: false });
+            } else {
+                catalogStatus = { ...catalogStatus, error, at: Date.now() };
+            }
         }
-        return { ok: false, error, source: catalogSource };
+        return { ok: false, error, source: catalogSource, host: hostKey };
     }
-    catalogHostKey = hostKey;
-    setLiveSceneCatalog(result.data, { loaded: true, error: '', at: Date.now() });
-    return { ok: true, error: '', source: catalogSource, catalog: result.data };
+    const entry = storeHostCatalog(hostKey, result.data, { loaded: true, error: '', at: Date.now() });
+    if (activate) {
+        applyEntryToLive(hostKey, entry);
+    }
+    return {
+        ok: true,
+        error: '',
+        source: catalogSource,
+        host: hostKey,
+        catalog: result.data,
+        entry,
+    };
+}
+
+export async function refreshNpuSceneCatalog(filters = {}) {
+    const hostKey = hostKeyFromFilters(filters);
+    return fetchHostSceneCatalog(hostKey, filters, { activate: true });
 }
 
 /**
@@ -302,21 +404,173 @@ export async function ensureNpuSceneCatalog(filters = {}, { force = false } = {}
         && !catalogStatus.error
         && liveAreas.length > 0
     ) {
-        return { ok: true, source: 'live' };
+        return { ok: true, source: 'live', host: hostKey };
     }
-    if (refreshInFlight && refreshInFlightHostKey === hostKey) {
-        return refreshInFlight;
+    if (!force && cachedHostEntryReady(hostKey)) {
+        applyEntryToLive(hostKey, catalogsByHost.get(hostKey));
+        return { ok: true, source: 'live', host: hostKey };
     }
-    refreshInFlightHostKey = hostKey;
-    refreshInFlight = refreshNpuSceneCatalog(filters)
+    if (refreshInFlightByHost.has(hostKey)) {
+        return refreshInFlightByHost.get(hostKey);
+    }
+    const pending = fetchHostSceneCatalog(hostKey, filters, { activate: true })
         .catch((error) => ({
             ok: false,
             error: error.message || String(error),
             source: catalogSource,
+            host: hostKey,
         }))
         .finally(() => {
-            refreshInFlight = null;
-            refreshInFlightHostKey = null;
+            refreshInFlightByHost.delete(hostKey);
         });
-    return refreshInFlight;
+    refreshInFlightByHost.set(hostKey, pending);
+    return pending;
+}
+
+/**
+ * Ensure Info levels are cached for every configured NPU.
+ * Multi-host fetches fill `catalogsByHost` without requiring each response to
+ * stay as the active editor catalog; primary (first host) is activated last so
+ * floor editors keep a usable single-host view.
+ */
+export async function ensureAllHostsSceneCatalog(hosts = [], { force = false } = {}) {
+    if (catalogSource === 'demo') {
+        return { ok: true, source: 'demo', hosts: [], merged: false };
+    }
+    const list = normalizeHostList(hosts);
+    if (list.length <= 1) {
+        // Single-NPU / blank: same primary fetch as editors (`{}`), no host chrome.
+        const result = await ensureNpuSceneCatalog({}, { force });
+        return {
+            ...result,
+            hosts: list,
+            merged: false,
+        };
+    }
+
+    const results = await Promise.all(list.map(async (host) => {
+        if (!force && cachedHostEntryReady(host)) {
+            return { ok: true, host, cached: true };
+        }
+        if (refreshInFlightByHost.has(host)) {
+            return refreshInFlightByHost.get(host);
+        }
+        // Cache-only: do not rotate the active editor catalog through every NPU.
+        const pending = fetchHostSceneCatalog(host, { host }, { activate: false })
+            .catch((error) => ({
+                ok: false,
+                error: error.message || String(error),
+                host,
+            }))
+            .finally(() => {
+                refreshInFlightByHost.delete(host);
+            });
+        refreshInFlightByHost.set(host, pending);
+        return pending;
+    }));
+
+    const primary = list[0];
+    const firstCached = list.find((host) => {
+        const entry = catalogsByHost.get(host);
+        return entry && Array.isArray(entry.areas) && entry.areas.length > 0;
+    });
+    if (firstCached) {
+        // Prefer primary when it has areas; otherwise activate the first host that answered.
+        const activateHost = (
+            catalogsByHost.get(primary)
+            && catalogsByHost.get(primary).areas
+            && catalogsByHost.get(primary).areas.length
+        ) ? primary : firstCached;
+        applyEntryToLive(activateHost, catalogsByHost.get(activateHost));
+    } else if (catalogSource !== 'live') {
+        const firstError = results.find((result) => result && result.error);
+        useEmptySceneCatalog(
+            (firstError && firstError.error) || 'Failed to load NPU scene catalogs.',
+            { clearHostCache: false }
+        );
+    }
+
+    const ok = results.some((result) => result && result.ok)
+        || list.some((host) => {
+            const entry = catalogsByHost.get(host);
+            return entry && Array.isArray(entry.areas) && entry.areas.length > 0;
+        });
+    const errors = results
+        .filter((result) => result && !result.ok && result.error)
+        .map((result) => `${result.host}: ${result.error}`);
+    return {
+        ok,
+        source: catalogSource,
+        hosts: list,
+        merged: true,
+        error: errors.length ? errors.join('; ') : '',
+        results,
+    };
+}
+
+/**
+ * Areas for the Global floor: one tile per area per host when multi-NPU.
+ * Single-NPU / demo keep the untagged listAreas() shape (no host chrome).
+ */
+export function listGlobalAreas(hosts = []) {
+    const list = normalizeHostList(hosts);
+    if (catalogSource === 'demo' || list.length <= 1) {
+        const host = list[0] || '';
+        return listAreas().map((area) => {
+            const cloned = cloneArea(area);
+            if (list.length > 1 && host) {
+                cloned.host = host;
+            }
+            return cloned;
+        });
+    }
+
+    const areas = [];
+    list.forEach((host) => {
+        const entry = catalogsByHost.get(host);
+        if (!entry || !entry.areas) {
+            return;
+        }
+        entry.areas.forEach((area) => {
+            areas.push({ ...cloneArea(area), host });
+        });
+    });
+    return areas;
+}
+
+/** Scenes for a Global area tile; `host` required when catalogs were merged. */
+export function listGlobalScenesForArea(areaNumber, host = '', hosts = []) {
+    const list = normalizeHostList(hosts);
+    const area = Number(areaNumber);
+    if (!Number.isInteger(area) || area < 0) {
+        return [];
+    }
+    if (catalogSource === 'demo' || list.length <= 1) {
+        return listScenesForArea(area).map((scene) => {
+            const cloned = cloneScene(scene);
+            if (list.length > 1 && (host || list[0])) {
+                cloned.host = host || list[0];
+            }
+            return cloned;
+        });
+    }
+    const hostKey = String(host || '').trim();
+    if (!hostKey) {
+        return [];
+    }
+    const entry = catalogsByHost.get(hostKey);
+    if (!entry) {
+        return [];
+    }
+    return entry.scenes
+        .filter((scene) => scene.area === area)
+        .map((scene) => ({ ...cloneScene(scene), host: hostKey }));
+}
+
+export function findGlobalArea(areaNumber, host = '', hosts = []) {
+    const wantHost = String(host || '').trim();
+    return listGlobalAreas(hosts).find((area) => (
+        Number(area.number) === Number(areaNumber)
+        && String(area.host || '') === wantHost
+    )) || null;
 }
