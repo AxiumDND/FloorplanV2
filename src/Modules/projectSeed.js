@@ -86,7 +86,8 @@
                 { id: 6, floor: 1, x: 14, y: 76, name: 'Living wall wash', module: '001', channel: '006', deviceId: '12', icon: 'wall-wash' },
                 // Hall lights stacked left of the HALL scene box.
                 { id: 7, floor: 1, x: 50, y: 50, name: 'Hall downlights', module: '001', channel: '007', deviceId: '12', icon: 'downlight' },
-                { id: 8, floor: 1, x: 51, y: 64, name: 'Hall pendant', module: '001', channel: '008', deviceId: '12', icon: 'pendant' },
+                // Slightly above Hall plate so the plate can sit clear of the bottom wall.
+                { id: 8, floor: 1, x: 51, y: 59, name: 'Hall pendant', module: '001', channel: '008', deviceId: '12', icon: 'pendant' },
                 { id: 9, floor: 1, x: 75, y: 14, name: 'Utility downlight', module: '001', channel: '009', deviceId: '12', icon: 'downlight' },
                 { id: 10, floor: 1, x: 84, y: 24, name: 'Utility task light', module: '001', channel: '010', deviceId: '12', icon: 'lamp' },
                 // First floor — Master lights left of MASTER stack; TW/coffer stacked to its right.
@@ -123,15 +124,15 @@
                 { id: 2, floor: 2, x: 88, y: 76, name: 'Ground floor', target: '1' },
             ],
             plates: [
-                // Plates sit just inside the room beside the wall (not centred in wall thickness).
-                // Kitchen: inset from left exterior wall, above kitchen–living partition.
-                { id: 1, floor: 1, x: 17, y: 36, name: 'Kitchen plate', address: '012', deviceId: '2', area: '1', layout: '2' },
-                // Hall: hall-side of living doorway wall (area 4); below Hall pendant.
-                { id: 2, floor: 1, x: 50, y: 72, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
-                // Master: inside bedroom, left of doorway wall to landing.
-                { id: 3, floor: 2, x: 39, y: 38, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '7' },
-                // Landing: landing-side of Bedroom 3 doorway wall.
-                { id: 4, floor: 2, x: 49, y: 66, name: 'Landing plate', address: '013', deviceId: '2', area: '10', layout: '10' },
+                // Plates must not intersect dark wall strokes — sit fully on room floor beside the wall.
+                // Kitchen: further inset from left exterior wall.
+                { id: 1, floor: 1, x: 20, y: 35, name: 'Kitchen plate', address: '012', deviceId: '2', area: '1', layout: '2' },
+                // Hall: by living doorway, raised clear of entrance bottom wall (pendant nudged up).
+                { id: 2, floor: 1, x: 50, y: 66, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
+                // Master: further left of doorway wall into bedroom.
+                { id: 3, floor: 2, x: 36, y: 38, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '7' },
+                // Landing: further into landing from Bedroom 3 doorway wall.
+                { id: 4, floor: 2, x: 52, y: 63, name: 'Landing plate', address: '013', deviceId: '2', area: '10', layout: '10' },
             ],
         };
     }
