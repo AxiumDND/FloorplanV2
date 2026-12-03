@@ -1,12 +1,11 @@
-## Mode Floorplan 1.32.4
+## Mode Floorplan 1.32.5
 
-- **Light edit Address filter**: Address/module picker lists only lighting modules with outputs; sensors and wall plates are excluded even in the same address space (#103 / FLO-118).
-- **Floor page live refresh**: switching a floor tab (or page jump) re-queries light levels (+ colour/TW) and scene active state for that floor so feedback matches the live NPU (#104 / FLO-119).
+- **Global all-NPU scenes**: Global gathers Area/Scene Info from every configured NPU, merges same-named areas and scenes into one tile, recalls on every matching host, and hold-to-edit saves combined channel levels to all matches (#106 / FLO-121). Single-NPU behaviour unchanged.
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.32.4.exe`
-- Linux: `Mode-Floorplan-1.32.4.AppImage`, `Mode-Floorplan-1.32.4.deb`
-- Android (sideload debug, separate prerelease): `Mode-Floorplan-1.32.4-debug.apk`
+- Windows: `Mode-Floorplan-Setup-1.32.5.exe`
+- Linux: `Mode-Floorplan-1.32.5.AppImage`, `Mode-Floorplan-1.32.5.deb`
+- Android (sideload debug, separate prerelease): `Mode-Floorplan-1.32.5-debug.apk`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
