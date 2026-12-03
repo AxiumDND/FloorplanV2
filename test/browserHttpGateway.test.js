@@ -93,3 +93,68 @@ test('browser HTTP gateway rejects TCP with a clear message', async () => {
     assert.equal(result.ok, false);
     assert.match(result.status.message, /TCP is not available/i);
 });
+
+test('browser HTTP gateway serializes rapid sendCommand posts', async () => {
+    const { createBrowserHttpGateway } = await loadGatewayModule();
+    const requests = [];
+    const server = http.createServer((req, res) => {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+            setTimeout(() => {
+                requests.push(body);
+                let out = '';
+                for (const command of body.match(/[$?][^;]*;/g) || []) {
+                    const parts = command.slice(1, -1).split(',');
+                    const id = parts[0].toUpperCase();
+                    if (id === 'USER') {
+                        out += `!OK,USER,${parts[1]},***;\r\n!USERERR,${parts[1]},0;\r\n`;
+                    } else if (id === 'OK') {
+                        out += '!OK;\r\n';
+                    } else {
+                        out += `!OK,${id};\r\n`;
+                    }
+                }
+                res.end(out || '!OK;\r\n');
+            }, 40);
+        });
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+
+    try {
+        let last = null;
+        const gateway = createBrowserHttpGateway({
+            onStatus: (status) => {
+                last = status;
+            },
+        });
+        gateway.connect({
+            type: 'http',
+            host: '127.0.0.1',
+            username: 'test',
+            password: 'test',
+            httpPort: port,
+        });
+        for (let i = 0; i < 50 && !(last && last.state === 'connected'); i++) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.equal(last && last.state, 'connected');
+
+        gateway.sendCommand('$BTNSTATE,10,2,1,1;');
+        gateway.sendCommand('$BTNSTATE,10,2,1,5;');
+        gateway.sendCommand('$BTNSTATE,10,2,1,0;');
+
+        for (let i = 0; i < 100 && requests.length < 4; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.equal(requests.length, 4);
+        assert.match(requests[1], /\$BTNSTATE,10,2,1,1;/);
+        assert.match(requests[2], /\$BTNSTATE,10,2,1,5;/);
+        assert.match(requests[3], /\$BTNSTATE,10,2,1,0;/);
+        gateway.disconnect();
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+        server.closeAllConnections?.();
+    }
+});

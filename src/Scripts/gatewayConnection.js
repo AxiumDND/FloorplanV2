@@ -74,6 +74,9 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
     let generation = 0;
     let status = { state: 'disconnected', type: 'http', host: '', user: '', message: '' };
     let statusWaiter = null;
+    // Serialize HTTP POSTs so multi-step mimics (e.g. $BTNSTATE press → hold → release)
+    // cannot race; TCP already preserves write order on one socket.
+    let httpQueue = Promise.resolve();
 
     function emitTraffic(direction, text) {
         onTraffic({
@@ -127,6 +130,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
 
     function teardown() {
         generation += 1;
+        httpQueue = Promise.resolve();
         clearTimers();
         if (socket) {
             socket.removeAllListeners();
@@ -243,26 +247,33 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
 
     function sendHttp(command) {
         const current = generation;
-        httpSend(command)
-            .then(({ user, messages }) => {
-                if (current !== generation) {
-                    return;
-                }
-                if (status.state !== 'connected') {
-                    setStatus('connected', { user });
-                }
-                messages.forEach((message) => onMessage(message));
-            })
-            .catch((error) => {
-                if (current !== generation) {
-                    return;
-                }
-                if (error.loginFailed) {
-                    setStatus('login-failed', { message: error.message });
-                } else {
-                    setStatus('error', { message: error.message });
-                }
-            });
+        const run = () => {
+            if (current !== generation) {
+                return Promise.resolve();
+            }
+            return httpSend(command)
+                .then(({ user, messages }) => {
+                    if (current !== generation) {
+                        return;
+                    }
+                    if (status.state !== 'connected') {
+                        setStatus('connected', { user });
+                    }
+                    messages.forEach((message) => onMessage(message));
+                })
+                .catch((error) => {
+                    if (current !== generation) {
+                        return;
+                    }
+                    if (error.loginFailed) {
+                        setStatus('login-failed', { message: error.message });
+                    } else {
+                        setStatus('error', { message: error.message });
+                    }
+                });
+        };
+        // Keep the chain alive after failures so later presses still enqueue.
+        httpQueue = httpQueue.then(run, run);
         return true;
     }
 
