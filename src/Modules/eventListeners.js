@@ -2,7 +2,7 @@ import { addLightToCurrentFloor, cancelLightManualModal } from './lightManagemen
 import { addSceneButtonToCurrentFloor } from './sceneManagement.js';
 import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagement.js';
 import { addPlateToCurrentFloor, closePlatePopup } from './plateManagement.js';
-import { showConnectionStatus } from './connectionStatus.js';
+import { showConnectionStatus, syncConnectionIndicatorsFromHosts } from './connectionStatus.js';
 import { populateSettingsForm, readHostRows, addHostRow } from './settingsManagement.js';
 import { applySessionView, refreshLiveNpuCatalogs } from './sessionView.js';
 import { resetDemoSceneLevels } from './sceneManagement.js';
@@ -160,6 +160,7 @@ export function addEventListeners() {
         }
         passwordInput.value = '';
         populateSettingsForm(result.data);
+        syncConnectionIndicatorsFromHosts();
         setConnectionModalOpen(false);
     });
 
