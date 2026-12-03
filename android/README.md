@@ -37,7 +37,16 @@ Other scripts:
 - Immersive fullscreen (hide system bars); **Settings → Close app** exits
 - Cleartext HTTP allowed for LAN NPUs
 
-Electron desktop packaging is unchanged.
+## App icon
+
+Launcher / adaptive icons use **Plan Grid + Light** (charcoal background, white M-shaped floorplan outline with hall on top / bays downward, warm yellow on-dot). Sources:
+
+- Vector master: `assets/app-icon.svg`
+- Regenerator: `python3 scripts/generate-app-icons.py` (writes `assets/icon.png`, `assets/icon.ico`, and `mipmap-*`)
+
+Adaptive layers: `ic_launcher_background` (`#1A1A1C`) + `mipmap/ic_launcher_foreground`.
+
+Electron desktop packaging uses the same mark via `assets/icon.ico` / `assets/icon.png`.
 
 ## Publish to public Releases (prerelease only)
 

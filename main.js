@@ -113,8 +113,22 @@ function hideNativeMenuBar() {
     Menu.setApplicationMenu(null);
 }
 
+function appIconPath() {
+    // Packaged builds embed the electron-builder icon; unpackaged / Linux also
+    // need an explicit BrowserWindow icon for the taskbar / window chrome.
+    const ico = path.join(__dirname, 'assets', 'icon.ico');
+    const png = path.join(__dirname, 'assets', 'icon.png');
+    if (process.platform === 'win32' && fs.existsSync(ico)) {
+        return ico;
+    }
+    if (fs.existsSync(png)) {
+        return png;
+    }
+    return undefined;
+}
+
 function createWindow() {
-    mainWindow = new BrowserWindow({
+    const windowOptions = {
         width: 1100,
         height: 750,
         title: appWindowTitle(),
@@ -124,7 +138,12 @@ function createWindow() {
             nodeIntegration: false,
             contextIsolation: true,
         },
-    });
+    };
+    const icon = appIconPath();
+    if (icon) {
+        windowOptions.icon = icon;
+    }
+    mainWindow = new BrowserWindow(windowOptions);
 
     mainWindow.loadFile(path.join(__dirname, 'index.html'));
     mainWindow.on('page-title-updated', (event) => {

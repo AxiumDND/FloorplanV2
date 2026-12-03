@@ -7,6 +7,7 @@
     "start": "node ./node_modules/electron/cli.js .",
     "test": "node --test test/*.test.js",
     "dist": "electron-builder",
+    "icons:generate": "python3 ./scripts/generate-app-icons.py",
     "android:prepare": "node ./scripts/prepare-android-web.mjs",
     "android:sync": "npm run android:prepare && npx cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
@@ -62,6 +63,7 @@
     ],
     "win": {
       "target": "nsis",
+      "icon": "assets/icon.ico",
       "artifactName": "Mode-Floorplan-Setup-${version}.${ext}"
     },
     "nsis": {
@@ -73,6 +75,7 @@
         "AppImage",
         "deb"
       ],
+      "icon": "assets/icon.png",
       "category": "Utility",
       "maintainer": "AxiumDND <noreply@github.com>",
       "artifactName": "Mode-Floorplan-${version}.${ext}",
