@@ -1,4 +1,11 @@
-import { loadLightData } from './settingsManagement.js';
+import {
+    catalogFiltersForObjectHost,
+    defaultHostForNewPlanObject,
+    loadLightData,
+    readObjectHostPicker,
+    sendOptionsForObjectHost,
+    syncObjectHostPicker,
+} from './settingsManagement.js';
 import { getCurrentFloor, getFloorStage, isGlobalFloorActive } from './floorManagement.js';
 import { openEditor, closeEditor, setLightManualModalOpen } from './panelControls.js';
 import {
@@ -54,6 +61,7 @@ import {
     listCachedModules,
     refreshNpuCircuitCatalog,
     getCachedCatalog,
+    getNamesCatalogHostKey,
     moduleSelectValue,
     parseModuleSelectValue,
     useDemoNamesCatalog,
@@ -101,20 +109,36 @@ function resolveChannelOptions(deviceId, moduleAddr) {
     return channelOptionsForDevice(deviceId);
 }
 
-async function ensureNpuNamesCatalog() {
+async function ensureNpuNamesCatalog(filters = {}) {
     if (isDemoMode()) {
         useDemoNamesCatalog();
         return { ok: true, catalog: getCachedCatalog(), skipped: 'demo' };
     }
-    if (namesRefreshInFlight) {
+    const hostKey = filters && filters.host != null ? String(filters.host).trim() : '';
+    const cache = getCachedCatalog();
+    const cacheReady = cache
+        && Array.isArray(cache.circuits)
+        && cache.circuits.length > 0
+        && getNamesCatalogHostKey() === hostKey;
+    if (cacheReady && !namesRefreshInFlight) {
+        return { ok: true, catalog: cache };
+    }
+    if (namesRefreshInFlight && getNamesCatalogHostKey() === hostKey) {
         return namesRefreshInFlight;
     }
-    namesRefreshInFlight = refreshNpuCircuitCatalog()
+    namesRefreshInFlight = refreshNpuCircuitCatalog(filters)
         .catch((error) => ({ ok: false, error: error.message || String(error) }))
         .finally(() => {
             namesRefreshInFlight = null;
         });
     return namesRefreshInFlight;
+}
+
+function sendLightCommand(light, command) {
+    if (!command) {
+        return;
+    }
+    hostApi.sendCommand(command, sendOptionsForObjectHost(light && light.dataset && light.dataset.host));
 }
 
 /** After Open/New chrome update — same race as scene catalog (connect while still demo). */
@@ -168,6 +192,7 @@ export async function addLightToCurrentFloor() {
         deviceId: '0',
         icon: 'general',
         circuit: 'dim',
+        host: defaultHostForNewPlanObject(),
         isOn: false,
     });
 
@@ -290,6 +315,7 @@ export function bindLightEditor() {
         editingLight.dataset.module = address || '0';
         editingLight.dataset.deviceId = deviceId || '0';
         editingLight.dataset.channel = channel;
+        editingLight.dataset.host = readObjectHostPicker('edit-light-host', editingLight.dataset.host || '');
         const circuitSelect = document.getElementById('edit-light-circuit');
         editingLight.dataset.circuit = normalizeCircuit(circuitSelect.value);
         if (circuitSelect.dataset.userSet === 'true') {
@@ -529,10 +555,7 @@ function applyLightAppearance(light) {
 function sendLightLevel(light, level) {
     // Demo keeps the control UI fake-local; main also blocks sendCommand while demo.
     if (!isDemoMode()) {
-        const command = fadeCommand(light.dataset, level);
-        if (command) {
-            hostApi.sendCommand(command);
-        }
+        sendLightCommand(light, fadeCommand(light.dataset, level));
     }
     setLightLevel(light, level);
 }
@@ -541,44 +564,28 @@ function queryLightLevel(light) {
     if (isDemoMode()) {
         return;
     }
-    const level = levelQuery(light.dataset);
-    if (level) {
-        hostApi.sendCommand(level);
-    }
+    sendLightCommand(light, levelQuery(light.dataset));
     // Colour / TW second sides share the same channel address as brightness.
     if (hasColourChannelPair(light.dataset)) {
-        const colour = colourQuery(light.dataset);
-        if (colour) {
-            hostApi.sendCommand(colour);
-        }
+        sendLightCommand(light, colourQuery(light.dataset));
         return;
     }
     if (hasTwChannelPair(light.dataset)) {
-        const tw = twColourQuery(light.dataset);
-        if (tw) {
-            hostApi.sendCommand(tw);
-        }
+        sendLightCommand(light, twColourQuery(light.dataset));
         return;
     }
     // Dim / unknown: ?CHAN/?DMX status discovers colour/TW (docs §7.5.5). Skip DALI (level-only).
     if (commandFamily(light.dataset) === 'DALI') {
         return;
     }
-    const status = statusQuery(light.dataset);
-    if (status) {
-        hostApi.sendCommand(status);
-    }
+    sendLightCommand(light, statusQuery(light.dataset));
 }
 
 function sendLightColour(light, colour) {
     const next = formatWrgb(light.dataset.circuit, colour);
     // Demo keeps the colour wheel fake-local; main also blocks sendCommand while demo.
     if (!isDemoMode()) {
-        const command = colourFadeCommand({ ...light.dataset, colour: next }, next);
-        if (!command) {
-            return;
-        }
-        hostApi.sendCommand(command);
+        sendLightCommand(light, colourFadeCommand({ ...light.dataset, colour: next }, next));
     }
     setLightColour(light, next);
     // Colour changes are visible only when the zone has level; restore or full-on.
@@ -590,11 +597,7 @@ function sendLightColour(light, colour) {
 function sendLightTwColour(light, kelvin) {
     const next = formatTwCommandValue(kelvin);
     if (!isDemoMode()) {
-        const command = twColourFadeCommand(light.dataset, next);
-        if (!command) {
-            return;
-        }
-        hostApi.sendCommand(command);
+        sendLightCommand(light, twColourFadeCommand(light.dataset, next));
     }
     setLightTwColour(light, next);
     if (!(Number(light.dataset.level) > 0)) {
@@ -784,6 +787,7 @@ function createLightElement(light) {
     lightElement.dataset.deviceId = light.deviceId;
     lightElement.dataset.icon = normalizeLightIcon(light.icon || guessIconFromName(light.name));
     lightElement.dataset.circuit = normalizeCircuit(light.circuit);
+    lightElement.dataset.host = light.host || '';
     if (isTwCircuit(lightElement.dataset.circuit)) {
         lightElement.dataset.twColour = defaultTwColour(light.twColour || light.colour);
     } else if (isColourCircuit(lightElement.dataset.circuit)) {
@@ -964,6 +968,7 @@ function openLightEditor(light) {
     selectedIcon = normalizeLightIcon(light.dataset.icon || guessIconFromName(light.dataset.name));
     ensureIconPicker();
     syncIconPickerSelection();
+    syncObjectHostPicker('edit-light-host-field', 'edit-light-host', light.dataset.host || '');
 
     const moduleAddr = formatAddress(light.dataset.module) || '';
     const deviceId = String(light.dataset.deviceId || '').trim();
@@ -989,8 +994,9 @@ function openLightEditor(light) {
 
     openEditor('lighteditmenu');
     document.getElementById('edit-light-name').focus();
+    const catalogFilters = catalogFiltersForObjectHost(light.dataset.host || '');
     // Refresh names in the background; re-sync module + channel lists when the catalog arrives.
-    ensureNpuNamesCatalog().then((result) => {
+    ensureNpuNamesCatalog(catalogFilters).then((result) => {
         if (!editingLight || editingLight !== light || !result || !result.ok) {
             return;
         }
@@ -1019,7 +1025,7 @@ function openLightEditor(light) {
         syncCircuitInferenceHint();
     });
     if (!isDemoMode()) {
-        ensureNpuSceneCatalog().then((result) => {
+        ensureNpuSceneCatalog(catalogFilters).then((result) => {
             if (!editingLight || editingLight !== light || !result || !result.ok) {
                 return;
             }
@@ -1632,6 +1638,7 @@ function lightRecord(light) {
         deviceId: light.dataset.deviceId,
         icon: normalizeLightIcon(light.dataset.icon),
         circuit: normalizeCircuit(light.dataset.circuit),
+        host: light.dataset.host || '',
     };
 }
 

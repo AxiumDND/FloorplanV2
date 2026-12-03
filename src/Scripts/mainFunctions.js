@@ -402,11 +402,12 @@ async function testConnection(ip, username, password, connectionType, options = 
     }
 }
 
-function sendCommand(command) {
+function sendCommand(command, options = {}) {
     if (!allowLiveNpu()) {
         return false;
     }
-    return connection.send(command);
+    const host = options && options.host != null ? String(options.host).trim() : '';
+    return connection.send(command, host ? { host } : {});
 }
 
 function getConnectionStatus() {
@@ -467,13 +468,27 @@ function logInfoTraffic(direction, text) {
     onNpuTraffic(stored);
 }
 
+function infoSettingsWithHostOverride(settings, filters = {}) {
+    const override = filters && filters.host != null ? String(filters.host).trim() : '';
+    if (!override) {
+        return { settings, catalogFilters: filters || {} };
+    }
+    const catalogFilters = { ...(filters || {}) };
+    delete catalogFilters.host;
+    return {
+        settings: { ...settings, host: override },
+        catalogFilters,
+    };
+}
+
 // Vol 3 Info web service: GET /info?what=names (same host as gateway; always HTTP).
 async function fetchNpuInfoNames(filters = {}) {
-    const settings = await getInfoConnectionSettings();
+    const base = await getInfoConnectionSettings();
+    const { settings, catalogFilters } = infoSettingsWithHostOverride(base, filters || {});
     const { fetchAndParseNames } = require('./npuInfoService');
-    logInfoTraffic('tx', `GET /info?what=names (Content-Type: application/csv)`);
+    logInfoTraffic('tx', `GET /info?what=names host=${settings.host} (Content-Type: application/csv)`);
     try {
-        const catalog = await fetchAndParseNames(settings, filters || {});
+        const catalog = await fetchAndParseNames(settings, catalogFilters);
         const areas = (catalog && catalog.areas && catalog.areas.length) || 0;
         const circuits = (catalog && catalog.circuits && catalog.circuits.length) || 0;
         logInfoTraffic('rx', `Info names OK — ${areas} areas, ${circuits} circuits`);
@@ -486,11 +501,12 @@ async function fetchNpuInfoNames(filters = {}) {
 
 // Vol 3 Info web service: GET /info?what=levels — areas + scenes for plan pickers.
 async function fetchNpuInfoLevels(filters = {}) {
-    const settings = await getInfoConnectionSettings();
+    const base = await getInfoConnectionSettings();
+    const { settings, catalogFilters } = infoSettingsWithHostOverride(base, filters || {});
     const { fetchAndParseLevels } = require('./npuInfoService');
-    logInfoTraffic('tx', `GET /info?what=levels (Content-Type: application/csv)`);
+    logInfoTraffic('tx', `GET /info?what=levels host=${settings.host} (Content-Type: application/csv)`);
     try {
-        const catalog = await fetchAndParseLevels(settings, filters || {});
+        const catalog = await fetchAndParseLevels(settings, catalogFilters);
         const areas = (catalog && catalog.areas && catalog.areas.length) || 0;
         const scenes = (catalog && catalog.scenes && catalog.scenes.length) || 0;
         logInfoTraffic('rx', `Info levels OK — ${areas} areas, ${scenes} scenes`);

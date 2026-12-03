@@ -25,7 +25,7 @@ contextBridge.exposeInMainWorld('myAPI', {
     deletePlate: (id) => ipcRenderer.invoke('deletePlate', id),
     copyFloorImage: (floorNumber, sourcePath) => ipcRenderer.invoke('copyFloorImage', floorNumber, sourcePath),
     pathForFile: (file) => webUtils.getPathForFile(file),
-    sendCommand: (command) => ipcRenderer.invoke('sendCommand', command),
+    sendCommand: (command, options) => ipcRenderer.invoke('sendCommand', command, options || {}),
     fetchNpuInfoNames: (filters) => ipcRenderer.invoke('fetchNpuInfoNames', filters || {}),
     fetchNpuInfoLevels: (filters) => ipcRenderer.invoke('fetchNpuInfoLevels', filters || {}),
     loadDemo: () => ipcRenderer.invoke('loadDemo'),

@@ -1,4 +1,11 @@
-import { loadSceneButtonData } from './settingsManagement.js';
+import {
+    catalogFiltersForObjectHost,
+    defaultHostForNewPlanObject,
+    loadSceneButtonData,
+    readObjectHostPicker,
+    sendOptionsForObjectHost,
+    syncObjectHostPicker,
+} from './settingsManagement.js';
 import { getCurrentFloor, getFloorStage, isGlobalFloorActive, refreshGlobalFloor } from './floorManagement.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import {
@@ -122,6 +129,7 @@ export async function addSceneButtonToCurrentFloor() {
         scene: '0',
         area: '0',
         groupByArea: true,
+        host: defaultHostForNewPlanObject(),
     });
     element.classList.toggle('locked', false);
     stage.appendChild(element);
@@ -175,6 +183,7 @@ export function bindSceneEditor() {
         editingButton.dataset.name = fieldValue('edit-scene-name', 'New Scene');
         editingButton.dataset.area = area;
         editingButton.dataset.scene = scene || '0';
+        editingButton.dataset.host = readObjectHostPicker('edit-scene-host', editingButton.dataset.host || '');
         editingButton.dataset.groupByArea = document.getElementById('edit-scene-group-by-area').checked
             ? 'true'
             : 'false';
@@ -208,21 +217,38 @@ function isDemoMode() {
     return document.body?.dataset?.demoMode === 'true';
 }
 
+function sendSceneCommand(button, command) {
+    if (!command) {
+        return;
+    }
+    hostApi.sendCommand(command, sendOptionsForObjectHost(button && button.dataset && button.dataset.host));
+}
+
 function resyncSceneButtons() {
     if (isDemoMode()) {
         return;
     }
-    const queries = [];
+    // Group by bound host so multi-NPU projects seed each NPU separately.
+    const byHost = new Map();
     document.querySelectorAll('.scene-button').forEach((button) => {
         const command = stateQuery(button.dataset);
-        if (command) {
-            queries.push(command);
+        if (!command) {
+            return;
         }
+        const options = sendOptionsForObjectHost(button.dataset.host);
+        const key = options.host || '';
+        if (!byHost.has(key)) {
+            byHost.set(key, []);
+        }
+        byHost.get(key).push(command);
     });
-    if (queries.length) {
-        // Prefer one HTTP POST (or one TCP write on legacy control) to seed active highlights.
-        hostApi.sendCommand(queries.join(''));
-    }
+    byHost.forEach((queries, host) => {
+        if (!queries.length) {
+            return;
+        }
+        // Prefer one HTTP POST (or one TCP write on legacy control) per host.
+        hostApi.sendCommand(queries.join(''), host ? { host } : {});
+    });
 }
 
 /**
@@ -338,10 +364,7 @@ function querySceneState(button) {
     if (isDemoMode()) {
         return;
     }
-    const command = stateQuery(button.dataset);
-    if (command) {
-        hostApi.sendCommand(command);
-    }
+    sendSceneCommand(button, stateQuery(button.dataset));
 }
 
 function activateScene(button) {
@@ -363,10 +386,7 @@ function activateScene(button) {
         }
         return;
     }
-    const command = activateCommand(button.dataset);
-    if (command) {
-        hostApi.sendCommand(command);
-    }
+    sendSceneCommand(button, activateCommand(button.dataset));
 }
 
 function sendSceneMasterLevel(button, level) {
@@ -396,10 +416,7 @@ function sendSceneMasterLevel(button, level) {
         return;
     }
 
-    const command = masterLevelActivateCommand(button.dataset, next);
-    if (command) {
-        hostApi.sendCommand(command);
-    }
+    sendSceneCommand(button, masterLevelActivateCommand(button.dataset, next));
 }
 
 function syncSceneMasterSlider(button) {
@@ -596,6 +613,7 @@ function createSceneElement(button) {
     element.dataset.scene = button.scene;
     element.dataset.area = String(button.area || '0');
     element.dataset.groupByArea = button.groupByArea === false ? 'false' : 'true';
+    element.dataset.host = button.host || '';
     element.dataset.level = '0';
 
     const label = document.createElement('span');
@@ -809,11 +827,11 @@ async function loadSceneDefinition(button) {
     }
 
     const setWait = collectGatewayMessages(isSceneSetComplete);
-    hostApi.sendCommand(setQuery);
+    sendSceneCommand(button, setQuery);
     const setMessages = await setWait;
 
     const namesWait = collectGatewayMessages(isSceneSetNamesComplete);
-    hostApi.sendCommand(namesQuery);
+    sendSceneCommand(button, namesQuery);
     let nameMessages = [];
     try {
         nameMessages = await namesWait;
@@ -1182,7 +1200,7 @@ async function saveSceneLevelsFromPopup() {
             const text = String(message || '');
             return /^!SCNSETACK,/i.test(text);
         }));
-        hostApi.sendCommand(command);
+        sendSceneCommand(button, command);
         const replies = await ackWait;
         const ack = replies.map((message) => String(message)).find((message) => /^!SCNSETACK,/i.test(message));
         const parts = ack.replace(/;$/, '').split(',');
@@ -1339,6 +1357,7 @@ function openSceneEditor(button) {
     document.getElementById('edit-scene-name').value = button.dataset.name || '';
     document.getElementById('edit-scene-group-by-area').checked = button.dataset.groupByArea !== 'false';
     document.getElementById('edit-scene-error').textContent = '';
+    syncObjectHostPicker('edit-scene-host-field', 'edit-scene-host', button.dataset.host || '');
     document.getElementById('edit-scene-name').focus();
 
     if (isDemoMode()) {
@@ -1352,23 +1371,38 @@ function openSceneEditor(button) {
     // Do not flash “No areas from NPU yet…” while the catalog is still missing.
     // Offline / empty host fails fast — then manual area/scene fields unlock setup.
     setSceneCatalogLoadingUi(true);
-    refreshSceneCatalogForProject().then((result) => {
-        if (!editingButton || editingButton !== button) {
-            return;
-        }
-        setSceneCatalogLoadingUi(false);
-        syncSceneEditorFields(button);
-        if (result && result.ok) {
-            return;
-        }
-        if (getCatalogSource() === 'empty') {
+    const catalogFilters = catalogFiltersForObjectHost(button.dataset.host || '');
+    ensureNpuSceneCatalog(catalogFilters, { force: Boolean(catalogFilters.host) })
+        .then((result) => {
+            if (!editingButton || editingButton !== button) {
+                return result;
+            }
+            invalidateAreaOptions();
+            setSceneCatalogLoadingUi(false);
+            syncSceneEditorFields(button);
+            if (result && result.ok) {
+                return result;
+            }
+            if (getCatalogSource() === 'empty') {
+                const err = document.getElementById('edit-scene-error');
+                if (err) {
+                    err.textContent = (result && result.error)
+                        || 'NPU catalog unavailable — enter area and scene numbers manually, or use Connection… later.';
+                }
+            }
+            return result;
+        })
+        .catch((error) => {
+            if (!editingButton || editingButton !== button) {
+                return;
+            }
+            setSceneCatalogLoadingUi(false);
+            syncSceneEditorFields(button);
             const err = document.getElementById('edit-scene-error');
             if (err) {
-                err.textContent = (result && result.error)
-                    || 'NPU catalog unavailable — enter area and scene numbers manually, or use Connection… later.';
+                err.textContent = error.message || String(error);
             }
-        }
-    });
+        });
 }
 
 function syncSceneEditorFields(button) {
@@ -1519,6 +1553,7 @@ function sceneRecord(button) {
         scene: button.dataset.scene,
         area: button.dataset.area || '0',
         groupByArea: button.dataset.groupByArea !== 'false',
+        host: button.dataset.host || '',
     };
 }
 

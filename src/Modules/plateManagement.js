@@ -1,4 +1,11 @@
-import { loadPlateData } from './settingsManagement.js';
+import {
+    catalogFiltersForObjectHost,
+    defaultHostForNewPlanObject,
+    loadPlateData,
+    readObjectHostPicker,
+    sendOptionsForObjectHost,
+    syncObjectHostPicker,
+} from './settingsManagement.js';
 import { getCurrentFloor, getFloorStage } from './floorManagement.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import { nextFreePlanPosition } from './planPlacement.js';
@@ -140,6 +147,7 @@ export async function addPlateToCurrentFloor() {
         deviceId: '2',
         area: '0',
         layout: '5',
+        host: defaultHostForNewPlanObject(),
     });
     element.classList.toggle('locked', false);
     stage.appendChild(element);
@@ -230,6 +238,7 @@ export function bindPlateEditor() {
         editingPlate.dataset.deviceId = String(Number(deviceId));
         editingPlate.dataset.area = area;
         editingPlate.dataset.layout = layout;
+        editingPlate.dataset.host = readObjectHostPicker('edit-plate-host', editingPlate.dataset.host || '');
         refreshPlateDisplay(editingPlate);
         clearFacesForPlate(editingPlate.dataset);
 
@@ -273,21 +282,28 @@ function resyncPlateFaces() {
     if (isDemoMode()) {
         return;
     }
-    const queries = [];
+    const byHost = new Map();
     document.querySelectorAll('.wall-plate').forEach((plate) => {
         // BTNTEXT + BTNCOLR via ?BTN; BTNSTYLE kept as name fallback only.
         const status = statusQuery(plate.dataset);
         const style = styleQuery(plate.dataset);
-        if (status) {
-            queries.push(status);
+        const parts = [status, style].filter(Boolean);
+        if (!parts.length) {
+            return;
         }
-        if (style) {
-            queries.push(style);
+        const options = sendOptionsForObjectHost(plate.dataset.host);
+        const key = options.host || '';
+        if (!byHost.has(key)) {
+            byHost.set(key, []);
         }
+        byHost.get(key).push(...parts);
     });
-    if (queries.length) {
-        hostApi.sendCommand(queries.join(''));
-    }
+    byHost.forEach((queries, host) => {
+        if (!queries.length) {
+            return;
+        }
+        hostApi.sendCommand(queries.join(''), host ? { host } : {});
+    });
 }
 
 function applyPlateReport(report) {
@@ -326,7 +342,7 @@ function queryPlateFaces(plate) {
     const style = styleQuery(plate.dataset);
     const command = [status, colour, text, style].filter(Boolean).join('');
     if (command) {
-        hostApi.sendCommand(command);
+        hostApi.sendCommand(command, sendOptionsForObjectHost(plate.dataset.host));
     }
 }
 
@@ -495,6 +511,7 @@ function createPlateElement(plate) {
     element.dataset.deviceId = String(plate.deviceId || '2');
     element.dataset.area = String(plate.area || '0');
     element.dataset.layout = normalizePlateLayout(plate.layout);
+    element.dataset.host = plate.host || '';
     element.style.left = plate.left;
     element.style.top = plate.top;
 
@@ -654,6 +671,7 @@ function openPlateEditor(plate) {
         || '';
     document.getElementById('edit-plate-device-id').value = String(plate.dataset.deviceId || '2');
     document.getElementById('edit-plate-layout').value = normalizePlateLayout(plate.dataset.layout);
+    syncObjectHostPicker('edit-plate-host-field', 'edit-plate-host', plate.dataset.host || '');
 
     ensureLayoutOptions();
     ensureDeviceOptions();
@@ -664,9 +682,10 @@ function openPlateEditor(plate) {
     openEditor('plateeditmenu');
     document.getElementById('edit-plate-name').focus();
 
+    const catalogFilters = catalogFiltersForObjectHost(plate.dataset.host || '');
     Promise.all([
-        ensureNpuSceneCatalog().catch(() => null),
-        ensureNamesCatalog().catch(() => null),
+        ensureNpuSceneCatalog(catalogFilters, { force: Boolean(catalogFilters.host) }).catch(() => null),
+        ensureNamesCatalog(catalogFilters).catch(() => null),
     ]).then(() => {
         if (!editingPlate || editingPlate !== plate) {
             return;
@@ -685,13 +704,13 @@ function closePlateEditor() {
     closeEditor('plateeditmenu');
 }
 
-async function ensureNamesCatalog() {
+async function ensureNamesCatalog(filters = {}) {
     if (isDemoMode()) {
         useDemoNamesCatalog();
         useDemoSceneCatalog();
         return { ok: true, catalog: getCachedCatalog(), skipped: 'demo' };
     }
-    return refreshNpuCircuitCatalog();
+    return refreshNpuCircuitCatalog(filters);
 }
 
 function ensurePlatePopup() {
@@ -978,7 +997,7 @@ function clearActiveButtonPress() {
     }
 
     if (!demo) {
-        sendPlateCommands(releaseCommands(plate.dataset, btn, { held: held === true }));
+        sendPlateCommands(releaseCommands(plate.dataset, btn, { held: held === true }), plate);
         setActivePlateCallout(null);
         return;
     }
@@ -1050,22 +1069,23 @@ function ensureDemoSceneListener() {
     demoSceneListenerBound = true;
 }
 
-function sendPlateCommand(command) {
+function sendPlateCommand(command, plate = popupPlate || editingPlate) {
     if (!command) {
         return false;
     }
-    hostApi.sendCommand(command);
+    const host = plate && plate.dataset ? plate.dataset.host : '';
+    hostApi.sendCommand(command, sendOptionsForObjectHost(host));
     return true;
 }
 
 /** Queue one or more `$BTNSTATE…;` frames (HTTP gateway serializes POSTs). */
-function sendPlateCommands(commands) {
+function sendPlateCommands(commands, plate = popupPlate || editingPlate) {
     if (!commands || !commands.length) {
         return false;
     }
     let sent = false;
     for (const command of commands) {
-        if (sendPlateCommand(command)) {
+        if (sendPlateCommand(command, plate)) {
             sent = true;
         }
     }
@@ -1104,7 +1124,7 @@ function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
 
     // Live: Press-on immediately (Vol 1 short/long sequences start the same way).
     const press = pressOnCommand(plate.dataset, btn);
-    if (!sendPlateCommand(press)) {
+    if (!sendPlateCommand(press, plate)) {
         buttonEl.classList.remove('is-pressed');
         setActivePlateCallout(null);
         setPopupStatus('Plate address is not assigned.', 'error');
@@ -1117,7 +1137,7 @@ function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
             return;
         }
         // Still down past hold threshold → Hold-on before any release events.
-        if (sendPlateCommand(holdOnCommand(plate.dataset, btn))) {
+        if (sendPlateCommand(holdOnCommand(plate.dataset, btn), plate)) {
             activeButtonPress.held = true;
             buttonEl.classList.add('is-held');
             setPopupStatus(`Holding button ${btn}`, 'ok');
@@ -1163,7 +1183,7 @@ function endPlateButtonPress(plate, btn, buttonEl) {
 
     setActivePlateCallout(null);
     // Short: Short-press + Release-off · Held: Hold-off + Release-off (each as own TX).
-    if (sendPlateCommands(releaseCommands(plate.dataset, btn, { held }))) {
+    if (sendPlateCommands(releaseCommands(plate.dataset, btn, { held }), plate)) {
         setPopupStatus(
             held ? `Hold & release · button ${btn}` : `Short press · button ${btn}`,
             'ok'
@@ -1319,6 +1339,7 @@ function plateRecord(plate) {
         deviceId: String(plate.dataset.deviceId || '2'),
         area: String(plate.dataset.area || '0'),
         layout: normalizePlateLayout(plate.dataset.layout),
+        host: plate.dataset.host || '',
     };
 }
 

@@ -45,6 +45,8 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
     let status = { state: 'disconnected', type: 'http', host: '', user: '', message: '' };
     // Same as Electron gatewayConnection: serialize POSTs so $BTNSTATE sequences stay ordered.
     let httpQueue = Promise.resolve();
+    // Per-host queues for non-primary NPU one-shot HTTP (multi-NPU object routing).
+    const altHttpQueues = new Map();
 
     function setStatus(state, extra = {}) {
         status = {
@@ -63,11 +65,11 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
         return `${login}${command}`;
     }
 
-    async function httpExchange(body) {
+    async function httpExchange(body, host = settings.host) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), CONNECT_TIMEOUT_MS);
         const port = settings.httpPort || HTTP_PORT;
-        const url = `http://${settings.host}:${port}${HTTP_PATH}`;
+        const url = `http://${host}:${port}${HTTP_PATH}`;
         try {
             const response = await fetch(url, {
                 method: 'POST',
@@ -90,8 +92,8 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
         }
     }
 
-    async function httpSend(command) {
-        const text = await httpExchange(httpBody(command));
+    async function httpSend(command, host = settings.host) {
+        const text = await httpExchange(httpBody(command), host);
         const messages = splitMessages(text);
         let user = 'Public';
 
@@ -169,6 +171,7 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
     function disconnect() {
         generation += 1;
         httpQueue = Promise.resolve();
+        altHttpQueues.clear();
         settings = null;
         setStatus('disconnected');
     }
@@ -176,6 +179,7 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
     function connect(next) {
         generation += 1;
         httpQueue = Promise.resolve();
+        altHttpQueues.clear();
         settings = {
             type: normalizeConnectionType(next.type),
             host: String(next.host || '').trim(),
@@ -197,12 +201,43 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
         connectHttp();
     }
 
-    function sendCommand(command) {
+    function sendHttpToHost(command, host) {
+        const target = String(host || '').trim();
+        if (!target || !settings) {
+            return false;
+        }
+        const current = generation;
+        const run = () => {
+            if (current !== generation) {
+                return Promise.resolve();
+            }
+            return httpSend(command, target)
+                .then(({ messages }) => {
+                    if (current !== generation) {
+                        return;
+                    }
+                    messages.forEach((message) => onMessage(message));
+                })
+                .catch(() => {
+                    // Keep primary Connection status intact for alt-host failures.
+                });
+        };
+        const previous = altHttpQueues.get(target) || Promise.resolve();
+        altHttpQueues.set(target, previous.then(run, run));
+        return true;
+    }
+
+    function sendCommand(command, options = {}) {
         if (!settings || !settings.host) {
             return false;
         }
         if (status.state === 'login-failed' || status.state === 'error') {
             return false;
+        }
+        const targetHost = String((options && options.host) || '').trim();
+        const primary = String(settings.host || '').trim();
+        if (targetHost && primary && targetHost !== primary) {
+            return sendHttpToHost(String(command || ''), targetHost);
         }
         return sendHttp(String(command || ''));
     }

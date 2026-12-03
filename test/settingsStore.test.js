@@ -4,7 +4,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { createSettingsStore, SECRET_ERROR } = require('../src/Scripts/settingsStore');
+const {
+    createSettingsStore,
+    SECRET_ERROR,
+    normalizeLight,
+    normalizeScene,
+    normalizePlate,
+    shouldShowHostPicker,
+} = require('../src/Scripts/settingsStore');
 const { createElectronSecrets } = require('../src/Scripts/electronSecrets');
 const main = require('../src/Scripts/mainFunctions');
 
@@ -147,10 +154,10 @@ test('migration keeps floors, lights, scene buttons and page buttons and moves t
         globalEnabled: true,
     });
     assert.deepStrictEqual(view.lights, [
-        { id: 1, floor: 1, x: 50, y: 50, name: 'Lamp', module: '001', channel: '002', deviceId: '003', icon: 'general', circuit: 'dim' },
-        { id: 2, floor: 2, x: 12.5, y: 80, name: 'Hall', module: '004', channel: '005', deviceId: '006', icon: 'general', circuit: 'dim' },
+        { id: 1, floor: 1, x: 50, y: 50, name: 'Lamp', module: '001', channel: '002', deviceId: '003', icon: 'general', circuit: 'dim', host: '' },
+        { id: 2, floor: 2, x: 12.5, y: 80, name: 'Hall', module: '004', channel: '005', deviceId: '006', icon: 'general', circuit: 'dim', host: '' },
     ]);
-    assert.deepStrictEqual(view.scenes, [{ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12', area: '0', groupByArea: true }]);
+    assert.deepStrictEqual(view.scenes, [{ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12', area: '0', groupByArea: true, host: '' }]);
     assert.deepStrictEqual(view.pages, [{ id: 1, floor: 1, x: 10.5, y: 90, name: 'Upstairs', target: '2' }]);
     assert.deepStrictEqual(view.connection, {
         type: 'tcp',
@@ -274,7 +281,7 @@ test('floor, light, scene and page changes persist', withDir((dir) => {
     });
     const moved = reloaded.lights.find((light) => light.id === 1);
     assert.deepStrictEqual(moved, {
-        id: 1, floor: 2, x: 10, y: 20, name: 'Moved', module: '9', channel: '8', deviceId: '7', icon: 'general', circuit: 'dim',
+        id: 1, floor: 2, x: 10, y: 20, name: 'Moved', module: '9', channel: '8', deviceId: '7', icon: 'general', circuit: 'dim', host: '',
     });
     assert.ok(reloaded.lights.length > 1);
     assert.ok(reloaded.scenes.some((scene) => scene.id === 1 && scene.name === 'S' && scene.scene === '4'));
@@ -462,4 +469,71 @@ test('legacy single-host connection upgrades to a hosts list on load', withDir((
     assert.equal(view.connection.host, '192.168.1.20');
     assert.deepStrictEqual(view.connection.hosts, ['192.168.1.20']);
     assert.equal(view.connection.username, 'npu');
+}));
+
+test('lights scenes and plates normalize host bindings; legacy missing host inherits primary', withDir((dir) => {
+    const store = createSettingsStore({ dir, secrets: fakeSecrets() });
+    store.load();
+
+    const light = normalizeLight({
+        id: 99,
+        floor: 1,
+        x: 1,
+        y: 2,
+        name: 'Bound',
+        module: '1',
+        channel: '1',
+        deviceId: '12',
+        host: ' 10.9.9.9 ',
+    });
+    assert.equal(light.host, '10.9.9.9');
+
+    const legacyLight = normalizeLight({
+        id: 100,
+        floor: 1,
+        x: 1,
+        y: 2,
+        name: 'Legacy',
+        module: '1',
+        channel: '1',
+        deviceId: '12',
+    });
+    assert.equal(legacyLight.host, '');
+
+    const scene = normalizeScene({
+        id: 7,
+        floor: 1,
+        x: 1,
+        y: 2,
+        name: 'Evening',
+        scene: '42',
+        area: '4',
+        host: '10.2.5.104',
+    });
+    assert.equal(scene.host, '10.2.5.104');
+
+    const plate = normalizePlate({
+        id: 3,
+        floor: 1,
+        x: 1,
+        y: 2,
+        name: 'Hall',
+        address: '010',
+        deviceId: '2',
+        area: '4',
+        layout: '5',
+        host: '10.2.5.105',
+    });
+    assert.equal(plate.host, '10.2.5.105');
+
+    store.saveLight(light);
+    store.saveScene(scene);
+    store.savePlate(plate);
+    const view = store.view();
+    assert.equal(view.lights.find((item) => item.id === 99).host, '10.9.9.9');
+    assert.equal(view.scenes.find((item) => item.id === 7).host, '10.2.5.104');
+    assert.equal(view.plates.find((item) => item.id === 3).host, '10.2.5.105');
+
+    assert.equal(shouldShowHostPicker(['10.0.0.1']), false);
+    assert.equal(shouldShowHostPicker(['10.0.0.1', '10.0.0.2']), true);
 }));

@@ -462,17 +462,25 @@ export function installCapacitorHost() {
             return ok(result);
         },
 
-        sendCommand: async (command) => {
+        sendCommand: async (command, options = {}) => {
             if (!allowLiveNpu()) {
                 return ok(command);
             }
-            gateway.sendCommand(command);
+            gateway.sendCommand(command, options || {});
             return ok(command);
         },
 
         fetchNpuInfoNames: async (filters) => {
             try {
-                const catalog = await fetchAndParseNames(infoConnectionSettings(), filters || {});
+                const raw = filters || {};
+                const override = raw.host != null ? String(raw.host).trim() : '';
+                const catalogFilters = { ...raw };
+                delete catalogFilters.host;
+                const settings = infoConnectionSettings();
+                if (override) {
+                    settings.host = override;
+                }
+                const catalog = await fetchAndParseNames(settings, catalogFilters);
                 return ok(catalog);
             } catch (error) {
                 return fail(error);
@@ -481,7 +489,15 @@ export function installCapacitorHost() {
 
         fetchNpuInfoLevels: async (filters) => {
             try {
-                const catalog = await fetchAndParseLevels(infoConnectionSettings(), filters || {});
+                const raw = filters || {};
+                const override = raw.host != null ? String(raw.host).trim() : '';
+                const catalogFilters = { ...raw };
+                delete catalogFilters.host;
+                const settings = infoConnectionSettings();
+                if (override) {
+                    settings.host = override;
+                }
+                const catalog = await fetchAndParseLevels(settings, catalogFilters);
                 return ok(catalog);
             } catch (error) {
                 return fail(error);

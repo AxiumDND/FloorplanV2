@@ -46,7 +46,10 @@ let liveScenes = [];
 /** Inferred circuit types from Info levels SCN*RGB* / SCN*TW* rows (names have no type codes). */
 let liveCircuitTypes = [];
 let catalogStatus = { loaded: false, error: '', at: 0 };
+/** Host key for the live catalog (`''` = primary / unspecified). */
+let catalogHostKey = '';
 let refreshInFlight = null;
+let refreshInFlightHostKey = null;
 
 function cloneArea(area) {
     return { number: area.number, name: area.name };
@@ -255,11 +258,16 @@ export function findArea(areaNumber) {
  * Expects hostApi.fetchNpuInfoLevels → { success, data|error }.
  * Demo callers should use useDemoSceneCatalog() instead.
  */
+function hostKeyFromFilters(filters = {}) {
+    return filters && filters.host != null ? String(filters.host).trim() : '';
+}
+
 export async function refreshNpuSceneCatalog(filters = {}) {
     if (!hasHostApi()) {
         useEmptySceneCatalog('Info levels API unavailable.');
         return { ok: false, error: catalogStatus.error, source: catalogSource };
     }
+    const hostKey = hostKeyFromFilters(filters);
     const result = await hostApi.fetchNpuInfoLevels(filters);
     if (!result || result.success === false) {
         const error = (result && result.error) || 'Failed to load NPU scene catalog.';
@@ -271,6 +279,7 @@ export async function refreshNpuSceneCatalog(filters = {}) {
         }
         return { ok: false, error, source: catalogSource };
     }
+    catalogHostKey = hostKey;
     setLiveSceneCatalog(result.data, { loaded: true, error: '', at: Date.now() });
     return { ok: true, error: '', source: catalogSource, catalog: result.data };
 }
@@ -283,8 +292,11 @@ export async function ensureNpuSceneCatalog(filters = {}, { force = false } = {}
     if (catalogSource === 'demo') {
         return { ok: true, source: 'demo' };
     }
+    const hostKey = hostKeyFromFilters(filters);
+    const hostChanged = catalogSource === 'live' && catalogHostKey !== hostKey;
     if (
         !force
+        && !hostChanged
         && catalogSource === 'live'
         && catalogStatus.loaded
         && !catalogStatus.error
@@ -292,9 +304,10 @@ export async function ensureNpuSceneCatalog(filters = {}, { force = false } = {}
     ) {
         return { ok: true, source: 'live' };
     }
-    if (refreshInFlight) {
+    if (refreshInFlight && refreshInFlightHostKey === hostKey) {
         return refreshInFlight;
     }
+    refreshInFlightHostKey = hostKey;
     refreshInFlight = refreshNpuSceneCatalog(filters)
         .catch((error) => ({
             ok: false,
@@ -303,6 +316,7 @@ export async function ensureNpuSceneCatalog(filters = {}, { force = false } = {}
         }))
         .finally(() => {
             refreshInFlight = null;
+            refreshInFlightHostKey = null;
         });
     return refreshInFlight;
 }

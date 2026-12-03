@@ -12,7 +12,8 @@ const USER = 'William';
 const PASS = 'Greensleeves';
 
 function listen(server) {
-    return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+    // Bind all interfaces so multi-NPU tests can hit the same listener via 127.0.0.2.
+    return new Promise((resolve) => server.listen(0, '0.0.0.0', () => resolve(server.address().port)));
 }
 
 function tracker() {
@@ -134,6 +135,46 @@ test('HTTP: no username connects as Public without sending $USER', async () => {
     const status = await waitFor('connected');
     assert.strictEqual(status.user, 'Public');
     assert.strictEqual(gateway.requests[0].body, '$OK;');
+    connection.disconnect();
+    gateway.server.close();
+    gateway.server.closeAllConnections?.();
+});
+
+test('HTTP: send with alternate host uses connect-on-demand without flipping primary status', async () => {
+    // 127.0.0.1 and 127.0.0.2 are both loopback, so one listener can stand in for two NPUs.
+    const gateway = await httpGateway();
+    const { connection, waitFor, messages, statuses } = tracker();
+    connection.connect({
+        type: 'http',
+        host: '127.0.0.1',
+        httpPort: gateway.port,
+        username: USER,
+        password: PASS,
+    });
+    await waitFor('connected');
+    const before = connection.getStatus();
+
+    assert.strictEqual(
+        connection.send('?CHANLEVELX,001,001,001;', { host: '127.0.0.2' }),
+        true
+    );
+    for (let i = 0; i < 50 && gateway.requests.length < 2; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(gateway.requests.length >= 2);
+    assert.strictEqual(
+        gateway.requests[gateway.requests.length - 1].body,
+        `$USER,${USER},${PASS};?CHANLEVELX,001,001,001;`
+    );
+    for (let i = 0; i < 50 && !messages.some((message) => message.startsWith('!CHANLEVELX')); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(messages.some((message) => message.startsWith('!CHANLEVELX')));
+    const after = connection.getStatus();
+    assert.strictEqual(after.host, before.host);
+    assert.strictEqual(after.state, 'connected');
+    assert.ok(!statuses.some((status) => status.host === '127.0.0.2' && status.state === 'connected'));
+
     connection.disconnect();
     gateway.server.close();
     gateway.server.closeAllConnections?.();

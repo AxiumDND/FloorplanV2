@@ -68,6 +68,49 @@ test('exportable settings strip machine-bound passwords', () => {
     assert.equal(exported.connection.username, 'admin');
 });
 
+test('pack and unpack round-trips object host bindings', withDir((dir) => {
+    const imagesDir = path.join(dir, 'working');
+    fs.mkdirSync(imagesDir);
+    const projectPath = path.join(dir, `multi-npu${PROJECT_EXTENSION}`);
+    packProject({
+        settings: {
+            version: 1,
+            connection: {
+                type: 'http',
+                host: '10.0.0.1',
+                hosts: ['10.0.0.1', '10.0.0.2'],
+                username: 'admin',
+                password: { encrypted: 'secret' },
+            },
+            floors: { count: 1, names: ['Ground'] },
+            lights: [{
+                id: 1, floor: 1, x: 10, y: 20, name: 'Lamp', module: '001', channel: '001',
+                deviceId: '12', host: '10.0.0.2',
+            }],
+            scenes: [{
+                id: 1, floor: 1, x: 30, y: 40, name: 'Evening', scene: '42', area: '4',
+                host: '10.0.0.2',
+            }],
+            pages: [],
+            plates: [{
+                id: 1, floor: 1, x: 50, y: 60, name: 'Hall', address: '010', deviceId: '2',
+                area: '4', layout: '5', host: '10.0.0.1',
+            }],
+        },
+        imagesDir,
+        destinationPath: projectPath,
+    });
+
+    const dest = path.join(dir, 'opened');
+    fs.mkdirSync(dest);
+    const opened = unpackProject(projectPath, dest);
+    assert.equal(opened.settings.lights[0].host, '10.0.0.2');
+    assert.equal(opened.settings.scenes[0].host, '10.0.0.2');
+    assert.equal(opened.settings.plates[0].host, '10.0.0.1');
+    assert.deepEqual(opened.settings.connection.hosts, ['10.0.0.1', '10.0.0.2']);
+    assert.equal(opened.settings.connection.password, null);
+}));
+
 test('pack and unpack a .modefloorplan project with images', withDir((dir) => {
     const imagesDir = path.join(dir, 'working');
     fs.mkdirSync(imagesDir);
