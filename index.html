@@ -32,7 +32,9 @@
   <!-- Header content -->
   <div id="header-bar" class="header-bar-visible">
     <div id="floor-buttons-container"></div>
-    <span id="connection-indicator" class="connection-indicator state-disconnected" title="Not connected"></span>
+    <div id="connection-indicators" class="connection-indicators" aria-label="NPU connection status">
+      <span class="connection-indicator state-disconnected" data-host="" title="Not connected"></span>
+    </div>
   </div>
 
   <!-- Main body content -->

@@ -549,13 +549,29 @@
 .connection-status-text[data-state="login-failed"],
 .connection-status-text[data-state="error"] { color: var(--settings-danger); }
 
+/* Right-aligned cluster: one dot per configured NPU (single-host stays one). */
+.connection-indicators {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  pointer-events: auto;
+}
+
 .connection-indicator {
   display: inline-block;
   width: 10px;
   height: 10px;
-  margin-left: 12px;
+  margin: 0;
   border-radius: 50%;
   background-color: #888;
+  flex-shrink: 0;
 }
 
 .connection-indicator.state-connected { background-color: #3ccf6e; }
