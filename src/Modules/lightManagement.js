@@ -6,7 +6,7 @@ import {
     sendOptionsForObjectHost,
     syncObjectHostPicker,
 } from './settingsManagement.js';
-import { getCurrentFloor, getFloorStage, isGlobalFloorActive } from './floorManagement.js';
+import { getCurrentFloor, getFloorStage, isGlobalFloorActive, onFloorShown } from './floorManagement.js';
 import { openEditor, closeEditor, setLightManualModalOpen } from './panelControls.js';
 import {
     LIGHT_ICONS,
@@ -386,6 +386,11 @@ export function bindChannelFeedback() {
         applyChannelReport(parseChannelMessage(event.detail));
     });
 
+    // When a floor tab (or page jump) shows a pane, re-query levels for that floor.
+    onFloorShown((floor) => {
+        resyncLightsForFloor(floor);
+    });
+
     let wasConnected = false;
     hostApi.onConnectionStatus((status) => {
         const connected = status.state === 'connected';
@@ -571,25 +576,79 @@ function sendLightLevel(light, level) {
     setLightLevel(light, level);
 }
 
+/** Same query set as hover/edit `queryLightLevel`, for host-batched floor seed. */
+function lightLiveQueries(light) {
+    const parts = [];
+    const level = levelQuery(light.dataset);
+    if (level) {
+        parts.push(level);
+    }
+    // Colour / TW second sides share the same channel address as brightness.
+    if (hasColourChannelPair(light.dataset)) {
+        const colour = colourQuery(light.dataset);
+        if (colour) {
+            parts.push(colour);
+        }
+        return parts;
+    }
+    if (hasTwChannelPair(light.dataset)) {
+        const tw = twColourQuery(light.dataset);
+        if (tw) {
+            parts.push(tw);
+        }
+        return parts;
+    }
+    // Dim / unknown: ?CHAN/?DMX status discovers colour/TW (docs §7.5.5). Skip DALI (level-only).
+    if (commandFamily(light.dataset) === 'DALI') {
+        return parts;
+    }
+    const status = statusQuery(light.dataset);
+    if (status) {
+        parts.push(status);
+    }
+    return parts;
+}
+
 function queryLightLevel(light) {
     if (isDemoMode()) {
         return;
     }
-    sendLightCommand(light, levelQuery(light.dataset));
-    // Colour / TW second sides share the same channel address as brightness.
-    if (hasColourChannelPair(light.dataset)) {
-        sendLightCommand(light, colourQuery(light.dataset));
+    lightLiveQueries(light).forEach((command) => {
+        sendLightCommand(light, command);
+    });
+}
+
+/**
+ * Seed live levels (+ colour/TW or status) for lights on a numbered floor.
+ * Host-batched like scene/plate resync; replies flow through `applyChannelReport`.
+ */
+export function resyncLightsForFloor(floor) {
+    if (isDemoMode()) {
         return;
     }
-    if (hasTwChannelPair(light.dataset)) {
-        sendLightCommand(light, twColourQuery(light.dataset));
+    const floorNum = Number(floor);
+    if (!Number.isInteger(floorNum) || floorNum < 1) {
         return;
     }
-    // Dim / unknown: ?CHAN/?DMX status discovers colour/TW (docs §7.5.5). Skip DALI (level-only).
-    if (commandFamily(light.dataset) === 'DALI') {
-        return;
-    }
-    sendLightCommand(light, statusQuery(light.dataset));
+    const byHost = new Map();
+    document.querySelectorAll(`#floor-pane-${floorNum} .light`).forEach((light) => {
+        const queries = lightLiveQueries(light);
+        if (!queries.length) {
+            return;
+        }
+        const options = sendOptionsForObjectHost(light.dataset.host);
+        const key = options.host || '';
+        if (!byHost.has(key)) {
+            byHost.set(key, []);
+        }
+        byHost.get(key).push(...queries);
+    });
+    byHost.forEach((queries, host) => {
+        if (!queries.length) {
+            return;
+        }
+        hostApi.sendCommand(queries.join(''), host ? { host } : {});
+    });
 }
 
 function sendLightColour(light, colour) {
