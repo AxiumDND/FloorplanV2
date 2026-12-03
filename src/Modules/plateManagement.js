@@ -11,6 +11,7 @@ import {
     listAreas,
     useDemoSceneCatalog,
 } from './npuCatalog.js';
+import { hostApi } from './hostApi.js';
 import {
     getCachedCatalog,
     listCachedPlates,
@@ -259,11 +260,11 @@ export function bindPlateFeedback() {
         applyPlateReport(parsePlateMessage(event.detail));
     });
 
-    window.myAPI.onConnectionStatus((status) => {
+    hostApi.onConnectionStatus((status) => {
         if (!status || status.state !== 'connected' || isDemoMode()) {
             return;
         }
-        window.myAPI.sendCommand(ENABLE_DISPLAY_EVENTS);
+        hostApi.sendCommand(ENABLE_DISPLAY_EVENTS);
         resyncPlateFaces();
     });
 }
@@ -285,7 +286,7 @@ function resyncPlateFaces() {
         }
     });
     if (queries.length) {
-        window.myAPI.sendCommand(queries.join(''));
+        hostApi.sendCommand(queries.join(''));
     }
 }
 
@@ -325,7 +326,7 @@ function queryPlateFaces(plate) {
     const style = styleQuery(plate.dataset);
     const command = [status, colour, text, style].filter(Boolean).join('');
     if (command) {
-        window.myAPI.sendCommand(command);
+        hostApi.sendCommand(command);
     }
 }
 
@@ -1025,7 +1026,7 @@ function sendPlateCommand(command) {
     if (!command) {
         return false;
     }
-    window.myAPI.sendCommand(command);
+    hostApi.sendCommand(command);
     return true;
 }
 
@@ -1277,7 +1278,7 @@ function plateRecord(plate) {
 }
 
 async function persistPlate(plate) {
-    const result = await window.myAPI.savePlate(plateRecord(plate));
+    const result = await hostApi.savePlate(plateRecord(plate));
     if (!result || result.success === false) {
         console.error('Failed to save plate:', result && result.error);
         return false;
@@ -1287,7 +1288,7 @@ async function persistPlate(plate) {
 
 async function removePlate(plate) {
     const id = Number(plate.dataset.id);
-    const result = await window.myAPI.deletePlate(id);
+    const result = await hostApi.deletePlate(id);
     if (!result || result.success === false) {
         console.error('Failed to delete plate:', result && result.error);
         return false;

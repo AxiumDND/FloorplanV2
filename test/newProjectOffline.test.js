@@ -114,13 +114,19 @@ test('scene and plate editors expose manual fields when catalog is empty', () =>
 });
 
 test('capacitor New blankState clears connection credentials', () => {
-    const source = fs.readFileSync(
+    const adapter = fs.readFileSync(
         path.join(__dirname, '..', 'src', 'Scripts', 'capacitorAdapter.js'),
         'utf8',
     );
-    assert.match(source, /function blankState\(\)[\s\S]*host:\s*''/);
-    assert.match(source, /function blankState\(\)[\s\S]*hosts:\s*\[\]/);
-    assert.match(source, /function blankState\(\)[\s\S]*username:\s*''/);
-    assert.match(source, /newProject:[\s\S]*gateway\.disconnect\(\)/);
-    assert.match(source, /newProject:[\s\S]*state:\s*'disconnected'/);
+    const seed = fs.readFileSync(
+        path.join(__dirname, '..', 'src', 'Modules', 'projectSeed.js'),
+        'utf8',
+    );
+    assert.match(adapter, /createBlankProjectState/);
+    assert.match(adapter, /function blankState\(\)[\s\S]*password\s*=\s*''/);
+    assert.match(seed, /function blankConnection\(\)[\s\S]*host:\s*''/);
+    assert.match(seed, /function blankConnection\(\)[\s\S]*hosts:\s*\[\]/);
+    assert.match(seed, /function blankConnection\(\)[\s\S]*username:\s*''/);
+    assert.match(adapter, /newProject:[\s\S]*gateway\.disconnect\(\)/);
+    assert.match(adapter, /newProject:[\s\S]*state:\s*'disconnected'/);
 });

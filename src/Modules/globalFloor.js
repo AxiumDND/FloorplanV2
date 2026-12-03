@@ -11,6 +11,7 @@ import {
 } from './npuCatalog.js';
 import { activateCommand } from './sceneButton.js';
 import { activateDemoScene, getDemoActiveScene } from './demoSceneSync.js';
+import { hasHostApi, hostApi } from './hostApi.js';
 
 const GLOBAL_PANE_ID = 'floor-pane-global';
 const GLOBAL_FLOOR_KEY = 'global';
@@ -282,8 +283,8 @@ function recallScene(scene) {
         return;
     }
     const command = activateCommand({ scene: String(scene.number), area: String(scene.area) });
-    if (!command || !window.myAPI || typeof window.myAPI.sendCommand !== 'function') {
+    if (!command || !hasHostApi()) {
         return;
     }
-    window.myAPI.sendCommand(command);
+    hostApi.sendCommand(command);
 }

@@ -1,6 +1,7 @@
 /**
- * Install the Capacitor host adapter when not running under Electron.
- * Electron still exposes window.myAPI via preload.js.
+ * Host bootstrap for the shared renderer.
+ * Electron: preload already exposed `window.myAPI`.
+ * Capacitor / browser: install the thin adapter so `hostApi` has a backing bridge.
  */
 import { installCapacitorHost } from './capacitorAdapter.js';
 

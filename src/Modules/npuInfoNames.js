@@ -1,3 +1,4 @@
+import { hasHostApi, hostApi } from './hostApi.js';
 // Vol 3 Info web service — EDIN NAMES FILE (`GET /info?what=names`).
 // Stable catalog API for light edit / DIN-INT / DALI channel picks.
 // Parse + list helpers are pure (no HTTP). Main process fetches; renderer caches.
@@ -369,15 +370,15 @@ export function useDemoNamesCatalog() {
 
 /**
  * Refresh cache via the main-process Info client (no second HTTP stack).
- * Expects window.myAPI.fetchNpuInfoNames → { success, data|error }.
+ * Expects hostApi.fetchNpuInfoNames → { success, data|error }.
  */
 export async function refreshNpuCircuitCatalog(filters = {}) {
-    if (typeof window === 'undefined' || !window.myAPI || !window.myAPI.fetchNpuInfoNames) {
+    if (!hasHostApi()) {
         clearCachedCatalog();
         cacheStatus = { loaded: false, error: 'Info names API unavailable.', at: Date.now() };
         return { ok: false, catalog: cachedCatalog, error: cacheStatus.error };
     }
-    const result = await window.myAPI.fetchNpuInfoNames(filters);
+    const result = await hostApi.fetchNpuInfoNames(filters);
     if (!result || result.success === false) {
         const error = (result && result.error) || 'Failed to load NPU names.';
         cacheStatus = { loaded: false, error, at: Date.now() };

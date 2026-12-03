@@ -11,6 +11,7 @@ import {
     sceneNumber,
     stateQuery,
 } from './sceneButton.js';
+import { hostApi } from './hostApi.js';
 import {
     HOLD_MS,
     QUERY_TIMEOUT_MS,
@@ -220,7 +221,7 @@ function resyncSceneButtons() {
     });
     if (queries.length) {
         // Prefer one HTTP POST (or one TCP write on legacy control) to seed active highlights.
-        window.myAPI.sendCommand(queries.join(''));
+        hostApi.sendCommand(queries.join(''));
     }
 }
 
@@ -276,7 +277,7 @@ export function bindSceneFeedback() {
 
     let wasConnected = false;
     let wasListening = false;
-    window.myAPI.onConnectionStatus((status) => {
+    hostApi.onConnectionStatus((status) => {
         if (isDemoMode()) {
             wasConnected = false;
             wasListening = false;
@@ -288,7 +289,7 @@ export function bindSceneFeedback() {
         // Legacy TCP control: enable scene events on the command socket.
         // HTTP control: main opens a TCP 26 event monitor and enables $EVTSCN there.
         if (connected && !wasConnected && status.type === 'tcp') {
-            window.myAPI.sendCommand(ENABLE_SCENE_EVENTS);
+            hostApi.sendCommand(ENABLE_SCENE_EVENTS);
         }
         // Seed / re-seed active state over the control path (HTTP when preferred).
         if (connected && !wasConnected) {
@@ -339,7 +340,7 @@ function querySceneState(button) {
     }
     const command = stateQuery(button.dataset);
     if (command) {
-        window.myAPI.sendCommand(command);
+        hostApi.sendCommand(command);
     }
 }
 
@@ -364,7 +365,7 @@ function activateScene(button) {
     }
     const command = activateCommand(button.dataset);
     if (command) {
-        window.myAPI.sendCommand(command);
+        hostApi.sendCommand(command);
     }
 }
 
@@ -397,7 +398,7 @@ function sendSceneMasterLevel(button, level) {
 
     const command = masterLevelActivateCommand(button.dataset, next);
     if (command) {
-        window.myAPI.sendCommand(command);
+        hostApi.sendCommand(command);
     }
 }
 
@@ -808,11 +809,11 @@ async function loadSceneDefinition(button) {
     }
 
     const setWait = collectGatewayMessages(isSceneSetComplete);
-    window.myAPI.sendCommand(setQuery);
+    hostApi.sendCommand(setQuery);
     const setMessages = await setWait;
 
     const namesWait = collectGatewayMessages(isSceneSetNamesComplete);
-    window.myAPI.sendCommand(namesQuery);
+    hostApi.sendCommand(namesQuery);
     let nameMessages = [];
     try {
         nameMessages = await namesWait;
@@ -1181,7 +1182,7 @@ async function saveSceneLevelsFromPopup() {
             const text = String(message || '');
             return /^!SCNSETACK,/i.test(text);
         }));
-        window.myAPI.sendCommand(command);
+        hostApi.sendCommand(command);
         const replies = await ackWait;
         const ack = replies.map((message) => String(message)).find((message) => /^!SCNSETACK,/i.test(message));
         const parts = ack.replace(/;$/, '').split(',');
@@ -1522,7 +1523,7 @@ function sceneRecord(button) {
 }
 
 async function persistScene(button) {
-    const result = await window.myAPI.saveSceneButton(sceneRecord(button));
+    const result = await hostApi.saveSceneButton(sceneRecord(button));
     if (!result.success) {
         console.error('Failed to save scene button:', result.error);
     }
@@ -1531,7 +1532,7 @@ async function persistScene(button) {
 
 async function removeScene(button) {
     const id = Number(button.dataset.id);
-    const result = await window.myAPI.deleteSceneButton(id);
+    const result = await hostApi.deleteSceneButton(id);
     if (!result.success) {
         console.error('Failed to delete scene button:', result.error);
         return false;

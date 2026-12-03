@@ -19,6 +19,7 @@ import {
     isLightManualModalOpen,
 } from './panelControls.js';
 import { clearAddWhileLockedWarning, showAddWhileLockedWarning } from './planUnlock.js';
+import { hostApi } from './hostApi.js';
 
 const GLOBAL_FLOOR_EDIT_MESSAGE =
     'Switch to a plan floor before adding lights, scenes, or page buttons. Global is for recalling scenes.';
@@ -143,7 +144,7 @@ export function addEventListeners() {
         const username = document.getElementById('username').value;
         const passwordInput = document.getElementById('password');
         const clearPassword = document.getElementById('clear-password');
-        const result = await window.myAPI.saveGeneralSettings(
+        const result = await hostApi.saveGeneralSettings(
             activeHost,
             username,
             passwordInput.value,
@@ -187,7 +188,7 @@ export function addEventListeners() {
             message: '',
         });
 
-        const result = await window.myAPI.testConnection(ip, username, password, connectionType);
+        const result = await hostApi.testConnection(ip, username, password, connectionType);
         button.disabled = false;
 
         if (!result.success) {
@@ -226,7 +227,7 @@ export function addEventListeners() {
         const globalToggle = document.getElementById('show-global-floor');
         const globalEnabled = globalToggle ? globalToggle.checked : true;
 
-        const result = await window.myAPI.saveFloorSettings(numFloors, floorNames, globalEnabled);
+        const result = await hostApi.saveFloorSettings(numFloors, floorNames, globalEnabled);
         if (!result.success) {
             console.error('Failed to save floor names:', result.error);
             return;
@@ -261,7 +262,7 @@ export function addEventListeners() {
             showAddWhileLockedWarning(GLOBAL_FLOOR_IMAGE_MESSAGE);
             return;
         }
-        const result = await window.myAPI.copyFloorImage(floor, window.myAPI.pathForFile(file));
+        const result = await hostApi.copyFloorImage(floor, hostApi.pathForFile(file));
         if (!result.success) {
             console.error('Failed to load floor image:', result.error);
             return;
@@ -310,33 +311,33 @@ export function addEventListeners() {
     });
 
     document.getElementById('new-project-btn').addEventListener('click', async () => {
-        const result = await window.myAPI.newProject();
+        const result = await hostApi.newProject();
         await handleProjectResult(result, 'create new project');
     });
 
     document.getElementById('open-project-btn').addEventListener('click', async () => {
-        const result = await window.myAPI.openProject();
+        const result = await hostApi.openProject();
         await handleProjectResult(result, 'open project');
     });
 
     document.getElementById('save-project-btn').addEventListener('click', async () => {
-        const result = await window.myAPI.saveProject();
+        const result = await hostApi.saveProject();
         await handleProjectResult(result, 'save project');
     });
 
     document.getElementById('save-project-as-btn').addEventListener('click', async () => {
-        const result = await window.myAPI.saveProjectAs();
+        const result = await hostApi.saveProjectAs();
         await handleProjectResult(result, 'save project');
     });
 
     document.getElementById('show-demo-btn').addEventListener('click', async () => {
         resetDemoSceneLevels();
-        const result = await window.myAPI.loadDemo();
+        const result = await hostApi.loadDemo();
         await handleProjectResult(result, 'load demo data');
     });
 
     document.getElementById('open-npu-debug-btn').addEventListener('click', async () => {
-        const result = await window.myAPI.openNpuDebug();
+        const result = await hostApi.openNpuDebug();
         if (!result.success) {
             console.error('Failed to open NPU debug window:', result.error);
         }
@@ -347,7 +348,7 @@ export function addEventListeners() {
         if (status) {
             status.textContent = 'Checking for updates…';
         }
-        const result = await window.myAPI.checkForUpdates();
+        const result = await hostApi.checkForUpdates();
         if (!result.success) {
             if (status) {
                 status.textContent = result.error || 'Update check failed';
@@ -368,10 +369,10 @@ export function addEventListeners() {
     const exitAppBtn = document.getElementById('exit-app-btn');
     if (exitAppBtn) {
         exitAppBtn.addEventListener('click', async () => {
-            if (!window.myAPI || typeof window.myAPI.exitApp !== 'function') {
+            if (typeof hostApi.exitApp !== 'function') {
                 return;
             }
-            const result = await window.myAPI.exitApp();
+            const result = await hostApi.exitApp();
             if (!result.success) {
                 console.error('Failed to close app:', result.error);
                 showConnectionStatus({ state: 'error', message: result.error || 'Failed to close app' });
@@ -390,7 +391,7 @@ async function handleProjectResult(result, action) {
         return;
     }
     applySessionView(result.data);
-    const status = await window.myAPI.getConnectionStatus();
+    const status = await hostApi.getConnectionStatus();
     if (status.success) {
         showConnectionStatus(status.data);
     }
