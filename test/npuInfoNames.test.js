@@ -10,6 +10,10 @@ AREA,2,Hall
 PLATE,10,2,2,Hall plate
 MODULE,1,12,1,Kitchen dimmer
 MODULE,3,17,2,UBC landing
+MODULE,5,24,2,Landing multisensor
+MODULE,6,9,1,Contact inputs
+MODULE,7,30,1,MBus splitter
+MODULE,8,15,1,IO without named outputs
 CHAN,1,12,1,1,Kitchen downlights
 CHAN,1,12,2,1,Kitchen pendants
 CHAN,3,17,1,2,Landing 0-10V
@@ -82,19 +86,40 @@ test('listModules and module select values round-trip addr|devcode', async () =>
         parseModuleSelectValue,
     } = await load();
     const modules = listModules(parseNamesFile(SAMPLE));
-    assert.strictEqual(modules.length, 2);
+    assert.strictEqual(modules.length, 6);
     assert.deepStrictEqual(
         modules.map((module) => moduleSelectValue(module)),
-        ['1|12', '3|17']
+        ['1|12', '3|17', '5|24', '6|9', '7|30', '8|15']
     );
     assert.deepStrictEqual(parseModuleSelectValue('3|17'), { addr: 3, devcode: 17 });
     assert.strictEqual(parseModuleSelectValue('nope'), null);
+});
+
+test('listLightingModules keeps only modules with CHAN/DALI/DMX outputs', async () => {
+    const {
+        parseNamesFile,
+        listLightingModules,
+        listPlates,
+        moduleSelectValue,
+    } = await load();
+    const catalog = parseNamesFile(SAMPLE);
+    assert.deepStrictEqual(listPlates(catalog).map((plate) => plate.addr), [10]);
+    const lighting = listLightingModules(catalog);
+    assert.deepStrictEqual(
+        lighting.map((module) => moduleSelectValue(module)),
+        ['1|12', '3|17']
+    );
+    assert.ok(!lighting.some((module) => module.devcode === 24));
+    assert.ok(!lighting.some((module) => module.devcode === 9));
+    assert.ok(!lighting.some((module) => module.devcode === 30));
+    assert.ok(!lighting.some((module) => module.addr === 8));
 });
 
 test('useDemoNamesCatalog installs modules for demo light addresses', async () => {
     const {
         useDemoNamesCatalog,
         listCachedModules,
+        listCachedLightingModules,
         listCachedCircuits,
         listCachedPlates,
         clearCachedCatalog,
@@ -103,12 +128,18 @@ test('useDemoNamesCatalog installs modules for demo light addresses', async () =
     clearCachedCatalog();
     useDemoNamesCatalog();
     const modules = listCachedModules();
+    const lighting = listCachedLightingModules();
     assert.ok(modules.some((module) => moduleSelectValue(module) === '1|12'));
     assert.ok(modules.some((module) => moduleSelectValue(module) === '2|12'));
     assert.ok(modules.some((module) => moduleSelectValue(module) === '3|15'));
+    assert.deepStrictEqual(
+        lighting.map((module) => moduleSelectValue(module)).sort(),
+        modules.map((module) => moduleSelectValue(module)).sort()
+    );
     assert.ok(listCachedCircuits({ addr: 1, deviceCode: 12 }).length >= 8);
     assert.ok(listCachedCircuits({ addr: 3, deviceCode: 15 }).some((c) => c.family === 'DMX'));
     assert.ok(listCachedPlates().some((plate) => plate.addr === 10 && plate.name === 'Hall plate'));
     assert.ok(listCachedPlates().some((plate) => plate.addr === 13 && plate.name === 'Landing plate'));
+    assert.ok(!lighting.some((module) => module.devcode === 2));
     clearCachedCatalog();
 });

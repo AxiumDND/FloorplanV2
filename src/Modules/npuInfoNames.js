@@ -1,4 +1,5 @@
 import { hasHostApi, hostApi } from './hostApi.js';
+import { isNonOutputDeviceCode } from './deviceCodes.js';
 // Vol 3 Info web service — EDIN NAMES FILE (`GET /info?what=names`).
 // Stable catalog API for light edit / DIN-INT / DALI channel picks.
 // Parse + list helpers are pure (no HTTP). Main process fetches; renderer caches.
@@ -6,6 +7,7 @@ import { hasHostApi, hostApi } from './hostApi.js';
 // Main-process Info client must NOT dynamic-import this ESM file (Electron:
 // Unexpected token 'export'). Parsing for main lives in Scripts/npuInfoNamesParse.js —
 // keep parseNamesFile here in sync with that CJS copy.
+// Renderer helpers below are shared by Electron and Capacitor (same Modules bundle).
 
 export const NAMES_FILE_MARKER = '!EDIN NAMES FILE';
 
@@ -276,9 +278,40 @@ export function listModules(catalog) {
     return ((catalog && catalog.modules) || []).map((module) => ({ ...module }));
 }
 
+/**
+ * Lighting MODULE rows that have at least one CHAN / DALI / DMX circuit.
+ * Excludes plate/sensor/splitter device codes and modules with no light outputs
+ * (contact inputs, sensors listed as MODULE, etc.). PLATE rows are never included.
+ * @param {ReturnType<typeof parseNamesFile>} catalog
+ */
+export function listLightingModules(catalog) {
+    const modules = (catalog && catalog.modules) || [];
+    const circuits = (catalog && catalog.circuits) || [];
+    const withOutputs = new Set();
+    for (const circuit of circuits) {
+        if (!circuit || circuit.addr == null || circuit.devcode == null) {
+            continue;
+        }
+        withOutputs.add(`${circuit.addr}|${circuit.devcode}`);
+    }
+    return modules
+        .filter((module) => {
+            if (!module || isNonOutputDeviceCode(module.devcode)) {
+                return false;
+            }
+            return withOutputs.has(`${module.addr}|${module.devcode}`);
+        })
+        .map((module) => ({ ...module }));
+}
+
 /** Convenience: listModules against the in-memory cache. */
 export function listCachedModules() {
     return listModules(cachedCatalog);
+}
+
+/** Convenience: listLightingModules against the in-memory cache (light Address picker). */
+export function listCachedLightingModules() {
+    return listLightingModules(cachedCatalog);
 }
 
 /**
