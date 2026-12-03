@@ -401,22 +401,23 @@
  */
 .plate-popup-btn-slit,
 .plate-popup-btn-pot {
-  width: clamp(16px, 52cqw, 34px);
-  height: clamp(3px, 14cqh, 6px);
+  /* Match Landing-plate reference: ~half key width, chunky pill with soft bloom */
+  width: clamp(20px, 58cqw, 40px);
+  height: clamp(5px, 22cqh, 9px);
   border-radius: 999px;
   flex: 0 0 auto;
   background:
     linear-gradient(
       180deg,
-      color-mix(in srgb, #fff 55%, var(--plate-btn-pot)) 0%,
-      var(--plate-btn-pot) 45%,
-      color-mix(in srgb, #000 25%, var(--plate-btn-pot)) 100%
+      color-mix(in srgb, #fff 60%, var(--plate-btn-pot)) 0%,
+      var(--plate-btn-pot) 42%,
+      color-mix(in srgb, #000 22%, var(--plate-btn-pot)) 100%
     );
   box-shadow:
-    0 0 3px color-mix(in srgb, var(--plate-btn-pot) 95%, transparent),
-    0 0 8px color-mix(in srgb, var(--plate-btn-pot) 70%, transparent),
-    0 0 14px color-mix(in srgb, var(--plate-btn-pot) 40%, transparent),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.45);
+    0 0 4px color-mix(in srgb, var(--plate-btn-pot) 95%, transparent),
+    0 0 10px color-mix(in srgb, var(--plate-btn-pot) 75%, transparent),
+    0 0 18px color-mix(in srgb, var(--plate-btn-pot) 45%, transparent),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.5);
   transition: background 0.12s ease, box-shadow 0.12s ease;
 }
 
