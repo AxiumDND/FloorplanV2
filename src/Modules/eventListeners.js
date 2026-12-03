@@ -4,7 +4,7 @@ import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagemen
 import { addPlateToCurrentFloor, closePlatePopup } from './plateManagement.js';
 import { showConnectionStatus } from './connectionStatus.js';
 import { populateSettingsForm, readHostRows, addHostRow } from './settingsManagement.js';
-import { applySessionView } from './sessionView.js';
+import { applySessionView, refreshLiveNpuCatalogs } from './sessionView.js';
 import { resetDemoSceneLevels } from './sceneManagement.js';
 import { getCurrentFloor, isGlobalFloorActive, renderFloors, setFloorBackground, updateFloorNameInputs } from './floorManagement.js';
 import {
@@ -271,6 +271,42 @@ export function addEventListeners() {
 
     document.getElementById('lockButton').addEventListener('click', () => {
         setLightsLocked(!isLocked);
+    });
+
+    document.getElementById('refresh-npu-data-btn').addEventListener('click', async () => {
+        const button = document.getElementById('refresh-npu-data-btn');
+        const status = document.getElementById('refresh-npu-data-status');
+        if (document.body.dataset.demoMode === 'true') {
+            if (status) {
+                status.textContent = 'Demo mode — fake data only (no NPU refresh).';
+            }
+            return;
+        }
+        if (button) {
+            button.disabled = true;
+        }
+        if (status) {
+            status.textContent = 'Refreshing…';
+        }
+        try {
+            const result = await refreshLiveNpuCatalogs({ force: true });
+            if (!status) {
+                return;
+            }
+            if (result.ok) {
+                status.textContent = 'Data refreshed.';
+                return;
+            }
+            status.textContent = result.error || 'Refresh failed.';
+        } catch (error) {
+            if (status) {
+                status.textContent = error.message || 'Refresh failed.';
+            }
+        } finally {
+            if (button) {
+                button.disabled = false;
+            }
+        }
     });
 
     document.getElementById('new-project-btn').addEventListener('click', async () => {
