@@ -20,16 +20,54 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 # Geometry matches assets/app-icon.svg (viewBox 0–1024).
+# M-shaped floorplan: three north bays, two valleys, shared south hall.
 CANVAS = 1024
-OUTER = [(240, 230), (520, 230), (520, 560), (784, 560), (784, 794), (240, 794)]
-INNER = [(288, 278), (288, 746), (736, 746), (736, 608), (472, 608), (472, 278)]
-LIGHT_CX, LIGHT_CY = 380, 530
-LIGHT_R = 28
-GLOW_R = 72
+WALL_STROKE = 48.0
+LIGHT_CX, LIGHT_CY = 300, 350
+LIGHT_R = 26
+GLOW_R = 64
 CYAN = (0, 212, 232, 255)  # #00D4E8
 WALL = (255, 255, 255, 255)
 BG_CENTER = (42, 42, 44)
 BG_EDGE = (14, 14, 16)
+
+
+def m_outer(expand: float = 0.0) -> list[tuple[float, float]]:
+    """Outer M silhouette; expand > 0 grows walls outward into the field / valleys."""
+    e = expand
+    return [
+        (220 - e, 220 - e),  # left bay TL
+        (380 + e, 220 - e),  # left bay TR
+        (380 + e, 410 - e),  # valley 1 left
+        (432 - e, 410 - e),  # valley 1 right
+        (432 - e, 220 - e),  # center bay TL
+        (592 + e, 220 - e),  # center bay TR
+        (592 + e, 410 - e),  # valley 2 left
+        (644 - e, 410 - e),  # valley 2 right
+        (644 - e, 220 - e),  # right bay TL
+        (804 + e, 220 - e),  # right bay TR
+        (804 + e, 804 + e),  # BR
+        (220 - e, 804 + e),  # BL
+    ]
+
+
+def m_inner(stroke: float) -> list[tuple[float, float]]:
+    """Inner hole for even-odd walls; larger stroke → thicker walls."""
+    s = stroke
+    return [
+        (220 + s, 220 + s),
+        (380 - s, 220 + s),
+        (380 - s, 410 + s),
+        (432 + s, 410 + s),
+        (432 + s, 220 + s),
+        (592 - s, 220 + s),
+        (592 - s, 410 + s),
+        (644 + s, 410 + s),
+        (644 + s, 220 + s),
+        (804 - s, 220 + s),
+        (804 - s, 804 - s),
+        (220 + s, 804 - s),
+    ]
 
 ANDROID_LAUNCHER = {
     "mdpi": 48,
@@ -97,24 +135,11 @@ def draw_mark(
     else:
         base = paint_background(size)
 
-    # Optical thickening: expand outer / shrink inner slightly.
-    ox = (thicken - 1.0) * 10.0
-    outer = [
-        (OUTER[0][0] - ox, OUTER[0][1] - ox),
-        (OUTER[1][0] + ox, OUTER[1][1] - ox),
-        (OUTER[2][0] + ox, OUTER[2][1] - ox),
-        (OUTER[3][0] + ox, OUTER[3][1] - ox),
-        (OUTER[4][0] + ox, OUTER[4][1] + ox),
-        (OUTER[5][0] - ox, OUTER[5][1] + ox),
-    ]
-    inner = [
-        (INNER[0][0] + ox, INNER[0][1] + ox),
-        (INNER[1][0] + ox, INNER[1][1] - ox),
-        (INNER[2][0] - ox, INNER[2][1] - ox),
-        (INNER[3][0] - ox, INNER[3][1] + ox),
-        (INNER[4][0] - ox, INNER[4][1] + ox),
-        (INNER[5][0] - ox, INNER[5][1] + ox),
-    ]
+    # Optical thickening: expand outer + grow stroke so tiny .ico sizes hold.
+    expand = (thicken - 1.0) * 10.0
+    stroke = WALL_STROKE * thicken
+    outer = m_outer(expand)
+    inner = m_inner(stroke)
 
     # Even-odd wall ring via mask (outer filled, inner punched).
     mask = Image.new("L", (size, size), 0)

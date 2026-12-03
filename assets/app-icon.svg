@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Mode Floorplan — Plan Grid + Light (production master)
-  Dark charcoal field, white L-plan outline, cyan “on” light.
+  Dark charcoal field, white M-shaped floorplan outline, cyan “on” light.
+  Three north bays + two valleys + shared south hall — nods to Mode
+  without becoming a literal lettermark.
   ViewBox units are 0–1024. Safe for Android adaptive foreground
   (critical art stays inside the centre ~66%).
 -->
@@ -24,33 +26,45 @@
 
   <g id="mark" fill="none">
     <!--
-      Closed L-plan wall: even-odd outer/inner polygons.
+      Closed M-plan wall: even-odd outer/inner polygons.
       Stroke optically ~48px at 1024 so 16–32px .ico sizes stay readable.
-      Outer extents ~240–784 keep the mark inside the Android safe zone.
+      Outer extents ~220–804 keep the mark inside the Android safe zone.
     -->
     <path
       id="plan"
       fill="#FFFFFF"
       fill-rule="evenodd"
       d="
-        M 240 230
-        H 520
-        V 560
-        H 784
-        V 794
-        H 240
+        M 220 220
+        H 380
+        V 410
+        H 432
+        V 220
+        H 592
+        V 410
+        H 644
+        V 220
+        H 804
+        V 804
+        H 220
         Z
-        M 288 278
-        V 746
-        H 736
-        V 608
-        H 472
-        V 278
+        M 268 268
+        H 332
+        V 458
+        H 480
+        V 268
+        H 544
+        V 458
+        H 692
+        V 268
+        H 756
+        V 756
+        H 268
         Z
       "/>
 
-    <!-- Cyan “on” light in the vertical corridor -->
-    <circle id="light-glow" cx="380" cy="530" r="72" fill="url(#glow)"/>
-    <circle id="light" cx="380" cy="530" r="28" fill="#00D4E8"/>
+    <!-- Cyan “on” light in the left bay -->
+    <circle id="light-glow" cx="300" cy="350" r="64" fill="url(#glow)"/>
+    <circle id="light" cx="300" cy="350" r="26" fill="#00D4E8"/>
   </g>
 </svg>

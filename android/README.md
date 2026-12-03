@@ -39,7 +39,7 @@ Other scripts:
 
 ## App icon
 
-Launcher / adaptive icons use **Plan Grid + Light** (charcoal background, white L-plan, cyan on-dot). Sources:
+Launcher / adaptive icons use **Plan Grid + Light** (charcoal background, white M-shaped floorplan outline, cyan on-dot). Sources:
 
 - Vector master: `assets/app-icon.svg`
 - Regenerator: `python3 scripts/generate-app-icons.py` (writes `assets/icon.png`, `assets/icon.ico`, and `mipmap-*`)
