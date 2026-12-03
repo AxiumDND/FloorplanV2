@@ -123,12 +123,15 @@
                 { id: 2, floor: 2, x: 88, y: 76, name: 'Ground floor', target: '1' },
             ],
             plates: [
-                // Kitchen plate near SW corner (left wall / kitchen–living partition); hall plate by living doorway.
-                { id: 1, floor: 1, x: 15, y: 39, name: 'Kitchen plate', address: '012', deviceId: '2', area: '1', layout: '2' },
-                { id: 2, floor: 1, x: 44, y: 68, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
-                // Master plate by bedroom doorway (not left wardrobe wall); landing plate by Bed 3 door.
-                { id: 3, floor: 2, x: 41, y: 38, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '7' },
-                { id: 4, floor: 2, x: 47, y: 66, name: 'Landing plate', address: '013', deviceId: '2', area: '10', layout: '10' },
+                // Plates sit just inside the room beside the wall (not centred in wall thickness).
+                // Kitchen: inset from left exterior wall, above kitchen–living partition.
+                { id: 1, floor: 1, x: 17, y: 36, name: 'Kitchen plate', address: '012', deviceId: '2', area: '1', layout: '2' },
+                // Hall: hall-side of living doorway wall (area 4); below Hall pendant.
+                { id: 2, floor: 1, x: 50, y: 72, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
+                // Master: inside bedroom, left of doorway wall to landing.
+                { id: 3, floor: 2, x: 39, y: 38, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '7' },
+                // Landing: landing-side of Bedroom 3 doorway wall.
+                { id: 4, floor: 2, x: 49, y: 66, name: 'Landing plate', address: '013', deviceId: '2', area: '10', layout: '10' },
             ],
         };
     }
