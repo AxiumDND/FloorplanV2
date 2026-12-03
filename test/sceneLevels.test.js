@@ -191,3 +191,41 @@ test('demo scene definitions invent many per-room channel sliders', async () => 
 
     assert.strictEqual(demoSceneDefinition({ scene: '0' }), null);
 });
+
+test('mergeHostSceneDefinitions tags circuits per NPU and definitionForHost splits them', async () => {
+    const {
+        assembleSceneDefinition,
+        mergeHostSceneDefinitions,
+        definitionForHost,
+        levelEditKey,
+        formatLevelLabel,
+    } = await load();
+
+    const defA = assembleSceneDefinition([
+        '!SCNSET,00011;',
+        '!SCNCHAN,00011,001,12,001,200;',
+        '!SCNEND,00011;',
+    ]);
+    const defB = assembleSceneDefinition([
+        '!SCNSET,00071;',
+        '!SCNCHAN,00071,002,12,001,100;',
+        '!SCNEND,00071;',
+    ]);
+    const merged = mergeHostSceneDefinitions([
+        { host: '10.0.0.1', binding: { host: '10.0.0.1', area: 1, number: 11 }, definition: defA },
+        { host: '10.0.0.2', binding: { host: '10.0.0.2', area: 7, number: 71 }, definition: defB },
+    ]);
+    assert.strictEqual(merged.multiHost, true);
+    assert.strictEqual(merged.levels.length, 2);
+    assert.ok(merged.levels.every((item) => item.host));
+    assert.match(formatLevelLabel(merged.levels[0]), /10\.0\.0\./);
+    assert.notStrictEqual(
+        levelEditKey(merged.levels[0]),
+        levelEditKey(merged.levels[1])
+    );
+
+    const onlyB = definitionForHost(merged, '10.0.0.2');
+    assert.strictEqual(onlyB.levels.length, 1);
+    assert.strictEqual(onlyB.levels[0].host, '10.0.0.2');
+    assert.strictEqual(onlyB.levels[0].addr, 2);
+});

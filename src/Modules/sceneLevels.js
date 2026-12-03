@@ -62,6 +62,10 @@ function sameChannelAddress(a, b) {
     if (!a || !b) {
         return false;
     }
+    // Multi-NPU combined editors: never pair circuits across different hosts.
+    if (String(a.host || '') !== String(b.host || '')) {
+        return false;
+    }
     if (Number(a.addr) !== Number(b.addr) || Number(a.devcode) !== Number(b.devcode)) {
         return false;
     }
@@ -393,7 +397,10 @@ export function isSceneSetNamesComplete(messages) {
 
 function itemKey(item) {
     const token = item.daliId || item.chan;
-    return `${item.kind}:${item.addr}:${item.devcode}:${token}`;
+    const host = item && item.host != null && String(item.host).trim()
+        ? `${String(item.host).trim()}|`
+        : '';
+    return `${host}${item.kind}:${item.addr}:${item.devcode}:${token}`;
 }
 
 export function assembleSceneDefinition(messages, nameMessages = []) {
@@ -532,12 +539,91 @@ export function levelEditKey(item) {
     return itemKey(item);
 }
 
+/** Split a combined multi-host definition back into one host’s channel rows. */
+export function definitionForHost(definition, host = '') {
+    const hostKey = String(host || '').trim();
+    const items = Array.isArray(definition && definition.items) ? definition.items : [];
+    if (!definition || !definition.multiHost) {
+        return {
+            ...(definition || {}),
+            items: items.map((item) => ({ ...item })),
+            ...definitionSlices(items),
+        };
+    }
+    const scoped = items.filter((item) => String(item.host || '').trim() === hostKey);
+    return {
+        ...(definition || {}),
+        host: hostKey,
+        items: scoped,
+        ...definitionSlices(scoped),
+    };
+}
+
 export function formatLevelLabel(item) {
+    const hostSuffix = item && item.host
+        ? ` · ${item.host}`
+        : '';
     if (item && item.name) {
-        return item.name;
+        return `${item.name}${hostSuffix}`;
     }
     const token = item && (item.daliId || item.chan);
-    return `${item.kind} ${item.addr}/${item.devcode}/${token}`;
+    return `${item.kind} ${item.addr}/${item.devcode}/${token}${hostSuffix}`;
+}
+
+/** Tag every channel row with the NPU host it came from (multi-NPU combined edit). */
+export function tagDefinitionHost(definition, host) {
+    const hostKey = String(host || '').trim();
+    if (!definition) {
+        return definition;
+    }
+    const items = (definition.items || []).map((item) => (
+        hostKey ? { ...item, host: hostKey } : { ...item }
+    ));
+    return {
+        ...definition,
+        host: hostKey || definition.host || '',
+        items,
+        ...definitionSlices(items),
+    };
+}
+
+/** Merge several per-host scene definitions into one combined levels editor model. */
+export function mergeHostSceneDefinitions(parts = []) {
+    const items = [];
+    let fadeMs = null;
+    let scene = null;
+    const bindings = [];
+    parts.forEach((part) => {
+        if (!part || !part.definition) {
+            return;
+        }
+        const host = String(part.host || part.definition.host || '').trim();
+        const tagged = tagDefinitionHost(part.definition, host);
+        if (fadeMs == null && Number.isFinite(tagged.fadeMs)) {
+            fadeMs = tagged.fadeMs;
+        }
+        if (scene == null && tagged.scene != null) {
+            scene = tagged.scene;
+        }
+        (tagged.items || []).forEach((item) => items.push(item));
+        if (part.binding) {
+            bindings.push(part.binding);
+        } else if (host || part.scene != null) {
+            bindings.push({
+                host,
+                area: part.area,
+                number: part.scene != null ? part.scene : tagged.scene,
+            });
+        }
+    });
+    return {
+        scene,
+        fadeMs,
+        items,
+        bindings,
+        multiHost: bindings.length > 1,
+        ...definitionSlices(items),
+    };
 }
 
 export { levelToPercent, percentToLevel };

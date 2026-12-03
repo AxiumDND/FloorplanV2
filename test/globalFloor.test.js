@@ -314,3 +314,81 @@ test('empty live catalog shows a waiting message on Global', async () => {
     delete global.window;
     delete global.document;
 });
+
+test('Global multi-NPU merges by name and recalls on every matching host', async () => {
+    mountDom();
+    document.body.dataset.demoMode = 'false';
+    const commands = [];
+    global.window = {
+        myAPI: {
+            sendCommand(command, options) {
+                commands.push({ command, options: options || {} });
+            },
+            fetchNpuInfoLevels: async (filters = {}) => {
+                const host = String(filters.host || '');
+                if (host === '10.0.0.1') {
+                    return {
+                        success: true,
+                        data: {
+                            areas: [{ number: 1, name: 'Hall' }],
+                            scenes: [{ number: 11, name: 'Day', area: 1 }],
+                        },
+                    };
+                }
+                if (host === '10.0.0.2') {
+                    return {
+                        success: true,
+                        data: {
+                            areas: [{ number: 7, name: 'Hall' }],
+                            scenes: [{ number: 71, name: 'Day', area: 7 }],
+                        },
+                    };
+                }
+                return { success: false, error: `unexpected ${host}` };
+            },
+        },
+    };
+
+    const { useEmptySceneCatalog, useDemoSceneCatalog } = await loadCatalog();
+    const { setCachedNpuConnection } = await loadSettings();
+    const {
+        ensureGlobalFloorPane,
+        refreshGlobalFloor,
+        clearGlobalFloorSelection,
+    } = await loadGlobal();
+
+    useEmptySceneCatalog();
+    setCachedNpuConnection({
+        host: '10.0.0.1',
+        hosts: ['10.0.0.1', '10.0.0.2'],
+    });
+    clearGlobalFloorSelection();
+    ensureGlobalFloorPane();
+    await refreshGlobalFloor();
+
+    const pane = document.getElementById('floor-pane-global');
+    const areaTiles = pane.querySelectorAll('.global-floor-area-tile');
+    assert.equal(areaTiles.length, 1);
+    assert.equal(areaTiles[0].querySelector('.global-floor-tile-name').textContent, 'Hall');
+    assert.equal(areaTiles[0].querySelector('.global-floor-tile-host').textContent, '2 NPUs');
+    areaTiles[0].click();
+
+    const day = pane.querySelector('.global-floor-scene-tile');
+    assert.ok(day);
+    assert.equal(day.querySelector('.global-floor-tile-name').textContent, 'Day');
+    day.click();
+
+    assert.equal(commands.length, 2);
+    assert.deepEqual(
+        commands.map((entry) => entry.command).sort(),
+        ['$SCNRECALL,11;?SCN,11;', '$SCNRECALL,71;?SCN,71;'].sort()
+    );
+    // Primary binding omits host override; secondary routes via options.host.
+    const routed = commands.map((entry) => entry.options.host || '10.0.0.1').sort();
+    assert.deepEqual(routed, ['10.0.0.1', '10.0.0.2']);
+
+    setCachedNpuConnection({ host: '', hosts: [] });
+    useDemoSceneCatalog();
+    delete global.window;
+    delete global.document;
+});
