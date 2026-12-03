@@ -87,6 +87,20 @@ body[data-shell="capacitor"] .plan-edit-btn {
   right: -12px;
 }
 
+body[data-shell="capacitor"] .light-edit-chip {
+  top: -12px;
+  right: -14px;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+body[data-shell="capacitor"] .light-edit-chip-btn {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 7px;
+}
+
 body[data-shell="capacitor"] .global-floor-back {
   min-height: var(--touch-target);
   padding: 10px 16px;
@@ -168,6 +182,20 @@ body[data-shell="capacitor"] .settings-test-btn {
     height: 28px;
     top: -12px;
     right: -12px;
+  }
+
+  .light-edit-chip {
+    top: -12px;
+    right: -14px;
+    padding: 3px;
+    border-radius: 10px;
+  }
+
+  .light-edit-chip-btn {
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+    border-radius: 7px;
   }
 
   .global-floor-back {

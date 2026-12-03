@@ -867,7 +867,7 @@ function createLightElement(light) {
     const glyph = document.createElement('span');
     glyph.className = 'light-glyph';
     lightElement.appendChild(glyph);
-    lightElement.appendChild(buildLightEditButton(lightElement));
+    lightElement.appendChild(buildLightEditChip(lightElement));
     lightElement.appendChild(buildLightMenu(lightElement));
     refreshChannelDisplay(lightElement);
     if (light.isOn) {
@@ -890,25 +890,124 @@ function setLightIcon(light, icon) {
     renderLightGlyph(light);
 }
 
-function buildLightEditButton(light) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'plan-edit-btn light-edit-btn';
-    button.title = 'Edit light';
-    button.setAttribute('aria-label', 'Edit light');
-    button.innerHTML = '<img src="assets/edit.png" alt="" />';
-    button.addEventListener('mousedown', (event) => {
-        // Do not start a drag when pressing the edit control.
-        event.stopPropagation();
-    });
-    button.addEventListener('click', (event) => {
+/** Overlapping-squares glyph for the unlock Duplicate control. */
+const DUPLICATE_ICON_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+    + '<rect x="5.25" y="5.25" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+    + '<rect x="2.75" y="2.75" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+    + '</svg>';
+
+/**
+ * Snapshot of plan-light settings for Duplicate (same floor; caller supplies id + offset).
+ * Pure helper so tests can assert copied fields without mounting the plan.
+ */
+export function lightDuplicateSpec(source, { id, left, top } = {}) {
+    const dataset = (source && source.dataset) || {};
+    return {
+        id,
+        floor: Number(dataset.floor),
+        left,
+        top,
+        name: dataset.name || 'New Light',
+        module: dataset.module || '0',
+        channel: dataset.channel || '0',
+        deviceId: dataset.deviceId || '0',
+        icon: dataset.icon || 'general',
+        circuit: dataset.circuit || 'dim',
+        host: dataset.host || '',
+        colour: dataset.colour,
+        twColour: dataset.twColour,
+        circuitSource: dataset.circuitSource || '',
+        isOn: false,
+    };
+}
+
+function stopLightChipPointer(event) {
+    // Keep plan drag / light menu from starting when pressing chip controls.
+    event.stopPropagation();
+}
+
+function buildLightEditChip(light) {
+    const chip = document.createElement('div');
+    chip.className = 'light-edit-chip';
+    chip.setAttribute('role', 'group');
+    chip.setAttribute('aria-label', 'Light edit actions');
+
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'light-edit-chip-btn light-edit-btn';
+    edit.title = 'Edit light';
+    edit.setAttribute('aria-label', 'Edit light');
+    edit.innerHTML = '<img src="assets/edit.png" alt="" />';
+
+    const divider = document.createElement('span');
+    divider.className = 'light-edit-chip-divider';
+    divider.setAttribute('aria-hidden', 'true');
+
+    const duplicate = document.createElement('button');
+    duplicate.type = 'button';
+    duplicate.className = 'light-edit-chip-btn light-duplicate-btn';
+    duplicate.title = 'Duplicate';
+    duplicate.setAttribute('aria-label', 'Duplicate');
+    duplicate.innerHTML = DUPLICATE_ICON_SVG;
+
+    edit.addEventListener('mousedown', stopLightChipPointer);
+    edit.addEventListener('pointerdown', stopLightChipPointer);
+    duplicate.addEventListener('mousedown', stopLightChipPointer);
+    duplicate.addEventListener('pointerdown', stopLightChipPointer);
+
+    edit.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
         if (!light.classList.contains('locked')) {
             openLightEditor(light);
         }
     });
-    return button;
+
+    duplicate.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!light.classList.contains('locked')) {
+            duplicateLightOnPlan(light);
+        }
+    });
+
+    chip.append(edit, divider, duplicate);
+    return chip;
+}
+
+/**
+ * Copy every plan setting onto a new light on the same floor, offset so it does not stack.
+ */
+async function duplicateLightOnPlan(source) {
+    const stage = source.parentElement;
+    if (!stage) {
+        return null;
+    }
+
+    const originLeft = parseFloat(source.style.left);
+    const originTop = parseFloat(source.style.top);
+    const placement = nextFreePlanPosition(stage, {
+        left: Number.isFinite(originLeft) ? originLeft : 45,
+        top: Number.isFinite(originTop) ? originTop : 45,
+    });
+
+    const spec = lightDuplicateSpec(source, {
+        id: nextLightId(),
+        left: placement.left,
+        top: placement.top,
+    });
+    const lightElement = createLightElement(spec);
+    if (spec.circuitSource) {
+        lightElement.dataset.circuitSource = spec.circuitSource;
+    }
+
+    // Chip is only usable while unlocked; keep the copy editable on the same pass.
+    lightElement.classList.toggle('locked', source.classList.contains('locked'));
+
+    stage.appendChild(lightElement);
+    attachLightInteractions(lightElement);
+    await persistLight(lightElement);
+    return lightElement;
 }
 
 function openLightControlMenu(light) {
@@ -970,7 +1069,7 @@ function attachLightInteractions(light) {
             event.button !== 0
             || light.classList.contains('locked')
             || event.target.closest('.LightHoverMenu')
-            || event.target.closest('.plan-edit-btn')
+            || event.target.closest('.plan-edit-btn, .light-edit-chip')
         ) {
             return;
         }
@@ -1003,7 +1102,7 @@ function attachLightInteractions(light) {
         if (!light.classList.contains('locked')) {
             return;
         }
-        if (event.target.closest('.LightHoverMenu') || event.target.closest('.plan-edit-btn')) {
+        if (event.target.closest('.LightHoverMenu') || event.target.closest('.plan-edit-btn, .light-edit-chip')) {
             return;
         }
         event.preventDefault();
@@ -1018,7 +1117,7 @@ function attachLightInteractions(light) {
     // Fallback: double-click still opens the editor while unlocked.
     light.addEventListener('dblclick', (event) => {
         event.stopPropagation();
-        if (event.target.closest('.LightHoverMenu') || event.target.closest('.plan-edit-btn')) {
+        if (event.target.closest('.LightHoverMenu') || event.target.closest('.plan-edit-btn, .light-edit-chip')) {
             return;
         }
         if (!light.classList.contains('locked')) {
