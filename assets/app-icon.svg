@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Mode Floorplan — Plan Grid + Light (production master)
-  Dark charcoal field, white M-shaped floorplan outline, cyan “on” light.
-  Three north bays + two valleys + shared south hall — nods to Mode
-  without becoming a literal lettermark.
+  Dark charcoal field, white M-shaped floorplan outline, warm yellow “on” light.
+  Shared hall on top; three bays open downward (reads as M, not W).
+  Nods to Mode without becoming a literal lettermark.
   ViewBox units are 0–1024. Safe for Android adaptive foreground
   (critical art stays inside the centre ~66%).
 -->
@@ -15,9 +15,9 @@
       <stop offset="100%" stop-color="#0E0E10"/>
     </radialGradient>
     <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#00D4E8" stop-opacity="0.55"/>
-      <stop offset="45%" stop-color="#00D4E8" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#00D4E8" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#F5C542" stop-opacity="0.55"/>
+      <stop offset="45%" stop-color="#F5C542" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F5C542" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
@@ -27,6 +27,7 @@
   <g id="mark" fill="none">
     <!--
       Closed M-plan wall: even-odd outer/inner polygons.
+      Hall across the top; three bays / legs open downward.
       Stroke optically ~48px at 1024 so 16–32px .ico sizes stay readable.
       Outer extents ~220–804 keep the mark inside the Android safe zone.
     -->
@@ -36,35 +37,35 @@
       fill-rule="evenodd"
       d="
         M 220 220
-        H 380
-        V 410
-        H 432
-        V 220
-        H 592
-        V 410
-        H 644
-        V 220
         H 804
+        V 804
+        H 644
+        V 614
+        H 592
+        V 804
+        H 432
+        V 614
+        H 380
         V 804
         H 220
         Z
         M 268 268
-        H 332
-        V 458
-        H 480
-        V 268
-        H 544
-        V 458
-        H 692
-        V 268
         H 756
+        V 756
+        H 692
+        V 566
+        H 544
+        V 756
+        H 480
+        V 566
+        H 332
         V 756
         H 268
         Z
       "/>
 
-    <!-- Cyan “on” light in the left bay -->
-    <circle id="light-glow" cx="300" cy="350" r="64" fill="url(#glow)"/>
-    <circle id="light" cx="300" cy="350" r="26" fill="#00D4E8"/>
+    <!-- Warm yellow “on” light in the left bay -->
+    <circle id="light-glow" cx="300" cy="700" r="64" fill="url(#glow)"/>
+    <circle id="light" cx="300" cy="700" r="26" fill="#F5C542"/>
   </g>
 </svg>

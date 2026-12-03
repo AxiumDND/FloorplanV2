@@ -20,13 +20,15 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 # Geometry matches assets/app-icon.svg (viewBox 0–1024).
-# M-shaped floorplan: three north bays, two valleys, shared south hall.
+# M-shaped floorplan: shared hall on top, three bays open downward (reads as M).
 CANVAS = 1024
 WALL_STROKE = 48.0
-LIGHT_CX, LIGHT_CY = 300, 350
+LIGHT_CX, LIGHT_CY = 300, 700
 LIGHT_R = 26
 GLOW_R = 64
-CYAN = (0, 212, 232, 255)  # #00D4E8
+# Warm lamp yellow — reads as “on” at 16–32px (not cyan).
+LIGHT = (245, 197, 66, 255)  # #F5C542
+LIGHT_GLOW = (245, 197, 66, 110)
 WALL = (255, 255, 255, 255)
 BG_CENTER = (42, 42, 44)
 BG_EDGE = (14, 14, 16)
@@ -36,18 +38,18 @@ def m_outer(expand: float = 0.0) -> list[tuple[float, float]]:
     """Outer M silhouette; expand > 0 grows walls outward into the field / valleys."""
     e = expand
     return [
-        (220 - e, 220 - e),  # left bay TL
-        (380 + e, 220 - e),  # left bay TR
-        (380 + e, 410 - e),  # valley 1 left
-        (432 - e, 410 - e),  # valley 1 right
-        (432 - e, 220 - e),  # center bay TL
-        (592 + e, 220 - e),  # center bay TR
-        (592 + e, 410 - e),  # valley 2 left
-        (644 - e, 410 - e),  # valley 2 right
-        (644 - e, 220 - e),  # right bay TL
-        (804 + e, 220 - e),  # right bay TR
-        (804 + e, 804 + e),  # BR
-        (220 - e, 804 + e),  # BL
+        (220 - e, 220 - e),  # hall TL
+        (804 + e, 220 - e),  # hall TR
+        (804 + e, 804 + e),  # right bay BR
+        (644 - e, 804 + e),  # right bay BL
+        (644 - e, 614 + e),  # valley 2 right (up into hall)
+        (592 + e, 614 + e),  # valley 2 left
+        (592 + e, 804 + e),  # center bay BR
+        (432 - e, 804 + e),  # center bay BL
+        (432 - e, 614 + e),  # valley 1 right
+        (380 + e, 614 + e),  # valley 1 left
+        (380 + e, 804 + e),  # left bay BR
+        (220 - e, 804 + e),  # left bay BL
     ]
 
 
@@ -56,16 +58,16 @@ def m_inner(stroke: float) -> list[tuple[float, float]]:
     s = stroke
     return [
         (220 + s, 220 + s),
-        (380 - s, 220 + s),
-        (380 - s, 410 + s),
-        (432 + s, 410 + s),
-        (432 + s, 220 + s),
-        (592 - s, 220 + s),
-        (592 - s, 410 + s),
-        (644 + s, 410 + s),
-        (644 + s, 220 + s),
         (804 - s, 220 + s),
         (804 - s, 804 - s),
+        (644 + s, 804 - s),
+        (644 + s, 614 - s),
+        (592 - s, 614 - s),
+        (592 - s, 804 - s),
+        (432 + s, 804 - s),
+        (432 + s, 614 - s),
+        (380 - s, 614 - s),
+        (380 - s, 804 - s),
         (220 + s, 804 - s),
     ]
 
@@ -165,7 +167,7 @@ def draw_mark(
         # Soft disc then blur
         gd.ellipse(
             (cx - glow_r, cy - glow_r, cx + glow_r, cy + glow_r),
-            fill=(0, 212, 232, 110),
+            fill=LIGHT_GLOW,
         )
         blur = max(1, int(glow_r * 0.35))
         glow = glow.filter(ImageFilter.GaussianBlur(radius=blur))
@@ -174,7 +176,7 @@ def draw_mark(
     ld = ImageDraw.Draw(mark)
     ld.ellipse(
         (cx - core_r, cy - core_r, cx + core_r, cy + core_r),
-        fill=CYAN,
+        fill=LIGHT,
     )
 
     return Image.alpha_composite(base, mark) if base.mode == "RGBA" else mark
