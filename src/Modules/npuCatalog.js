@@ -508,9 +508,32 @@ export async function ensureAllHostsSceneCatalog(hosts = [], { force = false } =
     };
 }
 
+/** Case-insensitive catalog name key for Global merge (trimmed). */
+export function catalogNameKey(name) {
+    return String(name || '').trim().toLowerCase();
+}
+
+function areaMergeKey(area, host = '') {
+    const named = catalogNameKey(area && area.name);
+    if (named) {
+        return named;
+    }
+    // Blank names must not collapse across NPUs.
+    return `area:${String(host || '').trim() || 'local'}:${Number(area && area.number)}`;
+}
+
+function sceneMergeKey(scene, host = '') {
+    const named = catalogNameKey(scene && scene.name);
+    if (named) {
+        return named;
+    }
+    return `scene:${String(host || '').trim() || 'local'}:${Number(scene && scene.number)}`;
+}
+
 /**
- * Areas for the Global floor: one tile per area per host when multi-NPU.
- * Single-NPU / demo keep the untagged listAreas() shape (no host chrome).
+ * Areas for the Global floor.
+ * Multi-NPU: merge by area name (one tile per shared name) with `bindings`
+ * listing each host’s area number. Single-NPU / demo: one binding, no chrome.
  */
 export function listGlobalAreas(hosts = []) {
     const list = normalizeHostList(hosts);
@@ -518,59 +541,198 @@ export function listGlobalAreas(hosts = []) {
         const host = list[0] || '';
         return listAreas().map((area) => {
             const cloned = cloneArea(area);
-            if (list.length > 1 && host) {
-                cloned.host = host;
-            }
-            return cloned;
+            const key = areaMergeKey(area, host);
+            return {
+                ...cloned,
+                key,
+                bindings: [{ host, number: area.number }],
+            };
         });
     }
 
-    const areas = [];
+    const byKey = new Map();
     list.forEach((host) => {
         const entry = catalogsByHost.get(host);
         if (!entry || !entry.areas) {
             return;
         }
         entry.areas.forEach((area) => {
-            areas.push({ ...cloneArea(area), host });
+            const key = areaMergeKey(area, host);
+            if (!byKey.has(key)) {
+                byKey.set(key, {
+                    number: area.number,
+                    name: area.name || `Area ${area.number}`,
+                    key,
+                    bindings: [],
+                });
+            }
+            byKey.get(key).bindings.push({ host, number: area.number });
         });
     });
-    return areas;
+    return [...byKey.values()];
 }
 
-/** Scenes for a Global area tile; `host` required when catalogs were merged. */
-export function listGlobalScenesForArea(areaNumber, host = '', hosts = []) {
-    const list = normalizeHostList(hosts);
-    const area = Number(areaNumber);
-    if (!Number.isInteger(area) || area < 0) {
-        return [];
+/**
+ * Scenes for a Global area tile.
+ * `areaRef` is a merged area from listGlobalAreas (preferred) or a legacy
+ * area number (+ optional host) for single-NPU callers.
+ * Multi-NPU: merge by scene name within the area’s bindings.
+ */
+export function listGlobalScenesForArea(areaRef, hostOrHosts = '', hostsMaybe) {
+    let hosts = [];
+    let area = null;
+    let legacyHost = '';
+
+    if (areaRef && typeof areaRef === 'object' && Array.isArray(areaRef.bindings)) {
+        area = areaRef;
+        hosts = normalizeHostList(hostOrHosts);
+    } else {
+        // Legacy: (areaNumber, host, hosts)
+        hosts = normalizeHostList(hostsMaybe != null ? hostsMaybe : hostOrHosts);
+        legacyHost = hostsMaybe != null ? String(hostOrHosts || '').trim() : '';
+        const number = Number(areaRef);
+        if (!Number.isInteger(number) || number < 0) {
+            return [];
+        }
+        if (catalogSource === 'demo' || hosts.length <= 1) {
+            const host = hosts[0] || '';
+            return listScenesForArea(number).map((scene) => ({
+                ...cloneScene(scene),
+                key: sceneMergeKey(scene, host),
+                bindings: [{ host, area: number, number: scene.number }],
+            }));
+        }
+        area = findGlobalArea(number, legacyHost, hosts)
+            || listGlobalAreas(hosts).find((entry) => (
+                entry.bindings.some((binding) => (
+                    Number(binding.number) === number
+                    && (!legacyHost || binding.host === legacyHost)
+                ))
+            ));
+        if (!area) {
+            return [];
+        }
     }
-    if (catalogSource === 'demo' || list.length <= 1) {
-        return listScenesForArea(area).map((scene) => {
-            const cloned = cloneScene(scene);
-            if (list.length > 1 && (host || list[0])) {
-                cloned.host = host || list[0];
-            }
-            return cloned;
-        });
+
+    if (catalogSource === 'demo' || hosts.length <= 1) {
+        const number = Number(area.number);
+        const host = (area.bindings && area.bindings[0] && area.bindings[0].host) || hosts[0] || '';
+        return listScenesForArea(number).map((scene) => ({
+            ...cloneScene(scene),
+            key: sceneMergeKey(scene, host),
+            bindings: [{ host, area: number, number: scene.number }],
+        }));
     }
-    const hostKey = String(host || '').trim();
-    if (!hostKey) {
-        return [];
-    }
-    const entry = catalogsByHost.get(hostKey);
-    if (!entry) {
-        return [];
-    }
-    return entry.scenes
-        .filter((scene) => scene.area === area)
-        .map((scene) => ({ ...cloneScene(scene), host: hostKey }));
+
+    const byKey = new Map();
+    (area.bindings || []).forEach((binding) => {
+        const hostKey = String(binding.host || '').trim();
+        const areaNumber = Number(binding.number);
+        const entry = catalogsByHost.get(hostKey);
+        if (!entry || !Number.isInteger(areaNumber)) {
+            return;
+        }
+        entry.scenes
+            .filter((scene) => scene.area === areaNumber)
+            .forEach((scene) => {
+                const key = sceneMergeKey(scene, hostKey);
+                if (!byKey.has(key)) {
+                    byKey.set(key, {
+                        number: scene.number,
+                        name: scene.name || `Scene ${scene.number}`,
+                        area: areaNumber,
+                        key,
+                        bindings: [],
+                    });
+                }
+                byKey.get(key).bindings.push({
+                    host: hostKey,
+                    area: areaNumber,
+                    number: scene.number,
+                });
+            });
+    });
+    return [...byKey.values()];
 }
 
-export function findGlobalArea(areaNumber, host = '', hosts = []) {
+export function findGlobalArea(areaKeyOrNumber, host = '', hosts = []) {
+    const list = listGlobalAreas(hosts);
+    if (typeof areaKeyOrNumber === 'string' && areaKeyOrNumber !== '' && !/^\d+$/.test(areaKeyOrNumber)) {
+        return list.find((area) => area.key === areaKeyOrNumber) || null;
+    }
+    const number = Number(areaKeyOrNumber);
     const wantHost = String(host || '').trim();
-    return listGlobalAreas(hosts).find((area) => (
-        Number(area.number) === Number(areaNumber)
-        && String(area.host || '') === wantHost
-    )) || null;
+    return list.find((area) => {
+        if (wantHost) {
+            return area.bindings.some((binding) => (
+                Number(binding.number) === number && binding.host === wantHost
+            ));
+        }
+        return Number(area.number) === number || area.key === String(areaKeyOrNumber);
+    }) || null;
+}
+
+/** Look up area/scene display names for a numeric id on one host (or active catalog). */
+export function lookupAreaSceneNames(areaNumber, sceneNumber, host = '') {
+    const hostKey = String(host || '').trim();
+    const entry = hostKey && catalogsByHost.has(hostKey)
+        ? catalogsByHost.get(hostKey)
+        : {
+            areas: catalogSource === 'live' ? liveAreas : [],
+            scenes: catalogSource === 'live' ? liveScenes : [],
+        };
+    if (catalogSource === 'demo' && !hostKey) {
+        const area = DEMO_AREAS.find((item) => item.number === Number(areaNumber));
+        const scene = DEMO_SCENES.find((item) => item.number === Number(sceneNumber));
+        return {
+            areaName: area ? area.name : '',
+            sceneName: scene ? scene.name : '',
+        };
+    }
+    if (!entry) {
+        return { areaName: '', sceneName: '' };
+    }
+    const area = (entry.areas || []).find((item) => item.number === Number(areaNumber));
+    const scene = (entry.scenes || []).find((item) => item.number === Number(sceneNumber));
+    return {
+        areaName: area ? area.name : '',
+        sceneName: scene ? scene.name : '',
+    };
+}
+
+/**
+ * Find every host binding for an area name + scene name pair (Global / multi save).
+ * Blank names do not cross-match.
+ */
+export function findSceneBindingsByNames(areaName, sceneName, hosts = []) {
+    const areaKey = catalogNameKey(areaName);
+    const sceneKey = catalogNameKey(sceneName);
+    if (!areaKey || !sceneKey) {
+        return [];
+    }
+    const list = normalizeHostList(hosts);
+    const bindings = [];
+    const searchHosts = list.length ? list : [...catalogsByHost.keys()];
+    searchHosts.forEach((host) => {
+        const entry = catalogsByHost.get(host);
+        if (!entry) {
+            return;
+        }
+        const areas = entry.areas.filter((area) => catalogNameKey(area.name) === areaKey);
+        areas.forEach((area) => {
+            entry.scenes
+                .filter((scene) => (
+                    scene.area === area.number
+                    && catalogNameKey(scene.name) === sceneKey
+                ))
+                .forEach((scene) => {
+                    bindings.push({
+                        host,
+                        area: area.number,
+                        number: scene.number,
+                    });
+                });
+        });
+    });
+    return bindings;
 }

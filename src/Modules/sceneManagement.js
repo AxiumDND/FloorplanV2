@@ -1,11 +1,13 @@
 import {
     catalogFiltersForObjectHost,
     defaultHostForNewPlanObject,
+    getCachedNpuConnection,
     loadSceneButtonData,
     readObjectHostPicker,
     sendOptionsForObjectHost,
     syncObjectHostPicker,
 } from './settingsManagement.js';
+import './npuHostBinding.js';
 import {
     getCurrentFloor,
     getFloorStage,
@@ -34,6 +36,7 @@ import {
     assembleSceneDefinition,
     buildSceneSetSaveCommand,
     clearDemoSceneLevels,
+    definitionForHost,
     demoSceneDefinition,
     formatLevelLabel,
     formatRgbCommandValue,
@@ -45,6 +48,7 @@ import {
     isTwColourKind,
     levelEditKey,
     levelToPercent,
+    mergeHostSceneDefinitions,
     percentToLevel,
     saveDemoSceneDefinition,
     sceneSetNamesQuery,
@@ -63,12 +67,15 @@ import {
     TW_KELVIN_STEP,
 } from './valuePipSlider.js';
 import {
+    ensureAllHostsSceneCatalog,
     ensureNpuSceneCatalog,
     findArea,
     findScene,
+    findSceneBindingsByNames,
     getCatalogSource,
     listAreas,
     listScenesForArea,
+    lookupAreaSceneNames,
     useDemoSceneCatalog,
 } from './npuCatalog.js';
 import { nextFreePlanPosition } from './planPlacement.js';
@@ -234,11 +241,49 @@ function isDemoMode() {
     return document.body?.dataset?.demoMode === 'true';
 }
 
-function sendSceneCommand(button, command) {
+function sendSceneCommand(button, command, hostOverride) {
     if (!command) {
         return;
     }
-    hostApi.sendCommand(command, sendOptionsForObjectHost(button && button.dataset && button.dataset.host));
+    const host = hostOverride != null
+        ? hostOverride
+        : (button && button.dataset && button.dataset.host);
+    hostApi.sendCommand(command, sendOptionsForObjectHost(host));
+}
+
+const hostBinding = globalThis.ModeFloorplanNpuHostBinding;
+
+/**
+ * Resolve every NPU binding for a scene button / Global tile.
+ * Multi-NPU: match by area name + scene name across catalogs; single-NPU: one binding.
+ */
+async function resolveSceneBindings(button) {
+    if (button && Array.isArray(button._sceneBindings) && button._sceneBindings.length) {
+        return button._sceneBindings.map((binding) => ({
+            host: String(binding.host || '').trim(),
+            area: Number(binding.area),
+            number: Number(binding.number != null ? binding.number : binding.scene),
+        }));
+    }
+    const scene = sceneNumber(button && button.dataset);
+    const area = Number(button && button.dataset && button.dataset.area);
+    const host = String((button && button.dataset && button.dataset.host) || '').trim();
+    const fallback = (Number.isInteger(area) && scene != null)
+        ? [{ host, area, number: scene }]
+        : [];
+    if (!button || scene == null) {
+        return fallback;
+    }
+    const connection = getCachedNpuConnection();
+    if (!hostBinding.shouldShowHostPicker(connection.hosts)) {
+        return fallback;
+    }
+    await ensureAllHostsSceneCatalog(connection.hosts).catch(() => null);
+    const names = lookupAreaSceneNames(area, scene, host);
+    const areaName = button._sceneAreaName || names.areaName;
+    const sceneName = names.sceneName;
+    const matched = findSceneBindingsByNames(areaName, sceneName, connection.hosts);
+    return matched.length ? matched : fallback;
 }
 
 /**
@@ -849,23 +894,24 @@ function collectGatewayMessages(isComplete, timeoutMs = QUERY_TIMEOUT_MS) {
     });
 }
 
-async function loadSceneDefinition(button) {
-    if (isDemoMode()) {
-        return demoSceneDefinition(button.dataset);
-    }
-
-    const setQuery = sceneSetQuery(button.dataset);
-    const namesQuery = sceneSetNamesQuery(button.dataset);
+async function loadSceneDefinitionForBinding(button, binding) {
+    const dataset = {
+        scene: String(binding.number),
+        area: String(binding.area),
+        host: binding.host || '',
+    };
+    const setQuery = sceneSetQuery(dataset);
+    const namesQuery = sceneSetNamesQuery(dataset);
     if (!setQuery || !namesQuery) {
         throw new Error('No scene assigned.');
     }
 
     const setWait = collectGatewayMessages(isSceneSetComplete);
-    sendSceneCommand(button, setQuery);
+    sendSceneCommand(button, setQuery, binding.host);
     const setMessages = await setWait;
 
     const namesWait = collectGatewayMessages(isSceneSetNamesComplete);
-    sendSceneCommand(button, namesQuery);
+    sendSceneCommand(button, namesQuery, binding.host);
     let nameMessages = [];
     try {
         nameMessages = await namesWait;
@@ -874,7 +920,41 @@ async function loadSceneDefinition(button) {
         nameMessages = [];
     }
 
-    const definition = assembleSceneDefinition(setMessages, nameMessages);
+    return {
+        host: binding.host || '',
+        binding,
+        scene: binding.number,
+        area: binding.area,
+        definition: assembleSceneDefinition(setMessages, nameMessages),
+    };
+}
+
+async function loadSceneDefinition(button) {
+    if (isDemoMode()) {
+        return demoSceneDefinition(button.dataset);
+    }
+
+    const bindings = await resolveSceneBindings(button);
+    if (!bindings.length) {
+        throw new Error('No scene assigned.');
+    }
+
+    // Query hosts one at a time so overlapping scene numbers do not interleave replies.
+    const parts = [];
+    for (const binding of bindings) {
+        // eslint-disable-next-line no-await-in-loop
+        parts.push(await loadSceneDefinitionForBinding(button, binding));
+    }
+
+    const definition = bindings.length === 1
+        ? {
+            ...parts[0].definition,
+            bindings,
+            multiHost: false,
+            host: bindings[0].host || '',
+        }
+        : mergeHostSceneDefinitions(parts);
+
     const hasColourSides = Boolean(
         (definition.twColours && definition.twColours.length)
         || (definition.rgbColours && definition.rgbColours.length)
@@ -1132,7 +1212,36 @@ function readRgbColourEditsFromPopup() {
     return edits;
 }
 
-async function openSceneLevelsPopup(button) {
+/**
+ * Open the levels editor for explicit multi-NPU bindings (Global merged tiles).
+ * `bindings`: [{ host, area, number }, ...]
+ */
+export function openSceneLevelsForBindings({ name = '', areaName = '', bindings = [] } = {}) {
+    const list = (Array.isArray(bindings) ? bindings : [])
+        .map((binding) => ({
+            host: String(binding.host || '').trim(),
+            area: Number(binding.area),
+            number: Number(binding.number != null ? binding.number : binding.scene),
+        }))
+        .filter((binding) => Number.isInteger(binding.number) && binding.number >= 1);
+    if (!list.length) {
+        return;
+    }
+    const synthetic = document.createElement('button');
+    synthetic.type = 'button';
+    synthetic.className = 'scene-button scene-levels-anchor';
+    synthetic.hidden = true;
+    synthetic.dataset.name = name || `Scene ${list[0].number}`;
+    synthetic.dataset.area = String(list[0].area || '');
+    synthetic.dataset.scene = String(list[0].number);
+    synthetic.dataset.host = list[0].host || '';
+    synthetic._sceneBindings = list;
+    synthetic._sceneAreaName = areaName || '';
+    document.body.appendChild(synthetic);
+    openSceneLevelsPopup(synthetic, { detachOnClose: true });
+}
+
+async function openSceneLevelsPopup(button, { detachOnClose = false } = {}) {
     const popup = ensureLevelsPopup();
     const scene = sceneNumber(button.dataset);
     if (scene === null) {
@@ -1140,13 +1249,16 @@ async function openSceneLevelsPopup(button) {
     }
 
     closeSceneControlMenu(button);
-    levelsState = { button, definition: null, saving: false };
+    levelsState = { button, definition: null, saving: false, detachOnClose };
     popup.hidden = false;
     button.classList.add('levels-open');
     positionLevelsPopup(button);
 
     popup.querySelector('.scene-levels-title').textContent = button.dataset.name || `Scene ${scene}`;
-    popup.querySelector('.scene-levels-subtitle').textContent = describeSceneButton(button.dataset);
+    const bindingHint = Array.isArray(button._sceneBindings) && button._sceneBindings.length > 1
+        ? ` · ${button._sceneBindings.length} NPUs`
+        : '';
+    popup.querySelector('.scene-levels-subtitle').textContent = `${describeSceneButton(button.dataset)}${bindingHint}`;
     popup.querySelector('.scene-levels-list').innerHTML = '';
     popup.querySelector('.scene-levels-save').disabled = true;
     setLevelsStatus('Loading channel levels…');
@@ -1162,9 +1274,13 @@ async function openSceneLevelsPopup(button) {
         const twCount = (definition.twColours || []).length;
         const rgbCount = (definition.rgbColours || []).length;
         const levelCount = (definition.levels || []).length;
+        const hostCount = definition.multiHost
+            ? (definition.bindings || []).length
+            : 0;
         const extras = [
             twCount ? `${twCount} TW` : '',
             rgbCount ? `${rgbCount} RGB` : '',
+            hostCount > 1 ? `${hostCount} NPUs` : '',
         ].filter(Boolean);
         const extraNote = extras.length ? ` · ${extras.join(' · ')}` : '';
         setLevelsStatus(
@@ -1186,16 +1302,23 @@ function positionLevelsPopup(button) {
     if (!levelsPopup || levelsPopup.hidden) {
         return;
     }
-    const rect = button.getBoundingClientRect();
     const panel = levelsPopup.querySelector('.scene-levels-panel');
     const gap = 10;
     const width = panel.offsetWidth || 280;
     const height = panel.offsetHeight || 240;
-    let left = rect.left + (rect.width / 2) - (width / 2);
-    let top = rect.bottom + gap;
-    left = Math.max(12, Math.min(left, window.innerWidth - width - 12));
-    if (top + height > window.innerHeight - 12) {
-        top = Math.max(12, rect.top - height - gap);
+    let left;
+    let top;
+    if (!button || !button.isConnected || button.hidden) {
+        left = Math.max(12, (window.innerWidth - width) / 2);
+        top = Math.max(12, (window.innerHeight - height) / 2);
+    } else {
+        const rect = button.getBoundingClientRect();
+        left = rect.left + (rect.width / 2) - (width / 2);
+        top = rect.bottom + gap;
+        left = Math.max(12, Math.min(left, window.innerWidth - width - 12));
+        if (top + height > window.innerHeight - 12) {
+            top = Math.max(12, rect.top - height - gap);
+        }
     }
     levelsPopup.style.left = `${Math.round(left)}px`;
     levelsPopup.style.top = `${Math.round(top)}px`;
@@ -1225,24 +1348,40 @@ async function saveSceneLevelsFromPopup() {
             return;
         }
 
-        const command = buildSceneSetSaveCommand(button.dataset.scene, edited);
-        if (!command) {
-            throw new Error('Could not build the scene save command.');
+        const bindings = (edited.bindings && edited.bindings.length)
+            ? edited.bindings
+            : await resolveSceneBindings(button);
+        if (!bindings.length) {
+            throw new Error('Could not resolve NPU bindings for this scene.');
         }
 
-        const ackWait = collectGatewayMessages((messages) => messages.some((message) => {
-            const text = String(message || '');
-            return /^!SCNSETACK,/i.test(text);
-        }));
-        sendSceneCommand(button, command);
-        const replies = await ackWait;
-        const ack = replies.map((message) => String(message)).find((message) => /^!SCNSETACK,/i.test(message));
-        const parts = ack.replace(/;$/, '').split(',');
-        const ok = Number(parts[2]) === 1;
-        if (!ok) {
-            throw new Error('NPU did not accept the scene save (token busy or not editable).');
+        // Save sequentially per host so SCNSETACK replies stay unambiguous.
+        for (const binding of bindings) {
+            const scoped = definitionForHost(edited, binding.host || '');
+            const command = buildSceneSetSaveCommand(String(binding.number), scoped);
+            if (!command) {
+                throw new Error(`Could not build the scene save command for ${binding.host || 'primary'}.`);
+            }
+            const ackWait = collectGatewayMessages((messages) => messages.some((message) => {
+                const text = String(message || '');
+                return /^!SCNSETACK,/i.test(text);
+            }));
+            sendSceneCommand(button, command, binding.host);
+            // eslint-disable-next-line no-await-in-loop
+            const replies = await ackWait;
+            const ack = replies.map((message) => String(message)).find((message) => /^!SCNSETACK,/i.test(message));
+            const parts = ack.replace(/;$/, '').split(',');
+            const ok = Number(parts[2]) === 1;
+            if (!ok) {
+                throw new Error(
+                    `NPU ${binding.host || 'primary'} did not accept the scene save (token busy or not editable).`
+                );
+            }
         }
-        setLevelsStatus('Saved.', 'ok');
+        setLevelsStatus(
+            bindings.length > 1 ? `Saved to ${bindings.length} NPUs.` : 'Saved.',
+            'ok'
+        );
         levelsState.saving = false;
         saveBtn.disabled = false;
         setTimeout(() => closeSceneLevelsPopup(), 450);
@@ -1256,6 +1395,9 @@ async function saveSceneLevelsFromPopup() {
 export function closeSceneLevelsPopup() {
     if (levelsState && levelsState.button) {
         levelsState.button.classList.remove('levels-open');
+        if (levelsState.detachOnClose && levelsState.button.parentNode) {
+            levelsState.button.remove();
+        }
     }
     levelsState = null;
     if (!levelsPopup) {

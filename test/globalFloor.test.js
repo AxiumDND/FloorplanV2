@@ -315,7 +315,7 @@ test('empty live catalog shows a waiting message on Global', async () => {
     delete global.document;
 });
 
-test('Global multi-NPU merges catalogs and recalls on the bound host', async () => {
+test('Global multi-NPU merges by name and recalls on every matching host', async () => {
     mountDom();
     document.body.dataset.demoMode = 'false';
     const commands = [];
@@ -330,7 +330,7 @@ test('Global multi-NPU merges catalogs and recalls on the bound host', async () 
                     return {
                         success: true,
                         data: {
-                            areas: [{ number: 1, name: 'Hall A' }],
+                            areas: [{ number: 1, name: 'Hall' }],
                             scenes: [{ number: 11, name: 'Day', area: 1 }],
                         },
                     };
@@ -339,8 +339,8 @@ test('Global multi-NPU merges catalogs and recalls on the bound host', async () 
                     return {
                         success: true,
                         data: {
-                            areas: [{ number: 1, name: 'Hall B' }],
-                            scenes: [{ number: 12, name: 'Night', area: 1 }],
+                            areas: [{ number: 7, name: 'Hall' }],
+                            scenes: [{ number: 71, name: 'Day', area: 7 }],
                         },
                     };
                 }
@@ -368,22 +368,24 @@ test('Global multi-NPU merges catalogs and recalls on the bound host', async () 
 
     const pane = document.getElementById('floor-pane-global');
     const areaTiles = pane.querySelectorAll('.global-floor-area-tile');
-    assert.equal(areaTiles.length, 2);
-    assert.ok([...areaTiles].every((tile) => tile.querySelector('.global-floor-tile-host')));
+    assert.equal(areaTiles.length, 1);
+    assert.equal(areaTiles[0].querySelector('.global-floor-tile-name').textContent, 'Hall');
+    assert.equal(areaTiles[0].querySelector('.global-floor-tile-host').textContent, '2 NPUs');
+    areaTiles[0].click();
 
-    const hallB = pane.querySelector('.global-floor-area-tile[data-area="1"][data-host="10.0.0.2"]');
-    assert.ok(hallB);
-    assert.equal(hallB.querySelector('.global-floor-tile-name').textContent, 'Hall B');
-    assert.equal(hallB.querySelector('.global-floor-tile-host').textContent, '10.0.0.2');
-    hallB.click();
+    const day = pane.querySelector('.global-floor-scene-tile');
+    assert.ok(day);
+    assert.equal(day.querySelector('.global-floor-tile-name').textContent, 'Day');
+    day.click();
 
-    const night = pane.querySelector('.global-floor-scene-tile[data-scene="12"][data-host="10.0.0.2"]');
-    assert.ok(night);
-    night.click();
-
-    assert.equal(commands.length, 1);
-    assert.equal(commands[0].command, '$SCNRECALL,12;?SCN,12;');
-    assert.deepEqual(commands[0].options, { host: '10.0.0.2' });
+    assert.equal(commands.length, 2);
+    assert.deepEqual(
+        commands.map((entry) => entry.command).sort(),
+        ['$SCNRECALL,11;?SCN,11;', '$SCNRECALL,71;?SCN,71;'].sort()
+    );
+    // Primary binding omits host override; secondary routes via options.host.
+    const routed = commands.map((entry) => entry.options.host || '10.0.0.1').sort();
+    assert.deepEqual(routed, ['10.0.0.1', '10.0.0.2']);
 
     setCachedNpuConnection({ host: '', hosts: [] });
     useDemoSceneCatalog();

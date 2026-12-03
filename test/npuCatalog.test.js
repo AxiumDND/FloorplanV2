@@ -154,6 +154,7 @@ test('ensureAllHostsSceneCatalog merges Area/Scene Info from every host', async 
         listGlobalAreas,
         listGlobalScenesForArea,
         findGlobalArea,
+        findSceneBindingsByNames,
         useEmptySceneCatalog,
         useDemoSceneCatalog,
         getCatalogSource,
@@ -172,8 +173,11 @@ test('ensureAllHostsSceneCatalog merges Area/Scene Info from every host', async 
                     return {
                         success: true,
                         data: {
-                            areas: [{ number: 1, name: 'Kitchen A' }],
-                            scenes: [{ number: 11, name: 'Day', area: 1 }],
+                            areas: [{ number: 1, name: 'Kitchen' }],
+                            scenes: [
+                                { number: 11, name: 'Day', area: 1 },
+                                { number: 12, name: 'Evening', area: 1 },
+                            ],
                         },
                     };
                 }
@@ -182,11 +186,12 @@ test('ensureAllHostsSceneCatalog merges Area/Scene Info from every host', async 
                         success: true,
                         data: {
                             areas: [
-                                { number: 1, name: 'Kitchen B' },
+                                { number: 4, name: 'Kitchen' },
                                 { number: 2, name: 'Lounge' },
                             ],
                             scenes: [
-                                { number: 21, name: 'Evening', area: 1 },
+                                { number: 41, name: 'Day', area: 4 },
+                                { number: 42, name: 'Night', area: 4 },
                                 { number: 22, name: 'Off', area: 2 },
                             ],
                         },
@@ -205,22 +210,33 @@ test('ensureAllHostsSceneCatalog merges Area/Scene Info from every host', async 
         assert.deepEqual(fetches.sort(), ['10.0.0.1', '10.0.0.2']);
         assert.equal(getCatalogSource(), 'live');
         // Active editor catalog stays on primary only.
-        assert.deepEqual(listAreas(), [{ number: 1, name: 'Kitchen A' }]);
+        assert.deepEqual(listAreas(), [{ number: 1, name: 'Kitchen' }]);
 
         const areas = listGlobalAreas(hosts);
-        assert.equal(areas.length, 3);
-        assert.ok(areas.some((area) => area.number === 1 && area.host === '10.0.0.1' && area.name === 'Kitchen A'));
-        assert.ok(areas.some((area) => area.number === 1 && area.host === '10.0.0.2' && area.name === 'Kitchen B'));
-        assert.ok(areas.some((area) => area.number === 2 && area.host === '10.0.0.2'));
+        // Kitchen merged by name; Lounge stays separate.
+        assert.equal(areas.length, 2);
+        const kitchen = areas.find((area) => area.key === 'kitchen');
+        assert.ok(kitchen);
+        assert.equal(kitchen.bindings.length, 2);
+        assert.ok(areas.some((area) => area.key === 'lounge'));
 
+        const kitchenScenes = listGlobalScenesForArea(kitchen, hosts);
+        assert.equal(kitchenScenes.length, 3); // Day (merged), Evening, Night
+        const day = kitchenScenes.find((scene) => scene.key === 'day');
+        assert.ok(day);
+        assert.equal(day.bindings.length, 2);
         assert.deepEqual(
-            listGlobalScenesForArea(1, '10.0.0.2', hosts).map((scene) => scene.number),
-            [21]
+            day.bindings.map((binding) => binding.number).sort(),
+            [11, 41]
         );
-        assert.equal(findGlobalArea(1, '10.0.0.1', hosts).name, 'Kitchen A');
-        assert.equal(findGlobalArea(1, '10.0.0.2', hosts).name, 'Kitchen B');
+
+        assert.equal(findGlobalArea('kitchen', '', hosts).name, 'Kitchen');
+        assert.deepEqual(
+            findSceneBindingsByNames('Kitchen', 'Day', hosts).map((binding) => binding.host).sort(),
+            ['10.0.0.1', '10.0.0.2']
+        );
         assert.equal(listGlobalAreas(['10.0.0.1']).length, 1);
-        assert.equal(listGlobalAreas(['10.0.0.1'])[0].host, undefined);
+        assert.equal(listGlobalAreas(['10.0.0.1'])[0].bindings.length, 1);
     } finally {
         if (previousWindow === undefined) {
             delete globalThis.window;
