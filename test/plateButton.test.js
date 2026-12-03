@@ -120,9 +120,10 @@ test('paletteColour maps documented eDIN button palette entries to RGB', async (
     assert.equal(paletteColour(0).hex, '#111418');
     assert.deepEqual(paletteColour(3).rgb, { r: 63, g: 191, b: 106 });
     assert.equal(paletteCssRgb(3), 'rgb(63, 191, 106)');
-    // On colour drives the centre pot on black keys.
+    // On colour drives the centre slit on black keys (demo keypad blue = palette 4; sticky green is UI state).
     assert.equal(buttonPotColour(6), 'rgb(46, 196, 199)');
     assert.equal(buttonPotColour(4), 'rgb(61, 126, 232)');
+    assert.equal(paletteColour(3).hex, '#3fbf6a'); // pressed/mode-set green matches palette Green
     assert.equal(buttonDisplayName({ text: 'Day', name: 'Style' }, 1), 'Day');
     assert.equal(buttonDisplayName({ text: '', name: 'Style' }, 1), 'Style');
     assert.equal(buttonDisplayName({}, 4), 'Button 4');

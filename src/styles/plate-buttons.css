@@ -1,4 +1,4 @@
-/* Wall plate — diagonal stainless face; equal black keys; centre On-colour pot */
+/* Wall plate — diagonal stainless face; equal black keys; centre On-colour slit */
 
 .wall-plate {
   position: absolute;
@@ -379,33 +379,44 @@
     0 0 10px color-mix(in srgb, var(--plate-btn-pot) 30%, transparent);
 }
 
-/* Demo 10-btn: black keys, blue pot idle → green pot while pressed/held */
+/* Demo 10-btn: black keys, blue On-colour slit idle */
 .plate-popup-btn.is-demo-keypad {
   --plate-demo-pot: #3d7ee8;
   --plate-btn-pot: var(--plate-demo-pot);
 }
 
+/* Demo keypad: green while pressed/held; any demo button: sticky green when mode is set */
 .plate-popup-btn.is-demo-keypad:active,
 .plate-popup-btn.is-demo-keypad.is-pressed,
-.plate-popup-btn.is-demo-keypad.is-held {
+.plate-popup-btn.is-demo-keypad.is-held,
+.plate-popup-btn.is-mode-set {
   --plate-demo-pot: #3fbf6a;
   --plate-btn-pot: #3fbf6a;
   filter: none;
 }
 
-/* Centre pot only — no on-face numbers/text; On colour / demo blue→green */
+/*
+ * Centre On-colour slit (pill/oval bar) — demo + live RGB.
+ * Horizontal glowing bar matching SGP / Landing-plate reference; no on-face numbers/text.
+ */
+.plate-popup-btn-slit,
 .plate-popup-btn-pot {
-  width: clamp(8px, 34cqh, 16px);
-  height: clamp(8px, 34cqh, 16px);
-  border-radius: 50%;
+  width: clamp(16px, 52cqw, 34px);
+  height: clamp(3px, 14cqh, 6px);
+  border-radius: 999px;
   flex: 0 0 auto;
   background:
-    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.45), transparent 45%),
-    var(--plate-btn-pot);
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, #fff 55%, var(--plate-btn-pot)) 0%,
+      var(--plate-btn-pot) 45%,
+      color-mix(in srgb, #000 25%, var(--plate-btn-pot)) 100%
+    );
   box-shadow:
-    0 0 4px color-mix(in srgb, var(--plate-btn-pot) 75%, transparent),
-    0 0 9px color-mix(in srgb, var(--plate-btn-pot) 40%, transparent),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.35);
+    0 0 3px color-mix(in srgb, var(--plate-btn-pot) 95%, transparent),
+    0 0 8px color-mix(in srgb, var(--plate-btn-pot) 70%, transparent),
+    0 0 14px color-mix(in srgb, var(--plate-btn-pot) 40%, transparent),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.45);
   transition: background 0.12s ease, box-shadow 0.12s ease;
 }
 

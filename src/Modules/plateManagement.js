@@ -49,6 +49,8 @@ let platePopup = null;
 let popupPlate = null;
 /** @type {{ plate: HTMLElement, btn: number, held: boolean, timer: ReturnType<typeof setTimeout>|null }|null} */
 let activeButtonPress = null;
+/** Demo only: last-activated / currently set button mode (sticky green On-colour slit). */
+let demoModeSetBtn = null;
 /** @type {ResizeObserver|null} */
 let plateCalloutResizeObserver = null;
 /** @type {number|null} */
@@ -714,12 +716,21 @@ function applyFaceToButtonElement(button, info) {
     const caption = buttonDisplayName(info, info.btn);
     const demoKeypad = info.demoKeypad === true || button.classList.contains('is-demo-keypad');
     button.classList.toggle('is-demo-keypad', demoKeypad);
-    // Black equal keys with no on-face text; On colour is only the centre pot.
-    // Demo keypad: blue pot idle → green while pressed/held.
-    button.style.setProperty(
-        '--plate-btn-pot',
-        demoKeypad ? 'var(--plate-demo-pot, #3d7ee8)' : buttonPotColour(info.colour)
-    );
+    // Black equal keys with no on-face text; On colour is only the centre slit.
+    // Demo: slit uses --plate-demo-pot so .is-mode-set can latch sticky green without fighting inline RGB.
+    // Demo keypad idle is blue; other demo layouts keep their On-colour as the idle fallback.
+    const livePot = buttonPotColour(info.colour);
+    if (isDemoMode()) {
+        const idlePot = demoKeypad ? '#3d7ee8' : livePot;
+        button.style.setProperty('--plate-btn-pot', `var(--plate-demo-pot, ${idlePot})`);
+        button.classList.toggle(
+            'is-mode-set',
+            demoModeSetBtn != null && Number(info.btn) === Number(demoModeSetBtn)
+        );
+    } else {
+        button.style.setProperty('--plate-btn-pot', livePot);
+        button.classList.remove('is-mode-set');
+    }
     button.title = `${caption} (button ${info.btn}) — press or hold`;
     button.setAttribute('aria-label', `${caption}, button ${info.btn}`);
 }
@@ -887,7 +898,32 @@ function clearActiveButtonPress() {
         clearTimeout(activeButtonPress.timer);
     }
     activeButtonPress = null;
-    setActivePlateCallout(null);
+    if (!(isDemoMode() && demoModeSetBtn != null)) {
+        setActivePlateCallout(null);
+    }
+}
+
+/** Demo: sticky green On-colour slit for the currently set button mode (clears previous). */
+function setDemoModeSetButton(btn) {
+    if (!isDemoMode() || !platePopup) {
+        return;
+    }
+    demoModeSetBtn = btn == null ? null : Number(btn);
+    platePopup.querySelectorAll('.plate-popup-btn').forEach((button) => {
+        const isSet = demoModeSetBtn != null && Number(button.dataset.btn) === demoModeSetBtn;
+        button.classList.toggle('is-mode-set', isSet);
+    });
+    setActivePlateCallout(demoModeSetBtn);
+}
+
+function clearDemoModeSetButton() {
+    demoModeSetBtn = null;
+    if (!platePopup) {
+        return;
+    }
+    platePopup.querySelectorAll('.plate-popup-btn.is-mode-set').forEach((button) => {
+        button.classList.remove('is-mode-set');
+    });
 }
 
 function sendPlateCommand(command) {
@@ -913,6 +949,8 @@ function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
     setActivePlateCallout(btn);
 
     if (isDemoMode()) {
+        // Latch sticky green as soon as the mode is chosen (stays after release).
+        setDemoModeSetButton(btn);
         activeButtonPress = { plate, btn, held: false, timer: null, demo: true };
         activeButtonPress.timer = setTimeout(() => {
             if (!activeButtonPress || activeButtonPress.btn !== btn) {
@@ -952,7 +990,9 @@ function endPlateButtonPress(plate, btn, buttonEl) {
     const active = activeButtonPress;
     if (!active || active.btn !== btn || active.plate !== plate) {
         buttonEl.classList.remove('is-pressed', 'is-held');
-        setActivePlateCallout(null);
+        if (!(isDemoMode() && demoModeSetBtn != null)) {
+            setActivePlateCallout(null);
+        }
         return;
     }
     if (active.timer) {
@@ -961,10 +1001,11 @@ function endPlateButtonPress(plate, btn, buttonEl) {
     }
     const held = active.held === true;
     activeButtonPress = null;
+    // Drop press/hold chrome; demo mode-set green stays via is-mode-set.
     buttonEl.classList.remove('is-pressed', 'is-held');
-    setActivePlateCallout(null);
 
     if (active.demo) {
+        setDemoModeSetButton(btn);
         setPopupStatus(
             held ? `Demo hold & release · button ${btn}` : `Demo short press · button ${btn}`,
             'ok'
@@ -972,6 +1013,7 @@ function endPlateButtonPress(plate, btn, buttonEl) {
         return;
     }
 
+    setActivePlateCallout(null);
     if (sendPlateCommand(releaseCommand(plate.dataset, btn, { held }))) {
         setPopupStatus(
             held ? `Hold & release · button ${btn}` : `Short press · button ${btn}`,
@@ -1030,7 +1072,7 @@ function buildPlatePopupSlot(plate, btn, faces, { empty = false } = {}) {
     button.type = 'button';
     button.className = 'plate-popup-btn';
     button.dataset.btn = String(btn);
-    button.innerHTML = '<span class="plate-popup-btn-pot" aria-hidden="true"></span>';
+    button.innerHTML = '<span class="plate-popup-btn-slit" aria-hidden="true"></span>';
     applyFaceToButtonElement(button, info);
     bindPlatePopupButton(plate, btn, button);
     slot.appendChild(button);
@@ -1042,6 +1084,7 @@ function renderPlatePopupButtons(plate) {
         return;
     }
     clearActiveButtonPress();
+    clearDemoModeSetButton();
     setActivePlateCallout(null);
     const face = platePopup.querySelector('.plate-popup-face');
     face.innerHTML = '';
@@ -1105,6 +1148,7 @@ function openPlatePopup(plate) {
 
 export function closePlatePopup() {
     clearActiveButtonPress();
+    clearDemoModeSetButton();
     setActivePlateCallout(null);
     popupPlate = null;
     if (!platePopup) {
