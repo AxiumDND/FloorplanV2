@@ -29,7 +29,7 @@ function call(method, ...args) {
     return fn.apply(api, args);
 }
 
-/** True when a backing host bridge is present (Electron preload today). */
+/** True when Electron preload or Capacitor `installCapacitorHost()` has set `window.myAPI`. */
 export function hasHostApi() {
     return typeof window !== 'undefined' && !!window.myAPI;
 }

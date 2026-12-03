@@ -1,8 +1,11 @@
 /**
- * Capacitor / Android shell adapter — implements window.myAPI for the shared renderer.
+ * Capacitor / Android shell adapter — thin host implementing `window.myAPI`
+ * for the shared renderer (same contract as Electron preload; call via `hostApi`).
+ *
  * Demo-first; HTTP gateway when not in demo (New / Open project).
  * Info catalog via browser HTTP GET /info; live events via ModeTcpSocket (TCP 26).
  * Open uses SAF document picker + JSZip; floor images via blob URLs.
+ * Demo/blank project shapes come from `projectSeed.js` (not a local copy).
  */
 
 import { createBrowserHttpGateway } from '../Modules/browserHttpGateway.js';

@@ -1,3 +1,5 @@
+// Electron-only NPU debug window (classic script, not the shared module graph).
+// Uses window.myAPI from preload directly — intentional exception to hostApi.
 const logEl = document.getElementById('debug-log');
 const metaEl = document.getElementById('debug-meta');
 const filterEl = document.getElementById('debug-direction-filter');

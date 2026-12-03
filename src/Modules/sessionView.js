@@ -1,3 +1,7 @@
+/**
+ * Apply a host session payload to the shared UI (floors, overlays, settings form, catalogs).
+ * Used after Open / New / Save / Demo and by Edit → Refresh data (`refreshLiveNpuCatalogs`).
+ */
 import { initializeFloors } from './floorManagement.js';
 import { initializeLights, refreshCircuitCatalogForProject } from './lightManagement.js';
 import { initializeSceneButtons, refreshSceneCatalogForProject } from './sceneManagement.js';

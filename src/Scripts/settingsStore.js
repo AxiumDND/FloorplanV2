@@ -1,3 +1,9 @@
+/**
+ * Electron main-process settings store (`userData/settings.json` + entity CRUD).
+ * Demo/blank project seeds come from shared `projectSeed` (also used by Capacitor).
+ * Passwords use Electron safeStorage via the injected `secrets` adapter — never packed
+ * into `.modefloorplan` files.
+ */
 const fs = require('fs');
 const path = require('path');
 

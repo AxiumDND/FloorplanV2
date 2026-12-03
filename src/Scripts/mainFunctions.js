@@ -1,3 +1,8 @@
+/**
+ * Electron main-process app core: settings, gateway, projects, demo/New session.
+ * This is the thick half of the desktop host; Capacitor mirrors the same `myAPI`
+ * contract in `capacitorAdapter.js` for the shared renderer + `hostApi`.
+ */
 const fs = require('fs');
 const path = require('path');
 

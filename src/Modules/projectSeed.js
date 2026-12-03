@@ -1,6 +1,11 @@
 /**
  * Shared demo / blank project seed for Electron settingsStore and Capacitor adapter.
- * Loadable from Node (require) and from ESM (side-effect import → globalThis).
+ *
+ * Why UMD: Electron main is CommonJS (`require`); Capacitor/renderer is ESM without a
+ * bundler. This file `module.exports` for Node and also sets
+ * `globalThis.ModeFloorplanProjectSeed` for `import './projectSeed.js'` side-effect use.
+ *
+ * Edit overlays here only — do not re-copy lights/scenes/pages/plates into the adapter.
  */
 (function (root, factory) {
     const api = factory();

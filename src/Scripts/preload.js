@@ -1,3 +1,8 @@
+/**
+ * Electron preload — exposes `window.myAPI` IPC bridge for the shared renderer.
+ * Keep method names aligned with Capacitor `installCapacitorHost()` and `hostApi.js`.
+ * Renderer code should prefer `hostApi` over calling `window.myAPI` directly.
+ */
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('myAPI', {

@@ -1,6 +1,9 @@
 /**
  * Shared .modefloorplan helpers (password scrub + constants).
- * Loadable from Node (require) and from ESM (side-effect import → globalThis).
+ *
+ * Used by Electron `projectPackage.js` (require) and browser
+ * `browserProjectPackage.js` (side-effect import → `globalThis.ModeFloorplanProjectPackage`).
+ * Packaged projects never carry machine-bound passwords.
  */
 (function (root, factory) {
     const api = factory();
