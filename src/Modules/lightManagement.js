@@ -210,6 +210,17 @@ export function bindLightEditor() {
     ensureIconPicker();
     ensureManualDeviceIdOptions();
 
+    const hostSelect = document.getElementById('edit-light-host');
+    if (hostSelect) {
+        hostSelect.addEventListener('change', () => {
+            if (!editingLight) {
+                return;
+            }
+            editingLight.dataset.host = readObjectHostPicker('edit-light-host', editingLight.dataset.host || '');
+            refreshLightEditorCatalog(editingLight, { force: true });
+        });
+    }
+
     const moduleSelect = document.getElementById('edit-light-module-select');
     moduleSelect.addEventListener('change', () => {
         if (moduleSelect.value === MANUAL_MODULE_VALUE) {
@@ -994,11 +1005,27 @@ function openLightEditor(light) {
 
     openEditor('lighteditmenu');
     document.getElementById('edit-light-name').focus();
-    const catalogFilters = catalogFiltersForObjectHost(light.dataset.host || '');
-    // Refresh names in the background; re-sync module + channel lists when the catalog arrives.
-    ensureNpuNamesCatalog(catalogFilters).then((result) => {
+    refreshLightEditorCatalog(light);
+}
+
+/**
+ * Load Info names/levels for the light’s bound NPU and refresh address/channel pickers.
+ * Call again when the editor NPU host select changes — catalogs are per-NPU.
+ */
+function refreshLightEditorCatalog(light, { force = false } = {}) {
+    if (!light) {
+        return Promise.resolve(null);
+    }
+    const hostBinding = readObjectHostPicker('edit-light-host', light.dataset.host || '');
+    const catalogFilters = catalogFiltersForObjectHost(hostBinding);
+    const namesPromise = force
+        ? refreshNpuCircuitCatalog(catalogFilters)
+            .catch((error) => ({ ok: false, error: error.message || String(error) }))
+        : ensureNpuNamesCatalog(catalogFilters);
+    // Refresh names for this host; re-sync module + channel lists when the catalog arrives.
+    const namesDone = namesPromise.then((result) => {
         if (!editingLight || editingLight !== light || !result || !result.ok) {
-            return;
+            return result;
         }
         const binding = readEditorModuleBinding() || {
             addr: formatAddress(light.dataset.module) || light.dataset.module,
@@ -1023,16 +1050,22 @@ function openLightEditor(light) {
         suggestCircuitFromLevels({ forceDimOnly: true });
         syncCircuitFieldVisibility();
         syncCircuitInferenceHint();
+        return result;
     });
-    if (!isDemoMode()) {
-        ensureNpuSceneCatalog(catalogFilters).then((result) => {
-            if (!editingLight || editingLight !== light || !result || !result.ok) {
-                return;
-            }
-            suggestCircuitFromLevels({ forceDimOnly: true });
-            syncCircuitInferenceHint();
-        });
+    if (isDemoMode()) {
+        return namesDone;
     }
+    const levelsDone = ensureNpuSceneCatalog(catalogFilters, {
+        force: force || Boolean(catalogFilters.host),
+    }).then((result) => {
+        if (!editingLight || editingLight !== light || !result || !result.ok) {
+            return result;
+        }
+        suggestCircuitFromLevels({ forceDimOnly: true });
+        syncCircuitInferenceHint();
+        return result;
+    });
+    return Promise.all([namesDone, levelsDone]);
 }
 
 function readChannelEditorValue() {

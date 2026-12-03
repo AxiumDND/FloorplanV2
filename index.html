@@ -167,6 +167,10 @@
       </button>
     </div>
     <div class="settings-panel-body">
+      <div id="edit-light-host-field" hidden>
+        <label class="settings-field" for="edit-light-host">NPU host</label>
+        <select id="edit-light-host"></select>
+      </div>
       <label class="settings-field" for="edit-light-name">Name</label>
       <input type="text" id="edit-light-name" />
       <p class="settings-field">Icon</p>
@@ -187,10 +191,6 @@
       <p id="edit-light-module-hint" class="settings-hint" hidden></p>
       <label class="settings-field" for="edit-light-channel-select">Channel</label>
       <select id="edit-light-channel-select"></select>
-      <div id="edit-light-host-field" hidden>
-        <label class="settings-field" for="edit-light-host">NPU host</label>
-        <select id="edit-light-host"></select>
-      </div>
       <div class="editor-actions">
         <button type="button" id="save-light-button" class="settings-primary-btn">Save</button>
         <button type="button" id="delete-light-button" class="settings-danger-btn">Delete</button>
@@ -245,6 +245,10 @@
       </button>
     </div>
     <div class="settings-panel-body">
+      <div id="edit-scene-host-field" hidden>
+        <label class="settings-field" for="edit-scene-host">NPU host</label>
+        <select id="edit-scene-host"></select>
+      </div>
       <label class="settings-field" for="edit-scene-name">Name</label>
       <input type="text" id="edit-scene-name" />
       <label class="settings-field" for="edit-scene-area">Area</label>
@@ -257,10 +261,6 @@
       <input type="text" id="edit-scene-manual" inputmode="numeric" maxlength="5" placeholder="1" hidden title="Scene number when the NPU catalog is empty" />
       <p id="edit-scene-number-hint" class="settings-hint">Scene number: —</p>
       <input type="hidden" id="edit-scene-number" value="0" />
-      <div id="edit-scene-host-field" hidden>
-        <label class="settings-field" for="edit-scene-host">NPU host</label>
-        <select id="edit-scene-host"></select>
-      </div>
       <label class="editor-check"><input type="checkbox" id="edit-scene-group-by-area" checked /> Share outer box with other scenes in this area</label>
       <div id="edit-scene-error" class="edit-menu-error" role="alert"></div>
       <div class="editor-actions">
@@ -301,6 +301,10 @@
       </button>
     </div>
     <div class="settings-panel-body">
+      <div id="edit-plate-host-field" hidden>
+        <label class="settings-field" for="edit-plate-host">NPU host</label>
+        <select id="edit-plate-host"></select>
+      </div>
       <label class="settings-field" for="edit-plate-name">Name</label>
       <input type="text" id="edit-plate-name" />
       <label class="settings-field" for="edit-plate-area">Area</label>
@@ -315,10 +319,6 @@
       <select id="edit-plate-device-id"></select>
       <label class="settings-field" for="edit-plate-layout">Layout</label>
       <select id="edit-plate-layout"></select>
-      <div id="edit-plate-host-field" hidden>
-        <label class="settings-field" for="edit-plate-host">NPU host</label>
-        <select id="edit-plate-host"></select>
-      </div>
       <p id="edit-plate-hint" class="settings-hint">Address — · Area — · Layout —</p>
       <div id="edit-plate-error" class="edit-menu-error" role="alert"></div>
       <div class="editor-actions">

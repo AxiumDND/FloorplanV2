@@ -142,6 +142,17 @@ export async function addSceneButtonToCurrentFloor() {
 export function bindSceneEditor() {
     ensureAreaOptions();
 
+    const hostSelect = document.getElementById('edit-scene-host');
+    if (hostSelect) {
+        hostSelect.addEventListener('change', () => {
+            if (!editingButton) {
+                return;
+            }
+            editingButton.dataset.host = readObjectHostPicker('edit-scene-host', editingButton.dataset.host || '');
+            refreshSceneEditorCatalog(editingButton, { force: true });
+        });
+    }
+
     document.getElementById('edit-scene-area').addEventListener('change', () => {
         populateSceneOptions(document.getElementById('edit-scene-area').value, '');
         syncSceneNumberHint();
@@ -1359,20 +1370,37 @@ function openSceneEditor(button) {
     document.getElementById('edit-scene-error').textContent = '';
     syncObjectHostPicker('edit-scene-host-field', 'edit-scene-host', button.dataset.host || '');
     document.getElementById('edit-scene-name').focus();
+    refreshSceneEditorCatalog(button);
+}
 
+/**
+ * Load Info levels for the scene’s bound NPU and refresh area/scene pickers.
+ * Re-run when the editor NPU host select changes — NPUs do not share catalogs.
+ */
+function refreshSceneEditorCatalog(button, { force = false } = {}) {
+    if (!button) {
+        return Promise.resolve(null);
+    }
     if (isDemoMode()) {
         useDemoSceneCatalog();
         setSceneCatalogLoadingUi(false);
         syncSceneEditorFields(button);
-        return;
+        return Promise.resolve({ ok: true, skipped: 'demo' });
     }
 
     // James/FLO-55: collect Vol 3 Info CSV (/info?what=levels) before showing pickers.
     // Do not flash “No areas from NPU yet…” while the catalog is still missing.
     // Offline / empty host fails fast — then manual area/scene fields unlock setup.
+    const err = document.getElementById('edit-scene-error');
+    if (err) {
+        err.textContent = '';
+    }
     setSceneCatalogLoadingUi(true);
-    const catalogFilters = catalogFiltersForObjectHost(button.dataset.host || '');
-    ensureNpuSceneCatalog(catalogFilters, { force: Boolean(catalogFilters.host) })
+    const hostBinding = readObjectHostPicker('edit-scene-host', button.dataset.host || '');
+    const catalogFilters = catalogFiltersForObjectHost(hostBinding);
+    return ensureNpuSceneCatalog(catalogFilters, {
+        force: force || Boolean(catalogFilters.host),
+    })
         .then((result) => {
             if (!editingButton || editingButton !== button) {
                 return result;
@@ -1384,7 +1412,6 @@ function openSceneEditor(button) {
                 return result;
             }
             if (getCatalogSource() === 'empty') {
-                const err = document.getElementById('edit-scene-error');
                 if (err) {
                     err.textContent = (result && result.error)
                         || 'NPU catalog unavailable — enter area and scene numbers manually, or use Connection… later.';
@@ -1398,7 +1425,6 @@ function openSceneEditor(button) {
             }
             setSceneCatalogLoadingUi(false);
             syncSceneEditorFields(button);
-            const err = document.getElementById('edit-scene-error');
             if (err) {
                 err.textContent = error.message || String(error);
             }
