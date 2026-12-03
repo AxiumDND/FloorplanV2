@@ -13,6 +13,40 @@ const stageObservers = new WeakMap();
 const layoutRafByPane = new WeakMap();
 /** Per-floor cache-bust token — only bumps when the image is intentionally refreshed. */
 const floorImageRevisions = new Map();
+/** Listeners notified when a numbered floor pane is shown (tab / goToFloor / page jump). */
+const floorShownListeners = [];
+
+/**
+ * Register a callback for numbered floor show (not Global).
+ * Used to seed live light levels / scene active state for the visible floor.
+ * @returns {() => void} unsubscribe
+ */
+export function onFloorShown(listener) {
+    if (typeof listener !== 'function') {
+        return () => {};
+    }
+    floorShownListeners.push(listener);
+    return () => {
+        const index = floorShownListeners.indexOf(listener);
+        if (index >= 0) {
+            floorShownListeners.splice(index, 1);
+        }
+    };
+}
+
+function notifyFloorShown(floorNumber) {
+    const floor = Number(floorNumber);
+    if (!Number.isInteger(floor) || floor < 1) {
+        return;
+    }
+    floorShownListeners.forEach((listener) => {
+        try {
+            listener(floor);
+        } catch (_) {
+            // Keep remaining listeners running if one fails.
+        }
+    });
+}
 
 export function floorImageUrl(floorNumber, revision = floorImageRevisions.get(floorNumber) || 0) {
     // Capacitor / browser shell: opened project blob URLs, else bundled demo PNGs.
@@ -352,6 +386,8 @@ function showFloorPane(floorNumber) {
             clearFloorMedia(pane);
         }
     });
+    // Seed live feedback for lights/scenes on this floor (host-batched queries).
+    notifyFloorShown(floorNumber);
 }
 
 function setActiveButton(button) {

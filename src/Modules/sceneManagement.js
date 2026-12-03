@@ -6,7 +6,13 @@ import {
     sendOptionsForObjectHost,
     syncObjectHostPicker,
 } from './settingsManagement.js';
-import { getCurrentFloor, getFloorStage, isGlobalFloorActive, refreshGlobalFloor } from './floorManagement.js';
+import {
+    getCurrentFloor,
+    getFloorStage,
+    isGlobalFloorActive,
+    onFloorShown,
+    refreshGlobalFloor,
+} from './floorManagement.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import {
     ENABLE_SCENE_EVENTS,
@@ -235,13 +241,20 @@ function sendSceneCommand(button, command) {
     hostApi.sendCommand(command, sendOptionsForObjectHost(button && button.dataset && button.dataset.host));
 }
 
-function resyncSceneButtons() {
+/**
+ * Seed scene active state from the gateway (`?SCN,<n>;`).
+ * @param {number|null} [floor] numbered floor only; omit/null = all scene buttons
+ */
+function resyncSceneButtons(floor = null) {
     if (isDemoMode()) {
         return;
     }
+    const floorNum = floor == null ? null : Number(floor);
+    const scoped = Number.isInteger(floorNum) && floorNum >= 1;
+    const selector = scoped ? `#floor-pane-${floorNum} .scene-button` : '.scene-button';
     // Group by bound host so multi-NPU projects seed each NPU separately.
     const byHost = new Map();
-    document.querySelectorAll('.scene-button').forEach((button) => {
+    document.querySelectorAll(selector).forEach((button) => {
         const command = stateQuery(button.dataset);
         if (!command) {
             return;
@@ -260,6 +273,11 @@ function resyncSceneButtons() {
         // Prefer one HTTP POST (or one TCP write on legacy control) per host.
         hostApi.sendCommand(queries.join(''), host ? { host } : {});
     });
+}
+
+/** Floor-tab / page-jump path — only scene buttons on the shown floor. */
+export function resyncSceneButtonsForFloor(floor) {
+    resyncSceneButtons(floor);
 }
 
 /**
@@ -310,6 +328,11 @@ export function refreshSceneCatalogForProject({ force = false } = {}) {
 export function bindSceneFeedback() {
     document.addEventListener('tcp-message', (event) => {
         applySceneReport(parseSceneMessage(event.detail));
+    });
+
+    // When a floor tab (or page jump) shows a pane, re-query active state for that floor.
+    onFloorShown((floor) => {
+        resyncSceneButtonsForFloor(floor);
     });
 
     let wasConnected = false;
