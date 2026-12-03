@@ -19,6 +19,7 @@ import {
     channelAddress,
     channelOptionsForDevice,
     channelSelectPrompt,
+    clampLevel,
     colourFadeCommand,
     colourQuery,
     commandFamily,
@@ -441,6 +442,22 @@ function setLightLevel(light, level) {
         menu.querySelector('.light-power-toggle').checked = level > 0;
     }
     refreshChannelDisplay(light);
+}
+
+/** Demo scene recall: apply level / colour / TW without sending gateway commands. */
+export function applyDemoLightVisual(light, { level, colour, twColour } = {}) {
+    if (!light) {
+        return;
+    }
+    if (level != null) {
+        setLightLevel(light, clampLevel(level));
+    }
+    if (colour) {
+        setLightColour(light, colour);
+    }
+    if (twColour) {
+        setLightTwColour(light, twColour);
+    }
 }
 
 function setLightColour(light, colour) {

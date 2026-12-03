@@ -152,7 +152,7 @@ export function paletteCssRgb(code) {
     return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** CSS colour for the centre pot (On colour / BTNCOLR). */
+/** CSS colour for the centre On-colour slit (BTNCOLR). */
 export function buttonPotColour(paletteCode) {
     return paletteCssRgb(paletteCode);
 }
@@ -416,7 +416,7 @@ export function demoButtonFaces(plate) {
     const layout = normalizePlateLayout(plate && plate.layout);
     const buttons = layoutButtons(layout);
 
-    // Demo 10-btn plate: numeric keypad, all blue on-colour (pressed → green in UI).
+    // Demo 10-btn plate: numeric keypad, all blue On-colour slits (active/set mode → sticky green).
     if (layout === '10') {
         return buttons.map((btn) => {
             const text = btn === 9 ? 'Off' : btn === 10 ? 'All On' : String(btn);

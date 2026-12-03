@@ -36,6 +36,7 @@ import {
     sceneSetNamesQuery,
     sceneSetQuery,
 } from './sceneLevels.js';
+import { activateDemoScene, clearDemoSceneSync } from './demoSceneSync.js';
 import { clampLevel, parseWrgb } from './lightChannel.js';
 import {
     enhanceRangeWithPip,
@@ -81,6 +82,7 @@ export function clearSceneButtons() {
 
 export function resetDemoSceneLevels() {
     clearDemoSceneLevels();
+    clearDemoSceneSync();
 }
 
 export function initializeSceneButtons(settingsData) {
@@ -335,22 +337,22 @@ function querySceneState(button) {
 }
 
 function activateScene(button) {
-    // Demo stays local: toggle active among the same area without gateway traffic.
+    // Demo stays local: shared path updates floor buttons, lights, Global, and plates.
     if (isDemoMode()) {
-        const area = String(button.dataset.area || '0');
-        document.querySelectorAll('.scene-button').forEach((peer) => {
-            if (String(peer.dataset.area || '0') !== area) {
-                return;
-            }
-            const on = peer === button;
-            peer.classList.toggle('active', on);
-            peer.dataset.level = on ? '255' : '0';
-            if (on) {
-                peer.dataset.lastLevel = '255';
-            }
-            syncSceneMasterSlider(peer);
-            refreshSceneDisplay(peer);
+        const result = activateDemoScene({
+            area: button.dataset.area,
+            scene: button.dataset.scene,
+            source: 'floor',
         });
+        if (result) {
+            document.querySelectorAll('.scene-button').forEach((peer) => {
+                if (String(peer.dataset.area || '0') !== String(result.area)) {
+                    return;
+                }
+                syncSceneMasterSlider(peer);
+                refreshSceneDisplay(peer);
+            });
+        }
         return;
     }
     const command = activateCommand(button.dataset);

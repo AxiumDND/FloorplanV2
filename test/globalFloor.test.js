@@ -150,7 +150,9 @@ function queryAll(root, selector) {
 function mountDom() {
     const panes = createElement('div');
     panes.id = 'floor-panes-container';
+    const listeners = {};
     global.document = {
+        body: { dataset: {} },
         getElementById(id) {
             if (id === 'floor-panes-container') {
                 return panes;
@@ -163,6 +165,14 @@ function mountDom() {
         },
         querySelectorAll(selector) {
             return queryAll(panes, selector);
+        },
+        addEventListener(type, handler) {
+            listeners[type] = listeners[type] || [];
+            listeners[type].push(handler);
+        },
+        dispatchEvent(event) {
+            (listeners[event.type] || []).forEach((handler) => handler(event));
+            return true;
         },
     };
     return panes;
@@ -186,6 +196,8 @@ test('globalFloorKey helpers identify the Global tab', async () => {
 
 test('Global area tiles open scene tiles that recall with $SCNRECALL', async () => {
     mountDom();
+    // Live / non-demo path still sends gateway recall.
+    document.body.dataset.demoMode = 'false';
     const commands = [];
     global.window = {
         myAPI: {
@@ -231,6 +243,54 @@ test('Global area tiles open scene tiles that recall with $SCNRECALL', async () 
     pane.querySelector('.global-floor-back').click();
     assert.equal(pane.querySelectorAll('.global-floor-area-tile').length, areas.length);
 
+    delete global.window;
+    delete global.document;
+});
+
+test('Global demo scene recall activates shared demo sync instead of gateway', async () => {
+    mountDom();
+    document.body.dataset.demoMode = 'true';
+    const commands = [];
+    const events = [];
+    global.window = {
+        myAPI: {
+            sendCommand(command) {
+                commands.push(command);
+            },
+        },
+    };
+    document.addEventListener('demo-scene-activated', (event) => {
+        events.push(event.detail);
+    });
+
+    const { useDemoSceneCatalog, listScenesForArea } = await loadCatalog();
+    const {
+        ensureGlobalFloorPane,
+        refreshGlobalFloor,
+        clearGlobalFloorSelection,
+    } = await loadGlobal();
+    const { clearDemoSceneSync } = await import('../src/Modules/demoSceneSync.js');
+
+    useDemoSceneCatalog();
+    clearDemoSceneSync();
+    clearGlobalFloorSelection();
+    ensureGlobalFloorPane();
+    await refreshGlobalFloor();
+
+    const pane = document.getElementById('floor-pane-global');
+    pane.querySelector('.global-floor-area-tile[data-area="4"]').click();
+    const scenes = listScenesForArea(4);
+    const evening = scenes.find((scene) => scene.name === 'Evening');
+    const tile = pane.querySelector(`.global-floor-scene-tile[data-scene="${evening.number}"]`);
+    tile.click();
+
+    assert.equal(commands.length, 0);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].name, 'Evening');
+    assert.equal(events[0].area, 4);
+    assert.ok(tile.classList.contains('active'));
+
+    clearDemoSceneSync();
     delete global.window;
     delete global.document;
 });
