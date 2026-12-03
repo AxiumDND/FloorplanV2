@@ -228,6 +228,8 @@ export function circuitsToChannelOptions(circuits, areas = []) {
 
 let cachedCatalog = emptyCatalog();
 let cacheStatus = { loaded: false, error: '', at: 0 };
+/** Host key for the cached names catalog (`''` = primary / unspecified). */
+let namesCatalogHostKey = '';
 
 export function getCachedCatalog() {
     return cachedCatalog;
@@ -244,13 +246,21 @@ export function setCachedCatalog(catalog, meta = {}) {
         error: String(meta.error || ''),
         at: meta.at || Date.now(),
     };
+    if (meta.hostKey != null) {
+        namesCatalogHostKey = String(meta.hostKey || '');
+    }
     return cachedCatalog;
 }
 
 export function clearCachedCatalog() {
     cachedCatalog = emptyCatalog();
     cacheStatus = { loaded: false, error: '', at: 0 };
+    namesCatalogHostKey = '';
     return cachedCatalog;
+}
+
+export function getNamesCatalogHostKey() {
+    return namesCatalogHostKey;
 }
 
 /** Convenience: listCircuits against the in-memory cache. */
@@ -378,13 +388,14 @@ export async function refreshNpuCircuitCatalog(filters = {}) {
         cacheStatus = { loaded: false, error: 'Info names API unavailable.', at: Date.now() };
         return { ok: false, catalog: cachedCatalog, error: cacheStatus.error };
     }
+    const hostKey = filters && filters.host != null ? String(filters.host).trim() : '';
     const result = await hostApi.fetchNpuInfoNames(filters);
     if (!result || result.success === false) {
         const error = (result && result.error) || 'Failed to load NPU names.';
         cacheStatus = { loaded: false, error, at: Date.now() };
         return { ok: false, catalog: cachedCatalog, error };
     }
-    setCachedCatalog(result.data, { loaded: true, error: '', at: Date.now() });
+    setCachedCatalog(result.data, { loaded: true, error: '', at: Date.now(), hostKey });
     return { ok: true, catalog: cachedCatalog, error: '' };
 }
 

@@ -23,8 +23,8 @@ test('hostApi delegates to window.myAPI for gateway and project methods', async 
     const calls = [];
     global.window = {
         myAPI: {
-            sendCommand(command) {
-                calls.push(['sendCommand', command]);
+            sendCommand(command, options) {
+                calls.push(['sendCommand', command, options]);
                 return Promise.resolve({ success: true });
             },
             saveLight(light) {
@@ -47,6 +47,7 @@ test('hostApi delegates to window.myAPI for gateway and project methods', async 
     assert.equal(hasHostApi(), true);
 
     await hostApi.sendCommand('$FADE,1,255,0;');
+    await hostApi.sendCommand('$SCNRECALL,42;', { host: '10.0.0.2' });
     await hostApi.saveLight({ id: 1 });
     await hostApi.initializeSettings();
 
@@ -57,11 +58,15 @@ test('hostApi delegates to window.myAPI for gateway and project methods', async 
 
     assert.deepEqual(calls.map((entry) => entry[0]), [
         'sendCommand',
+        'sendCommand',
         'saveLight',
         'initializeSettings',
         'onConnectionStatus',
     ]);
     assert.equal(calls[0][1], '$FADE,1,255,0;');
+    assert.deepEqual(calls[0][2], {});
+    assert.equal(calls[1][1], '$SCNRECALL,42;');
+    assert.deepEqual(calls[1][2], { host: '10.0.0.2' });
     assert.deepEqual(statusSeen, { state: 'connected', type: 'http' });
 
     delete global.window;

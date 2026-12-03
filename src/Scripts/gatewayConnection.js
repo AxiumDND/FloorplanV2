@@ -77,6 +77,8 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
     // Serialize HTTP POSTs so multi-step mimics (e.g. $BTNSTATE press → hold → release)
     // cannot race; TCP already preserves write order on one socket.
     let httpQueue = Promise.resolve();
+    // Per-host queues for non-primary NPU one-shot HTTP (multi-NPU object routing).
+    const altHttpQueues = new Map();
 
     function emitTraffic(direction, text) {
         onTraffic({
@@ -131,6 +133,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
     function teardown() {
         generation += 1;
         httpQueue = Promise.resolve();
+        altHttpQueues.clear();
         clearTimers();
         if (socket) {
             socket.removeAllListeners();
@@ -157,12 +160,12 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
         setStatus('login-failed', { message: 'Login failed. Check the username and password.' });
     }
 
-    function httpExchange(body) {
+    function httpExchange(body, host = settings.host) {
         return new Promise((resolve, reject) => {
             emitTraffic('tx', body);
             const request = http.request(
                 {
-                    host: settings.host,
+                    host,
                     port: settings.httpPort || HTTP_PORT,
                     path: HTTP_PATH,
                     method: 'POST',
@@ -191,6 +194,10 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
             request.on('timeout', () => request.destroy(new Error('Connection timed out.')));
             request.on('error', reject);
             request.end(body);
+            // Track only the primary-path request for teardown; alt-host requests are short-lived.
+            if (host === settings.host) {
+                httpRequest = request;
+            }
         });
     }
 
@@ -200,8 +207,8 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
     }
 
     // Returns the replies for `command`, with the login acknowledgements removed.
-    async function httpSend(command) {
-        const text = await httpExchange(httpBody(command));
+    async function httpSend(command, host = settings.host) {
+        const text = await httpExchange(httpBody(command), host);
         const messages = splitMessages(text);
         let user = 'Public';
 
@@ -274,6 +281,43 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
         };
         // Keep the chain alive after failures so later presses still enqueue.
         httpQueue = httpQueue.then(run, run);
+        return true;
+    }
+
+    /**
+     * One-shot HTTP to a non-primary NPU (shared credentials). Does not change
+     * Connection summary / primary status or the TCP event monitor.
+     */
+    function sendHttpToHost(command, host) {
+        const target = String(host || '').trim();
+        if (!target || !settings) {
+            return false;
+        }
+        const current = generation;
+        const run = () => {
+            if (current !== generation) {
+                return Promise.resolve();
+            }
+            return httpSend(command, target)
+                .then(({ messages }) => {
+                    if (current !== generation) {
+                        return;
+                    }
+                    // Deliver replies so query-driven UI can update; TCP live events stay primary-only.
+                    messages.forEach((message) => onMessage(message));
+                })
+                .catch((error) => {
+                    if (current !== generation) {
+                        return;
+                    }
+                    // Surface alt-host failures in traffic/debug only — do not flip primary status.
+                    emitTraffic('rx', `Multi-NPU ${target}: ${error.message || error}`);
+                    log(`Multi-NPU send to ${target} failed: ${error.message || error}`);
+                });
+        };
+        const previous = altHttpQueues.get(target) || Promise.resolve();
+        const next = previous.then(run, run);
+        altHttpQueues.set(target, next);
         return true;
     }
 
@@ -466,9 +510,15 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
         setStatus('disconnected');
     }
 
-    function send(command) {
+    function send(command, options = {}) {
         if (!settings || status.state === 'login-failed' || status.state === 'disconnected') {
             return false;
+        }
+        const targetHost = String((options && options.host) || '').trim();
+        const primary = String(settings.host || '').trim();
+        // Non-primary object binding: connect-on-demand over HTTP so primary TCP/HTTP stays put.
+        if (targetHost && primary && targetHost !== primary) {
+            return sendHttpToHost(command, targetHost);
         }
         if (settings.type === 'tcp') {
             if (status.state !== 'connected' || !socket || !socket.writable) {

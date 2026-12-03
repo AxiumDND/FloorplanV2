@@ -301,8 +301,8 @@ function registerIpc() {
     handle('savePlate', (plate) => savePlate(plate));
     handle('deletePlate', (id) => deletePlate(id));
     handle('copyFloorImage', (floorNumber, sourcePath) => copyFloorImage(floorNumber, sourcePath));
-    handle('sendCommand', (command) => {
-        sendCommand(command);
+    handle('sendCommand', (command, options) => {
+        sendCommand(command, options || {});
         return command;
     });
     handle('fetchNpuInfoNames', (filters) => fetchNpuInfoNames(filters || {}));

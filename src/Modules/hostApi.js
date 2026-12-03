@@ -6,8 +6,9 @@
  * only — not raw `window.myAPI` — so PC and Android stay on one contract.
  *
  * Contract groups (stable for the renderer):
- * - Gateway: sendCommand, testConnection, getConnectionStatus, reconnect,
- *   onConnectionStatus, onTcpMessage, fetchNpuInfoNames, fetchNpuInfoLevels
+ * - Gateway: sendCommand(command, options?), testConnection, getConnectionStatus,
+ *   reconnect, onConnectionStatus, onTcpMessage, fetchNpuInfoNames, fetchNpuInfoLevels
+ *   (options.host routes to a non-primary NPU; Info filters.host same)
  * - Project: new/open/save/loadDemo, floor image copy, entity CRUD
  * - Secrets: password fields only via saveGeneralSettings (never in .modefloorplan)
  * - Shell extras: checkForUpdates, openNpuDebug, debug log stream, exitApp (Android)
@@ -50,7 +51,7 @@ export const hostApi = {
     testConnection: (ip, username, password, connectionType) => (
         call('testConnection', ip, username, password, connectionType)
     ),
-    sendCommand: (command) => call('sendCommand', command),
+    sendCommand: (command, options) => call('sendCommand', command, options || {}),
     fetchNpuInfoNames: (filters) => call('fetchNpuInfoNames', filters || {}),
     fetchNpuInfoLevels: (filters) => call('fetchNpuInfoLevels', filters || {}),
     onConnectionStatus: (callback) => call('onConnectionStatus', callback),

@@ -4,8 +4,14 @@
 import { getCatalogSource, useDemoSceneCatalog, useEmptySceneCatalog } from './npuCatalog.js';
 import { clearCachedCatalog, useDemoNamesCatalog } from './npuInfoNames.js';
 import { setConnectionModalOpen } from './panelControls.js';
+import './npuHostBinding.js';
+
+const hostBinding = globalThis.ModeFloorplanNpuHostBinding;
 
 const MAX_FLOORS = 6;
+
+/** Last connection hosts/primary from populateSettingsForm (for object editors). */
+let cachedNpuConnection = { host: '', hosts: [] };
 
 function position(value) {
     return `${Number(value).toFixed(4)}%`;
@@ -23,6 +29,7 @@ export function loadLightData(settings) {
         deviceId: light.deviceId,
         icon: light.icon || 'general',
         circuit: light.circuit || 'dim',
+        host: hostBinding.normalizeObjectHost(light.host),
         isOn: false,
         level: 100,
     }));
@@ -38,6 +45,7 @@ export function loadSceneButtonData(settings) {
         scene: button.scene,
         area: button.area || '0',
         groupByArea: button.groupByArea !== false,
+        host: hostBinding.normalizeObjectHost(button.host),
     }));
 }
 
@@ -63,7 +71,80 @@ export function loadPlateData(settings) {
         deviceId: plate.deviceId || '2',
         area: plate.area || '0',
         layout: plate.layout || '5',
+        host: hostBinding.normalizeObjectHost(plate.host),
     }));
+}
+
+export function getCachedNpuConnection() {
+    return {
+        host: cachedNpuConnection.host,
+        hosts: cachedNpuConnection.hosts.slice(),
+    };
+}
+
+export function defaultHostForNewPlanObject() {
+    return hostBinding.defaultHostForNewObject(getCachedNpuConnection());
+}
+
+/**
+ * Show/hide + populate an object editor NPU host `<select>` when hosts.length > 1.
+ * Completely hidden for 0–1 hosts (demo / single NPU / blank).
+ */
+export function syncObjectHostPicker(fieldId, selectId, selectedHost = '') {
+    const field = document.getElementById(fieldId);
+    const select = document.getElementById(selectId);
+    if (!field || !select) {
+        return;
+    }
+    const connection = getCachedNpuConnection();
+    const hosts = connection.hosts;
+    if (!hostBinding.shouldShowHostPicker(hosts)) {
+        field.hidden = true;
+        select.innerHTML = '';
+        return;
+    }
+    field.hidden = false;
+    const primary = connection.host || hosts[0] || '';
+    const selected = hostBinding.resolveObjectHost(selectedHost, connection) || primary;
+    select.innerHTML = '';
+    hosts.forEach((host) => {
+        const option = document.createElement('option');
+        option.value = host;
+        option.textContent = host === primary ? `${host} (primary)` : host;
+        if (host === selected) {
+            option.selected = true;
+        }
+        select.appendChild(option);
+    });
+}
+
+export function readObjectHostPicker(selectId, fallback = '') {
+    const select = document.getElementById(selectId);
+    if (!select || select.closest('[hidden]')) {
+        return hostBinding.normalizeObjectHost(fallback);
+    }
+    return hostBinding.normalizeObjectHost(select.value || fallback);
+}
+
+/** Filters for Info catalog calls bound to a plan object's host. */
+export function catalogFiltersForObjectHost(boundHost = '') {
+    const connection = getCachedNpuConnection();
+    if (!hostBinding.shouldShowHostPicker(connection.hosts)) {
+        return {};
+    }
+    const host = hostBinding.resolveObjectHost(boundHost, connection);
+    return host ? { host } : {};
+}
+
+/** Options for sendCommand so traffic hits the object's bound NPU. */
+export function sendOptionsForObjectHost(boundHost = '') {
+    const connection = getCachedNpuConnection();
+    const host = hostBinding.resolveObjectHost(boundHost, connection);
+    const primary = hostBinding.primaryHost(connection);
+    if (!host || !primary || host === primary) {
+        return {};
+    }
+    return { host };
 }
 
 export function parseFloorsFromSettings(settings) {
@@ -231,6 +312,10 @@ export function addHostRow(initialValue = '') {
 export function populateSettingsForm(settings) {
     const { ipAddress, hosts, userName, hasPassword, connectionType, secureStorage } = parseAdditionalSettings(settings);
     const numFloors = parseFloorsFromSettings(settings);
+    cachedNpuConnection = {
+        host: ipAddress || '',
+        hosts: hosts.length ? hosts.slice() : (ipAddress ? [ipAddress] : []),
+    };
 
     const typeSelect = document.getElementById('connection-type');
     const userInput = document.getElementById('username');

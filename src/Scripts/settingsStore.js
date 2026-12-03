@@ -10,6 +10,7 @@ const path = require('path');
 const { normalizeConnectionType, validateSettings } = require('./gatewayConnection');
 const { parseLegacySettings, scrubLegacyPassword, legacyHasPassword } = require('./legacySettings');
 const projectSeed = require('../Modules/projectSeed');
+const npuHostBinding = require('../Modules/npuHostBinding');
 
 const SETTINGS_FILE = 'settings.json';
 const LEGACY_FILE = 'settings.csv';
@@ -124,6 +125,8 @@ function normalizeLight(light) {
         deviceId: cleanText(light.deviceId, '0'),
         icon: normalizeLightIcon(light.icon),
         circuit: normalizeCircuit(light.circuit),
+        // Empty host = inherit primary NPU (legacy projects + single-NPU).
+        host: npuHostBinding.normalizeObjectHost(light.host),
     };
 }
 
@@ -154,6 +157,7 @@ function normalizeScene(button) {
         scene,
         area: String(Number(areaRaw)),
         groupByArea: normalizeGroupByArea(button.groupByArea),
+        host: npuHostBinding.normalizeObjectHost(button.host),
     };
 }
 
@@ -199,6 +203,7 @@ function normalizePlate(plate) {
         deviceId: String(Number(deviceRaw)),
         area: String(Number(areaRaw)),
         layout: normalizePlateLayout(plate.layout),
+        host: npuHostBinding.normalizeObjectHost(plate.host),
     };
 }
 
@@ -653,4 +658,8 @@ module.exports = {
     normalizeScene,
     normalizePage,
     normalizePlate,
+    normalizeObjectHost: npuHostBinding.normalizeObjectHost,
+    shouldShowHostPicker: npuHostBinding.shouldShowHostPicker,
+    resolveObjectHost: npuHostBinding.resolveObjectHost,
+    defaultHostForNewObject: npuHostBinding.defaultHostForNewObject,
 };
