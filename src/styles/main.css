@@ -39,6 +39,8 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   display: none;
   overflow: hidden;
   position: relative;
+  /* Isolate plan paint from chrome; skip offscreen work where supported. */
+  contain: layout paint style;
   /* Light fallback so resize/layout before the blur paints doesn't flash dark. */
   background: #f4f4f4;
 }
@@ -63,6 +65,7 @@ body:has(#header-bar.header-bar-hidden) #main-body {
    */
   filter: blur(32px) saturate(0.95) contrast(0.88) brightness(1.45);
   opacity: 1;
+  contain: strict;
 }
 
 /* Sized to the contained floor image; lights/scenes/pages live here so % coords stay on-plan. */
@@ -72,6 +75,7 @@ body:has(#header-bar.header-bar-hidden) #main-body {
   left: 0;
   z-index: 1;
   box-sizing: border-box;
+  contain: layout style;
   /* Soft edge only — a heavy shadow makes the contained plan look cut out. */
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
