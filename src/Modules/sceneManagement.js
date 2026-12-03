@@ -221,7 +221,7 @@ function resyncSceneButtons() {
  * so the connect edge never loads Info levels — call this after applySessionView.
  * Info levels only needs host/credentials (not a live gateway session).
  */
-export function refreshSceneCatalogForProject() {
+export function refreshSceneCatalogForProject({ force = false } = {}) {
     if (isDemoMode()) {
         useDemoSceneCatalog();
         invalidateAreaOptions();
@@ -232,7 +232,7 @@ export function refreshSceneCatalogForProject() {
         }
         return Promise.resolve({ ok: true, source: 'demo' });
     }
-    return ensureNpuSceneCatalog()
+    return ensureNpuSceneCatalog({}, { force })
         .then((result) => {
             invalidateAreaOptions();
             if (editingButton) {

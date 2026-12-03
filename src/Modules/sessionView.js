@@ -24,3 +24,33 @@ export function applySessionView(settingsData) {
     refreshSceneCatalogForProject();
     refreshCircuitCatalogForProject();
 }
+
+/**
+ * Re-fetch live NPU Info catalogs (levels + names) without reloading the floorplan layout.
+ * Demo mode is a no-op that reports demo: true.
+ */
+export async function refreshLiveNpuCatalogs({ force = true } = {}) {
+    if (typeof document !== 'undefined' && document.body?.dataset?.demoMode === 'true') {
+        return {
+            ok: true,
+            demo: true,
+            message: 'Demo mode — fake data only (no NPU refresh).',
+        };
+    }
+
+    const [scenes, circuits] = await Promise.all([
+        refreshSceneCatalogForProject({ force }),
+        refreshCircuitCatalogForProject(),
+    ]);
+
+    const sceneOk = !scenes || scenes.ok !== false;
+    const circuitOk = !circuits || circuits.ok !== false;
+    if (sceneOk && circuitOk) {
+        return { ok: true, demo: false, scenes, circuits };
+    }
+
+    const error = (scenes && scenes.error)
+        || (circuits && circuits.error)
+        || 'Refresh failed.';
+    return { ok: false, demo: false, error, scenes, circuits };
+}
