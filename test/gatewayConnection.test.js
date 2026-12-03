@@ -207,6 +207,49 @@ test('TCP: wrong password reports login-failed and closes the session', async ()
     gateway.server.closeAllConnections?.();
 });
 
+test('HTTP: rapid sendCommand calls stay ordered (press/hold/release safe)', async () => {
+    const gateway = await httpGateway();
+    // Slow the fake NPU so overlapping fire-and-forget POSTs would race without a queue.
+    gateway.server.removeAllListeners('request');
+    gateway.server.on('request', (req, res) => {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+            setTimeout(() => {
+                gateway.requests.push({
+                    method: req.method,
+                    url: req.url,
+                    type: req.headers['content-type'],
+                    body,
+                });
+                res.setHeader('Content-Type', 'text/plain');
+                res.end(gatewayReply(body));
+            }, 40);
+        });
+    });
+
+    const { connection, waitFor } = tracker();
+    connection.connect({ type: 'http', host: '127.0.0.1', httpPort: gateway.port, username: USER, password: PASS });
+    await waitFor('connected');
+
+    connection.send('$BTNSTATE,10,2,9,1;');
+    connection.send('$BTNSTATE,10,2,9,5;');
+    connection.send('$BTNSTATE,10,2,9,0;');
+
+    for (let i = 0; i < 100 && gateway.requests.length < 4; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    assert.strictEqual(gateway.requests.length, 4);
+    assert.ok(gateway.requests[1].body.endsWith('$BTNSTATE,10,2,9,1;'));
+    assert.ok(gateway.requests[2].body.endsWith('$BTNSTATE,10,2,9,5;'));
+    assert.ok(gateway.requests[3].body.endsWith('$BTNSTATE,10,2,9,0;'));
+
+    connection.disconnect();
+    gateway.server.close();
+    gateway.server.closeAllConnections?.();
+});
+
 test('HTTP: onTraffic logs redacted TX body and RX reply', async () => {
     const gateway = await httpGateway();
     const { connection, waitFor, traffic } = tracker();

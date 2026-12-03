@@ -31,7 +31,11 @@ export const BUTTON_EVENTS = {
     HOLD_OFF: 6,
 };
 
-/** Pointer hold threshold before injecting Hold-on (Vol 1 short vs long press). */
+/**
+ * Pointer hold threshold before injecting Hold-on.
+ * Real plates use fixed Close/Hold times on the module; the app approximates Hold-on
+ * after this delay from Press-on (Vol 1 §7.4.3 / Vol 2 §6.4.2).
+ */
 export const BUTTON_HOLD_MS = 500;
 
 const BUTTON_EVENT_CODES = new Set(Object.values(BUTTON_EVENTS));
@@ -257,6 +261,11 @@ export function statusQuery(plate) {
     return `?BTN,${addr},${device},ALL;`;
 }
 
+/**
+ * Inject one button input event (Vol 1 §7.4.3):
+ * `$BTNSTATE,<addr>,<devcode>,<btn-num>,<event>;`
+ * Events: 0 Release-off · 1 Press-on · 2 Hold-on · 5 Short-press · 6 Hold-off
+ */
 export function pressCommand(plate, btnNum, event = BUTTON_EVENTS.PRESS_ON) {
     const addr = plateAddress(plate);
     const device = plateDeviceCode(plate);
@@ -282,11 +291,12 @@ export function holdOnCommand(plate, btnNum) {
 }
 
 /**
- * Pointer up / cancel (Vol 1 §7.4.3):
- * - short: Short-press + Release-off
- * - held: Hold-off + Release-off
+ * Pointer up / cancel event pair (Vol 1 §7.4.3):
+ * - short: Short-press then Release-off
+ * - held (after Hold-on): Hold-off then Release-off
+ * @returns {string[]|null}
  */
-export function releaseCommand(plate, btnNum, { held = false } = {}) {
+export function releaseCommands(plate, btnNum, { held = false } = {}) {
     const mid = pressCommand(
         plate,
         btnNum,
@@ -296,7 +306,16 @@ export function releaseCommand(plate, btnNum, { held = false } = {}) {
     if (!mid || !release) {
         return null;
     }
-    return `${mid}${release}`;
+    return [mid, release];
+}
+
+/**
+ * Pointer up / cancel as one gateway body (same order as {@link releaseCommands}).
+ * Prefer {@link releaseCommands} when TX should be logged per event.
+ */
+export function releaseCommand(plate, btnNum, { held = false } = {}) {
+    const parts = releaseCommands(plate, btnNum, { held });
+    return parts ? parts.join('') : null;
 }
 
 /** Full short-press mimic in one shot (tests / non-interactive callers). */
@@ -318,6 +337,30 @@ export function holdPressCommand(plate, btnNum) {
         return null;
     }
     return `${press}${hold}${release}`;
+}
+
+/**
+ * Interactive live mimic timeline (docs Vol 1 §7.4.3):
+ * short → Press-on; then Short-press + Release-off on up
+ * hold  → Press-on; Hold-on after {@link BUTTON_HOLD_MS}; then Hold-off + Release-off on up
+ */
+export function describeButtonPressTx(plate, btnNum) {
+    const press = pressOnCommand(plate, btnNum);
+    const hold = holdOnCommand(plate, btnNum);
+    const shortRelease = releaseCommands(plate, btnNum, { held: false });
+    const holdRelease = releaseCommands(plate, btnNum, { held: true });
+    if (!press || !hold || !shortRelease || !holdRelease) {
+        return null;
+    }
+    return {
+        pressOn: press,
+        holdOn: hold,
+        shortRelease,
+        holdRelease,
+        shortSequence: [press, ...shortRelease],
+        holdSequence: [press, hold, ...holdRelease],
+        holdMs: BUTTON_HOLD_MS,
+    };
 }
 
 export function reportMatchesPlate(plate, report) {

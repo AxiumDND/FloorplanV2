@@ -39,7 +39,7 @@ import {
     plateColumnLayout,
     plateDeviceCode,
     pressOnCommand,
-    releaseCommand,
+    releaseCommands,
     reportMatchesPlate,
     statusQuery,
     styleQuery,
@@ -950,11 +950,39 @@ function refreshPlatePopupFaceStyles(plate) {
     schedulePlateCalloutLeaders();
 }
 
+/**
+ * Drop an in-flight pointer press.
+ * Live plates must finish with Short-press/Hold-off + Release-off so the NPU
+ * is not left thinking the key is still down (Vol 1 §7.4.3).
+ */
 function clearActiveButtonPress() {
-    if (activeButtonPress && activeButtonPress.timer) {
-        clearTimeout(activeButtonPress.timer);
+    const active = activeButtonPress;
+    if (!active) {
+        if (!(isDemoMode() && demoModeSetBtn != null)) {
+            setActivePlateCallout(null);
+        }
+        return;
     }
+    if (active.timer) {
+        clearTimeout(active.timer);
+        active.timer = null;
+    }
+    const { plate, btn, held, demo } = active;
     activeButtonPress = null;
+
+    const buttonEl =
+        platePopup &&
+        platePopup.querySelector(`.plate-popup-btn[data-btn="${btn}"]`);
+    if (buttonEl) {
+        buttonEl.classList.remove('is-pressed', 'is-held');
+    }
+
+    if (!demo) {
+        sendPlateCommands(releaseCommands(plate.dataset, btn, { held: held === true }));
+        setActivePlateCallout(null);
+        return;
+    }
+
     if (!(isDemoMode() && demoModeSetBtn != null)) {
         setActivePlateCallout(null);
     }
@@ -1030,6 +1058,20 @@ function sendPlateCommand(command) {
     return true;
 }
 
+/** Queue one or more `$BTNSTATE…;` frames (HTTP gateway serializes POSTs). */
+function sendPlateCommands(commands) {
+    if (!commands || !commands.length) {
+        return false;
+    }
+    let sent = false;
+    for (const command of commands) {
+        if (sendPlateCommand(command)) {
+            sent = true;
+        }
+    }
+    return sent;
+}
+
 function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
     if (activeButtonPress) {
         return;
@@ -1060,6 +1102,7 @@ function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
         return;
     }
 
+    // Live: Press-on immediately (Vol 1 short/long sequences start the same way).
     const press = pressOnCommand(plate.dataset, btn);
     if (!sendPlateCommand(press)) {
         buttonEl.classList.remove('is-pressed');
@@ -1073,6 +1116,7 @@ function beginPlateButtonPress(plate, btn, buttonEl, pointerId) {
         if (!activeButtonPress || activeButtonPress.btn !== btn || activeButtonPress.held) {
             return;
         }
+        // Still down past hold threshold → Hold-on before any release events.
         if (sendPlateCommand(holdOnCommand(plate.dataset, btn))) {
             activeButtonPress.held = true;
             buttonEl.classList.add('is-held');
@@ -1118,7 +1162,8 @@ function endPlateButtonPress(plate, btn, buttonEl) {
     }
 
     setActivePlateCallout(null);
-    if (sendPlateCommand(releaseCommand(plate.dataset, btn, { held }))) {
+    // Short: Short-press + Release-off · Held: Hold-off + Release-off (each as own TX).
+    if (sendPlateCommands(releaseCommands(plate.dataset, btn, { held }))) {
         setPopupStatus(
             held ? `Hold & release · button ${btn}` : `Short press · button ${btn}`,
             'ok'

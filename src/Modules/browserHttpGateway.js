@@ -43,6 +43,8 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
     let settings = null;
     let generation = 0;
     let status = { state: 'disconnected', type: 'http', host: '', user: '', message: '' };
+    // Same as Electron gatewayConnection: serialize POSTs so $BTNSTATE sequences stay ordered.
+    let httpQueue = Promise.resolve();
 
     function setStatus(state, extra = {}) {
         status = {
@@ -135,37 +137,45 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
 
     function sendHttp(command) {
         const current = generation;
-        httpSend(command)
-            .then(({ user, messages }) => {
-                if (current !== generation) {
-                    return;
-                }
-                if (status.state !== 'connected') {
-                    setStatus('connected', { user });
-                }
-                messages.forEach((message) => onMessage(message));
-            })
-            .catch((error) => {
-                if (current !== generation) {
-                    return;
-                }
-                if (error.loginFailed) {
-                    setStatus('login-failed', { message: error.message });
-                } else {
-                    setStatus('error', { message: error.message });
-                }
-            });
+        const run = () => {
+            if (current !== generation) {
+                return Promise.resolve();
+            }
+            return httpSend(command)
+                .then(({ user, messages }) => {
+                    if (current !== generation) {
+                        return;
+                    }
+                    if (status.state !== 'connected') {
+                        setStatus('connected', { user });
+                    }
+                    messages.forEach((message) => onMessage(message));
+                })
+                .catch((error) => {
+                    if (current !== generation) {
+                        return;
+                    }
+                    if (error.loginFailed) {
+                        setStatus('login-failed', { message: error.message });
+                    } else {
+                        setStatus('error', { message: error.message });
+                    }
+                });
+        };
+        httpQueue = httpQueue.then(run, run);
         return true;
     }
 
     function disconnect() {
         generation += 1;
+        httpQueue = Promise.resolve();
         settings = null;
         setStatus('disconnected');
     }
 
     function connect(next) {
         generation += 1;
+        httpQueue = Promise.resolve();
         settings = {
             type: normalizeConnectionType(next.type),
             host: String(next.host || '').trim(),

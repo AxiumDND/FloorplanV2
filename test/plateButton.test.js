@@ -36,8 +36,11 @@ test('queries and short/hold press commands follow gateway syntax', async () => 
         pressOnCommand,
         holdOnCommand,
         releaseCommand,
+        releaseCommands,
+        describeButtonPressTx,
         pressCommand,
         BUTTON_EVENTS,
+        BUTTON_HOLD_MS,
     } = await loadPlate();
     const plate = { address: '010', deviceId: '2' };
     assert.equal(styleQuery(plate), '?BTNSTYLE,10,2,ALL;');
@@ -48,6 +51,14 @@ test('queries and short/hold press commands follow gateway syntax', async () => 
     assert.equal(pressCommand(plate, 9, BUTTON_EVENTS.HOLD_OFF), '$BTNSTATE,10,2,9,6;');
     assert.equal(pressOnCommand(plate, 9), '$BTNSTATE,10,2,9,1;');
     assert.equal(holdOnCommand(plate, 9), '$BTNSTATE,10,2,9,2;');
+    assert.deepEqual(releaseCommands(plate, 9, { held: false }), [
+        '$BTNSTATE,10,2,9,5;',
+        '$BTNSTATE,10,2,9,0;',
+    ]);
+    assert.deepEqual(releaseCommands(plate, 9, { held: true }), [
+        '$BTNSTATE,10,2,9,6;',
+        '$BTNSTATE,10,2,9,0;',
+    ]);
     assert.equal(releaseCommand(plate, 9, { held: false }), '$BTNSTATE,10,2,9,5;$BTNSTATE,10,2,9,0;');
     assert.equal(releaseCommand(plate, 9, { held: true }), '$BTNSTATE,10,2,9,6;$BTNSTATE,10,2,9,0;');
     assert.equal(
@@ -58,6 +69,19 @@ test('queries and short/hold press commands follow gateway syntax', async () => 
         holdPressCommand(plate, 9),
         '$BTNSTATE,10,2,9,1;$BTNSTATE,10,2,9,2;$BTNSTATE,10,2,9,6;$BTNSTATE,10,2,9,0;'
     );
+    const tx = describeButtonPressTx(plate, 9);
+    assert.equal(tx.holdMs, BUTTON_HOLD_MS);
+    assert.deepEqual(tx.shortSequence, [
+        '$BTNSTATE,10,2,9,1;',
+        '$BTNSTATE,10,2,9,5;',
+        '$BTNSTATE,10,2,9,0;',
+    ]);
+    assert.deepEqual(tx.holdSequence, [
+        '$BTNSTATE,10,2,9,1;',
+        '$BTNSTATE,10,2,9,2;',
+        '$BTNSTATE,10,2,9,6;',
+        '$BTNSTATE,10,2,9,0;',
+    ]);
 });
 
 test('parsePlateMessage understands BTNCOLR, BTNTEXT, BTNSTYLE and PLATENAME', async () => {
