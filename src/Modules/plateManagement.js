@@ -160,6 +160,17 @@ export function bindPlateEditor() {
     ensureLayoutOptions();
     ensureDeviceOptions();
 
+    const hostSelect = document.getElementById('edit-plate-host');
+    if (hostSelect) {
+        hostSelect.addEventListener('change', () => {
+            if (!editingPlate) {
+                return;
+            }
+            editingPlate.dataset.host = readObjectHostPicker('edit-plate-host', editingPlate.dataset.host || '');
+            refreshPlateEditorCatalog(editingPlate, { force: true });
+        });
+    }
+
     document.getElementById('edit-plate-area').addEventListener('change', () => {
         populatePlateAddressOptions(
             document.getElementById('edit-plate-area').value,
@@ -681,12 +692,26 @@ function openPlateEditor(plate) {
 
     openEditor('plateeditmenu');
     document.getElementById('edit-plate-name').focus();
+    refreshPlateEditorCatalog(plate);
+}
 
-    const catalogFilters = catalogFiltersForObjectHost(plate.dataset.host || '');
-    Promise.all([
-        ensureNpuSceneCatalog(catalogFilters, { force: Boolean(catalogFilters.host) }).catch(() => null),
-        ensureNamesCatalog(catalogFilters).catch(() => null),
-    ]).then(() => {
+/**
+ * Load Info names/levels for the plate’s bound NPU and refresh area/address pickers.
+ * Re-run when the editor NPU host select changes — catalogs are per-NPU.
+ */
+function refreshPlateEditorCatalog(plate, { force = false } = {}) {
+    if (!plate) {
+        return Promise.resolve(null);
+    }
+    const hostBinding = readObjectHostPicker('edit-plate-host', plate.dataset.host || '');
+    const catalogFilters = catalogFiltersForObjectHost(hostBinding);
+    const levels = ensureNpuSceneCatalog(catalogFilters, {
+        force: force || Boolean(catalogFilters.host),
+    }).catch(() => null);
+    const names = force
+        ? refreshNpuCircuitCatalog(catalogFilters).catch(() => null)
+        : ensureNamesCatalog(catalogFilters).catch(() => null);
+    return Promise.all([levels, names]).then(() => {
         if (!editingPlate || editingPlate !== plate) {
             return;
         }
