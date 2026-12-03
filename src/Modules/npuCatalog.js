@@ -1,3 +1,4 @@
+import { hasHostApi, hostApi } from './hostApi.js';
 // Scene/area catalog for the plan editors.
 // Live systems load Area/Scene ids + names from Vol 3 Info (`GET /info?what=levels`).
 // Demo/offline keep the fake house catalog (Day/Evening/Night/Off). Real projects never
@@ -251,15 +252,15 @@ export function findArea(areaNumber) {
 
 /**
  * Refresh live catalog via main-process Info client (`GET /info?what=levels`).
- * Expects window.myAPI.fetchNpuInfoLevels → { success, data|error }.
+ * Expects hostApi.fetchNpuInfoLevels → { success, data|error }.
  * Demo callers should use useDemoSceneCatalog() instead.
  */
 export async function refreshNpuSceneCatalog(filters = {}) {
-    if (typeof window === 'undefined' || !window.myAPI || !window.myAPI.fetchNpuInfoLevels) {
+    if (!hasHostApi()) {
         useEmptySceneCatalog('Info levels API unavailable.');
         return { ok: false, error: catalogStatus.error, source: catalogSource };
     }
-    const result = await window.myAPI.fetchNpuInfoLevels(filters);
+    const result = await hostApi.fetchNpuInfoLevels(filters);
     if (!result || result.success === false) {
         const error = (result && result.error) || 'Failed to load NPU scene catalog.';
         // Keep a previous live catalog if we already had one; otherwise stay empty.

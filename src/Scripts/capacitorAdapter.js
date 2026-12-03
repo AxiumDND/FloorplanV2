@@ -10,101 +10,33 @@ import { createBrowserEventMonitor } from '../Modules/browserEventMonitor.js';
 import { fetchAndParseNames, fetchAndParseLevels } from '../Modules/browserNpuInfo.js';
 import { pickModeFloorplanFile } from '../Modules/capacitorProjectPicker.js';
 import { unpackProjectBytes } from '../Modules/browserProjectPackage.js';
+import '../Modules/projectSeed.js';
+import '../Modules/projectPackageShared.js';
 
-const DEFAULT_HOST = '10.2.5.103';
-const DEFAULT_USER = 'test';
-const DEFAULT_PASSWORD = 'test';
-const PROJECT_EXTENSION = '.modefloorplan';
+const projectSeed = globalThis.ModeFloorplanProjectSeed;
+const projectPackageShared = globalThis.ModeFloorplanProjectPackage;
+const PROJECT_EXTENSION = projectPackageShared.PROJECT_EXTENSION;
 
 function clone(value) {
-    return JSON.parse(JSON.stringify(value));
+    return projectSeed.clone(value);
 }
 
-function defaultFloorNames() {
-    return ['Ground floor', 'First floor', 'Floor 3', 'Floor 4', 'Floor 5', 'Floor 6'];
-}
-
-/** Same bundled demo house as settingsStore.defaultState() (renderer-only copy). */
+/** Shared demo house (same seed as Electron settingsStore.defaultState). */
 function demoState() {
-    const names = defaultFloorNames();
-    return {
-        connection: {
-            type: 'http',
-            host: DEFAULT_HOST,
-            hosts: [DEFAULT_HOST],
-            username: DEFAULT_USER,
-            password: DEFAULT_PASSWORD,
-        },
-        floors: { count: 2, names, globalEnabled: true },
-        lights: [
-            { id: 1, floor: 1, x: 20, y: 18, name: 'Kitchen downlights', module: '001', channel: '001', deviceId: '12', icon: 'downlight' },
-            { id: 2, floor: 1, x: 36, y: 18, name: 'Kitchen undercabinet', module: '001', channel: '002', deviceId: '12', icon: 'led-strip', circuit: 'rgb' },
-            { id: 3, floor: 1, x: 56, y: 17, name: 'Dining pendant', module: '001', channel: '003', deviceId: '12', icon: 'pendant' },
-            { id: 4, floor: 1, x: 56, y: 36, name: 'Dining coffer', module: '001', channel: '004', deviceId: '12', icon: 'coffer' },
-            { id: 5, floor: 1, x: 20, y: 50, name: 'Living downlights', module: '001', channel: '005', deviceId: '12', icon: 'downlight' },
-            { id: 6, floor: 1, x: 18, y: 74, name: 'Living wall wash', module: '001', channel: '006', deviceId: '12', icon: 'wall-wash' },
-            // Hall lights on free corridor floor (clear of wall stubs) left of the HALL scene stack.
-            { id: 7, floor: 1, x: 49, y: 50, name: 'Hall downlights', module: '001', channel: '007', deviceId: '12', icon: 'downlight' },
-            { id: 8, floor: 1, x: 50, y: 68, name: 'Hall pendant', module: '001', channel: '008', deviceId: '12', icon: 'pendant' },
-            { id: 9, floor: 1, x: 75, y: 16, name: 'Utility downlight', module: '001', channel: '009', deviceId: '12', icon: 'downlight' },
-            { id: 10, floor: 1, x: 84, y: 24, name: 'Utility task light', module: '001', channel: '010', deviceId: '12', icon: 'lamp' },
-            { id: 11, floor: 2, x: 20, y: 20, name: 'Master downlights', module: '002', channel: '001', deviceId: '12', icon: 'downlight' },
-            // Free floor inset from the left wardrobe/wall line (was sitting on that wall).
-            { id: 12, floor: 2, x: 22, y: 44, name: 'Master bedside', module: '002', channel: '002', deviceId: '12', icon: 'lamp' },
-            // Nudge west so MASTER Day/Evening can sit in lower-centre floor clear of the coffer.
-            { id: 21, floor: 2, x: 32, y: 28, name: 'Master coffer', module: '003', channel: 'dmx1', deviceId: '15', icon: 'coffer', circuit: 'rgbw' },
-            { id: 22, floor: 2, x: 36, y: 18, name: 'Master ambient TW', module: '004', channel: '001', deviceId: '18', icon: 'led-strip', circuit: 'tw' },
-            { id: 13, floor: 2, x: 56, y: 16, name: 'Bath downlight', module: '002', channel: '003', deviceId: '12', icon: 'downlight' },
-            // Keep clear of the bath east wall / landing doorway.
-            { id: 14, floor: 2, x: 52, y: 28, name: 'Bath mirror', module: '002', channel: '004', deviceId: '12', icon: 'bulb' },
-            { id: 15, floor: 2, x: 72, y: 18, name: 'Bedroom 2 downlights', module: '002', channel: '005', deviceId: '12', icon: 'downlight' },
-            { id: 16, floor: 2, x: 82, y: 20, name: 'Bedroom 2 wall light', module: '002', channel: '006', deviceId: '12', icon: 'wall-wash' },
-            { id: 17, floor: 2, x: 20, y: 58, name: 'Bedroom 3 downlights', module: '002', channel: '007', deviceId: '12', icon: 'downlight' },
-            { id: 18, floor: 2, x: 22, y: 74, name: 'Bedroom 3 wall light', module: '002', channel: '008', deviceId: '12', icon: 'wall-wash' },
-            // Landing open floor south of the bathroom wall (y≈40) and west of the stair shaft (x≈73).
-            { id: 19, floor: 2, x: 48, y: 45, name: 'Landing downlights', module: '002', channel: '009', deviceId: '12', icon: 'downlight' },
-            { id: 20, floor: 2, x: 70, y: 58, name: 'Landing wall wash', module: '002', channel: '010', deviceId: '12', icon: 'wall-wash' },
-        ],
-        scenes: [
-            // Keep in sync with settingsStore.defaultState() — area-box labels need clear floor.
-            { id: 1, floor: 1, x: 60, y: 46, name: 'Evening', area: '4', scene: '42' },
-            { id: 2, floor: 1, x: 60, y: 62, name: 'Off', area: '4', scene: '44' },
-            { id: 3, floor: 1, x: 60, y: 54, name: 'Day', area: '4', scene: '41' },
-            { id: 4, floor: 2, x: 60, y: 48, name: 'Night', area: '10', scene: '103' },
-            { id: 5, floor: 2, x: 60, y: 56, name: 'Off', area: '10', scene: '104' },
-            { id: 6, floor: 2, x: 32, y: 40, name: 'Day', area: '6', scene: '61' },
-            { id: 7, floor: 2, x: 32, y: 48, name: 'Evening', area: '6', scene: '62' },
-        ],
-        pages: [
-            { id: 1, floor: 1, x: 76, y: 74, name: 'First floor', target: '2' },
-            { id: 2, floor: 2, x: 78, y: 76, name: 'Ground floor', target: '1' },
-        ],
-        plates: [
-            { id: 1, floor: 1, x: 34, y: 28, name: 'Kitchen plate', address: '012', deviceId: '2', area: '1', layout: '2' },
-            { id: 2, floor: 1, x: 42, y: 72, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
-            { id: 3, floor: 2, x: 12, y: 36, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '7' },
-            { id: 4, floor: 2, x: 48, y: 70, name: 'Landing plate', address: '013', deviceId: '2', area: '10', layout: '10' },
-        ],
-    };
+    const state = projectSeed.createDemoProjectState({ passwordMode: 'capacitor' });
+    // Adapter session state omits Electron-only store fields.
+    delete state.version;
+    delete state.legacyPasswordPending;
+    return state;
 }
 
+/** Fresh New project: blank NPU credentials (shared seed; password as empty string in-memory). */
 function blankState() {
-    const names = defaultFloorNames();
-    return {
-        // Fresh New project: no leftover NPU host / user / password.
-        connection: {
-            type: 'http',
-            host: '',
-            hosts: [],
-            username: '',
-            password: '',
-        },
-        floors: { count: 1, names, globalEnabled: false },
-        lights: [],
-        scenes: [],
-        pages: [],
-        plates: [],
-    };
+    const state = projectSeed.createBlankProjectState();
+    delete state.version;
+    delete state.legacyPasswordPending;
+    state.connection.password = '';
+    return state;
 }
 
 function ok(data) {

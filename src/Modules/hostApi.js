@@ -1,10 +1,9 @@
 /**
  * Host / platform adapter for the shared renderer.
  *
- * Today Electron preload exposes `window.myAPI` (see src/Scripts/preload.js).
- * Renderer modules should prefer this facade over raw `window.myAPI` so a
- * future Capacitor (or other) shell can supply the same contract without
- * rewriting lights / scenes / plates.
+ * Backing bridge is `window.myAPI` from Electron preload or Capacitor
+ * `installCapacitorHost()`. Shared renderer modules should call this facade
+ * only — not raw `window.myAPI` — so PC and Android stay on one contract.
  *
  * Contract groups (stable for the renderer):
  * - Gateway: sendCommand, testConnection, getConnectionStatus, reconnect,

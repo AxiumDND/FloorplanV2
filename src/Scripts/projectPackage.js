@@ -4,9 +4,13 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const AdmZip = require('adm-zip');
+const {
+    PROJECT_EXTENSION,
+    SETTINGS_ENTRY,
+    exportableSettings,
+    isProjectFileName,
+} = require('../Modules/projectPackageShared');
 
-const PROJECT_EXTENSION = '.modefloorplan';
-const SETTINGS_ENTRY = 'settings.json';
 const FLOOR_IMAGE_RE = /^floor-[1-6]-image\.png$/;
 
 function projectFilters() {
@@ -14,7 +18,7 @@ function projectFilters() {
 }
 
 function isProjectPath(filePath) {
-    return typeof filePath === 'string' && filePath.toLowerCase().endsWith(PROJECT_EXTENSION);
+    return isProjectFileName(filePath);
 }
 
 function ensureProjectExtension(filePath) {
@@ -22,28 +26,6 @@ function ensureProjectExtension(filePath) {
         throw new Error('Project path is required');
     }
     return isProjectPath(filePath) ? filePath : `${filePath}${PROJECT_EXTENSION}`;
-}
-
-// Packaged projects keep IPs + username, but never machine-bound passwords.
-function exportableSettings(raw) {
-    const settings = JSON.parse(JSON.stringify(raw || {}));
-    if (!settings.connection || typeof settings.connection !== 'object') {
-        settings.connection = { type: 'http', host: '', hosts: [], username: '', password: null };
-    } else {
-        const connection = settings.connection;
-        const hosts = Array.isArray(connection.hosts)
-            ? connection.hosts.map((host) => String(host || '').trim()).filter(Boolean)
-            : [];
-        const host = String(connection.host || '').trim();
-        if (host && !hosts.includes(host)) {
-            hosts.unshift(host);
-        }
-        connection.hosts = hosts;
-        connection.host = host || hosts[0] || '';
-        connection.password = null;
-    }
-    settings.legacyPasswordPending = false;
-    return settings;
 }
 
 function listFloorImages(dir) {

@@ -3,39 +3,20 @@
  * Electron continues to use Node adm-zip via src/Scripts/projectPackage.js.
  */
 
-export const PROJECT_EXTENSION = '.modefloorplan';
-export const SETTINGS_ENTRY = 'settings.json';
+import './projectPackageShared.js';
+
+const shared = globalThis.ModeFloorplanProjectPackage;
+
+export const PROJECT_EXTENSION = shared.PROJECT_EXTENSION;
+export const SETTINGS_ENTRY = shared.SETTINGS_ENTRY;
+export const exportableSettings = shared.exportableSettings;
+export const isProjectFileName = shared.isProjectFileName;
+
 const FLOOR_IMAGE_RE = /^floor-([1-6])-image\.png$/i;
 
 function basename(entryName) {
     const parts = String(entryName || '').split(/[/\\]/);
     return parts[parts.length - 1] || '';
-}
-
-/** Strip machine-bound passwords — same contract as Electron pack/unpack. */
-export function exportableSettings(raw) {
-    const settings = JSON.parse(JSON.stringify(raw || {}));
-    if (!settings.connection || typeof settings.connection !== 'object') {
-        settings.connection = { type: 'http', host: '', hosts: [], username: '', password: null };
-    } else {
-        const connection = settings.connection;
-        const hosts = Array.isArray(connection.hosts)
-            ? connection.hosts.map((host) => String(host || '').trim()).filter(Boolean)
-            : [];
-        const host = String(connection.host || '').trim();
-        if (host && !hosts.includes(host)) {
-            hosts.unshift(host);
-        }
-        connection.hosts = hosts;
-        connection.host = host || hosts[0] || '';
-        connection.password = null;
-    }
-    settings.legacyPasswordPending = false;
-    return settings;
-}
-
-export function isProjectFileName(fileName) {
-    return typeof fileName === 'string' && fileName.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
 
 async function loadJSZip() {

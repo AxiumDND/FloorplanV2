@@ -4,6 +4,7 @@ import { describeTarget, targetPage } from './pageButton.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import { nextFreePlanPosition } from './planPlacement.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
+import { hostApi } from './hostApi.js';
 
 let editingButton = null;
 
@@ -196,7 +197,7 @@ function pageRecord(button) {
 }
 
 async function persistPage(button) {
-    const result = await window.myAPI.savePageButton(pageRecord(button));
+    const result = await hostApi.savePageButton(pageRecord(button));
     if (!result.success) {
         console.error('Failed to save page button:', result.error);
         const error = document.getElementById('edit-page-error');

@@ -3,12 +3,13 @@ const path = require('path');
 
 const { normalizeConnectionType, validateSettings } = require('./gatewayConnection');
 const { parseLegacySettings, scrubLegacyPassword, legacyHasPassword } = require('./legacySettings');
+const projectSeed = require('../Modules/projectSeed');
 
 const SETTINGS_FILE = 'settings.json';
 const LEGACY_FILE = 'settings.csv';
 const LEGACY_RETIRED_FILE = 'settings.csv.migrated';
 const SCHEMA_VERSION = 1;
-const MAX_FLOORS = 6;
+const MAX_FLOORS = projectSeed.MAX_FLOORS;
 const MAX_TEXT = 100;
 
 const SECRET_ERROR = 'SETTINGS_SECRET';
@@ -220,7 +221,7 @@ function lenientList(raw, normalize) {
 }
 
 function defaultFloorNames() {
-    return Array.from({ length: MAX_FLOORS }, (_, index) => `Floor ${index + 1}`);
+    return projectSeed.defaultFloorNames();
 }
 
 function normalizeGlobalEnabled(value, fallback = true) {
@@ -251,11 +252,11 @@ function normalizeFloors(raw) {
 
 // Temporary lab defaults until projects carry their own connection settings.
 const DEFAULT_CONNECTION = {
-    type: 'http',
-    host: '10.2.5.103',
-    hosts: ['10.2.5.103'],
-    username: 'test',
-    password: 'test',
+    type: projectSeed.LAB_CONNECTION.type,
+    host: projectSeed.LAB_CONNECTION.host,
+    hosts: projectSeed.LAB_CONNECTION.hosts.slice(),
+    username: projectSeed.LAB_CONNECTION.username,
+    password: projectSeed.LAB_CONNECTION.password,
 };
 
 function cleanHost(value) {
@@ -319,102 +320,17 @@ function emptyConnection() {
 
 /** Fresh New project: no leftover NPU host / user / password. */
 function blankConnection() {
-    return {
-        type: 'http',
-        host: '',
-        hosts: [],
-        username: '',
-        password: null,
-    };
+    return projectSeed.blankConnection();
 }
 
 // Blank untitled project: one empty floor, no overlays, no images until the user adds them.
 function blankState() {
-    return {
-        version: SCHEMA_VERSION,
-        connection: blankConnection(),
-        legacyPasswordPending: false,
-        floors: { count: 1, names: defaultFloorNames(), globalEnabled: true },
-        lights: [],
-        scenes: [],
-        pages: [],
-        plates: [],
-    };
+    return projectSeed.createBlankProjectState({ schemaVersion: SCHEMA_VERSION });
 }
 
 // Bundled demo house: two floors, a couple of lights per room, example scenes and floor links.
 function defaultState() {
-    const names = defaultFloorNames();
-    names[0] = 'Ground floor';
-    names[1] = 'First floor';
-    return {
-        version: SCHEMA_VERSION,
-        connection: emptyConnection(),
-        legacyPasswordPending: false,
-        floors: { count: 2, names, globalEnabled: true },
-        lights: [
-            // Ground — % of floor image stage; inset from walls and clear of centered labels.
-            { id: 1, floor: 1, x: 20, y: 18, name: 'Kitchen downlights', module: '001', channel: '001', deviceId: '12', icon: 'downlight' },
-            { id: 2, floor: 1, x: 36, y: 18, name: 'Kitchen undercabinet', module: '001', channel: '002', deviceId: '12', icon: 'led-strip', circuit: 'rgb' },
-            { id: 3, floor: 1, x: 56, y: 17, name: 'Dining pendant', module: '001', channel: '003', deviceId: '12', icon: 'pendant' },
-            { id: 4, floor: 1, x: 56, y: 36, name: 'Dining coffer', module: '001', channel: '004', deviceId: '12', icon: 'coffer' },
-            { id: 5, floor: 1, x: 20, y: 50, name: 'Living downlights', module: '001', channel: '005', deviceId: '12', icon: 'downlight' },
-            { id: 6, floor: 1, x: 18, y: 74, name: 'Living wall wash', module: '001', channel: '006', deviceId: '12', icon: 'wall-wash' },
-            // Hall lights on free corridor floor (clear of wall stubs) left of the HALL scene stack.
-            { id: 7, floor: 1, x: 49, y: 50, name: 'Hall downlights', module: '001', channel: '007', deviceId: '12', icon: 'downlight' },
-            { id: 8, floor: 1, x: 50, y: 68, name: 'Hall pendant', module: '001', channel: '008', deviceId: '12', icon: 'pendant' },
-            { id: 9, floor: 1, x: 75, y: 16, name: 'Utility downlight', module: '001', channel: '009', deviceId: '12', icon: 'downlight' },
-            { id: 10, floor: 1, x: 84, y: 24, name: 'Utility task light', module: '001', channel: '010', deviceId: '12', icon: 'lamp' },
-            // First floor
-            { id: 11, floor: 2, x: 20, y: 20, name: 'Master downlights', module: '002', channel: '001', deviceId: '12', icon: 'downlight' },
-            // Free floor inset from the left wardrobe/wall line (was sitting on that wall).
-            { id: 12, floor: 2, x: 22, y: 44, name: 'Master bedside', module: '002', channel: '002', deviceId: '12', icon: 'lamp' },
-            // DIN-INT Extra DMX zone — RGBW so the hover wheel drives real colour, not yellow dimming.
-            // Own MBus address (003) so demo Info modules stay one-device-per-address.
-            // Nudge west so MASTER Day/Evening can sit in lower-centre floor clear of the coffer.
-            { id: 21, floor: 2, x: 32, y: 28, name: 'Master coffer', module: '003', channel: 'dmx1', deviceId: '15', icon: 'coffer', circuit: 'rgbw' },
-            // DBM tuneable white — one channel wires brightness + TW colour sides.
-            { id: 22, floor: 2, x: 36, y: 18, name: 'Master ambient TW', module: '004', channel: '001', deviceId: '18', icon: 'led-strip', circuit: 'tw' },
-            { id: 13, floor: 2, x: 56, y: 16, name: 'Bath downlight', module: '002', channel: '003', deviceId: '12', icon: 'downlight' },
-            // Keep clear of the bath east wall / landing doorway.
-            { id: 14, floor: 2, x: 52, y: 28, name: 'Bath mirror', module: '002', channel: '004', deviceId: '12', icon: 'bulb' },
-            { id: 15, floor: 2, x: 72, y: 18, name: 'Bedroom 2 downlights', module: '002', channel: '005', deviceId: '12', icon: 'downlight' },
-            { id: 16, floor: 2, x: 82, y: 20, name: 'Bedroom 2 wall light', module: '002', channel: '006', deviceId: '12', icon: 'wall-wash' },
-            { id: 17, floor: 2, x: 20, y: 58, name: 'Bedroom 3 downlights', module: '002', channel: '007', deviceId: '12', icon: 'downlight' },
-            { id: 18, floor: 2, x: 22, y: 74, name: 'Bedroom 3 wall light', module: '002', channel: '008', deviceId: '12', icon: 'wall-wash' },
-            // Landing open floor south of the bathroom wall (y≈40) and west of the stair shaft (x≈73).
-            { id: 19, floor: 2, x: 48, y: 45, name: 'Landing downlights', module: '002', channel: '009', deviceId: '12', icon: 'downlight' },
-            { id: 20, floor: 2, x: 70, y: 58, name: 'Landing wall wash', module: '002', channel: '010', deviceId: '12', icon: 'wall-wash' },
-        ],
-        scenes: [
-            // Hall / landing / master stacks — area boxes add a label above the top button,
-            // so keep ~8–10% clear of nearby lights/plates and printed room labels.
-            // Hall: mid-corridor right of hall lights, below Dining coffer, above Entrance hall text.
-            { id: 1, floor: 1, x: 60, y: 46, name: 'Evening', area: '4', scene: '42' },
-            { id: 2, floor: 1, x: 60, y: 62, name: 'Off', area: '4', scene: '44' },
-            { id: 3, floor: 1, x: 60, y: 54, name: 'Day', area: '4', scene: '41' },
-            // Landing: mid open floor above Landing/hall text, clear of downlights + wall wash.
-            { id: 4, floor: 2, x: 60, y: 48, name: 'Night', area: '10', scene: '103' },
-            { id: 5, floor: 2, x: 60, y: 56, name: 'Off', area: '10', scene: '104' },
-            // Master — mid-room open floor east of bedside lamp, clear of coffer + door swing.
-            { id: 6, floor: 2, x: 32, y: 40, name: 'Day', area: '6', scene: '61' },
-            { id: 7, floor: 2, x: 32, y: 48, name: 'Evening', area: '6', scene: '62' },
-        ],
-        pages: [
-            // Bottom of stairs / lower landing — stays on-plan via floor-stage.
-            { id: 1, floor: 1, x: 76, y: 74, name: 'First floor', target: '2' },
-            { id: 2, floor: 2, x: 78, y: 76, name: 'Ground floor', target: '1' },
-        ],
-        plates: [
-            // At least one plate per floor; layouts 2/5/7/10 for popup testing.
-            // Ground — Kitchen entry wall (2) and Hall west wall clear of scene stack (5).
-            { id: 1, floor: 1, x: 34, y: 28, name: 'Kitchen plate', address: '012', deviceId: '2', area: '1', layout: '2' },
-            { id: 2, floor: 1, x: 42, y: 72, name: 'Hall plate', address: '010', deviceId: '2', area: '4', layout: '5' },
-            // First — Master bedside (7) and lower-left landing (10), clear of LANDING stack.
-            { id: 3, floor: 2, x: 12, y: 36, name: 'Master bedside', address: '011', deviceId: '2', area: '6', layout: '7' },
-            { id: 4, floor: 2, x: 48, y: 70, name: 'Landing plate', address: '013', deviceId: '2', area: '10', layout: '10' },
-        ],
-    };
+    return projectSeed.createDemoProjectState({ schemaVersion: SCHEMA_VERSION, passwordMode: 'store' });
 }
 
 function normalizeState(raw) {
