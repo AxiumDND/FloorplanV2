@@ -17,11 +17,20 @@ export const DEVICE_CODES = [
     { code: 145, product: 'DIN-UBC-01-05', label: 'eDIN Universal Ballast Control 2 module' },
 ];
 
+/** Share the MBus address space but never drive light outputs (plates / sensor / splitter). */
+export const NON_OUTPUT_DEVICE_CODES = Object.freeze([1, 2, 21, 24, 30]);
+
 const CODE_SET = new Set(DEVICE_CODES.map((item) => item.code));
+const NON_OUTPUT_SET = new Set(NON_OUTPUT_DEVICE_CODES);
 
 export function isKnownDeviceCode(value) {
     const number = Number(String(value ?? '').trim());
     return Number.isInteger(number) && CODE_SET.has(number);
+}
+
+export function isNonOutputDeviceCode(value) {
+    const number = Number(String(value ?? '').trim());
+    return Number.isInteger(number) && NON_OUTPUT_SET.has(number);
 }
 
 export function formatDeviceOption(item) {

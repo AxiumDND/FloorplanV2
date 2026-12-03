@@ -6,7 +6,12 @@ const assert = require('node:assert/strict');
 const load = () => import('../src/Modules/deviceCodes.js');
 
 test('device list omits wall plates, multisensor and MBus splitter', async () => {
-    const { DEVICE_CODES, isKnownDeviceCode } = await load();
+    const {
+        DEVICE_CODES,
+        NON_OUTPUT_DEVICE_CODES,
+        isKnownDeviceCode,
+        isNonOutputDeviceCode,
+    } = await load();
     const codes = DEVICE_CODES.map((item) => item.code);
     assert.ok(!codes.includes(1));
     assert.ok(!codes.includes(2));
@@ -17,6 +22,10 @@ test('device list omits wall plates, multisensor and MBus splitter', async () =>
     assert.ok(codes.includes(144));
     assert.equal(isKnownDeviceCode('12'), true);
     assert.equal(isKnownDeviceCode('01'), false);
+    assert.deepEqual([...NON_OUTPUT_DEVICE_CODES], [1, 2, 21, 24, 30]);
+    assert.equal(isNonOutputDeviceCode('24'), true);
+    assert.equal(isNonOutputDeviceCode(2), true);
+    assert.equal(isNonOutputDeviceCode('12'), false);
 });
 
 test('address formats as three digits within the MBus range', async () => {

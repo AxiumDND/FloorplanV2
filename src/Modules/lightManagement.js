@@ -58,7 +58,7 @@ import { nextFreePlanPosition } from './planPlacement.js';
 import {
     circuitsToChannelOptions,
     listCachedCircuits,
-    listCachedModules,
+    listCachedLightingModules,
     refreshNpuCircuitCatalog,
     getCachedCatalog,
     getNamesCatalogHostKey,
@@ -986,7 +986,7 @@ function openLightEditor(light) {
     const channel = light.dataset.channel || '';
     if (moduleAddr && deviceId && Number(deviceId) > 0) {
         const key = moduleSelectValue({ addr: Number(moduleAddr), devcode: Number(deviceId) });
-        const inCatalog = listCachedModules().some((module) => moduleSelectValue(module) === key);
+        const inCatalog = listCachedLightingModules().some((module) => moduleSelectValue(module) === key);
         if (!inCatalog && Number(moduleAddr) > 0) {
             manualModuleSelection = {
                 addr: Number(moduleAddr),
@@ -1035,7 +1035,7 @@ function refreshLightEditorCatalog(light, { force = false } = {}) {
         const device = String(binding.devcode || '').trim();
         if (manualModuleSelection) {
             const key = moduleSelectValue(manualModuleSelection);
-            const nowListed = listCachedModules().some((module) => moduleSelectValue(module) === key);
+            const nowListed = listCachedLightingModules().some((module) => moduleSelectValue(module) === key);
             if (nowListed) {
                 manualModuleSelection = null;
             }
@@ -1092,7 +1092,7 @@ function populateModuleSelect(currentAddr = '', currentDeviceId = '') {
     if (!select) {
         return;
     }
-    const modules = listCachedModules().slice().sort((a, b) => (
+    const modules = listCachedLightingModules().slice().sort((a, b) => (
         a.addr - b.addr || a.devcode - b.devcode
     ));
     const areas = new Map((getCachedCatalog().areas || []).map((area) => [area.number, area.name]));
@@ -1172,7 +1172,7 @@ function syncModuleHint() {
         hint.textContent = `Manual address ${addr}. Choose “Add manually…” to change it.`;
         return;
     }
-    const modules = listCachedModules();
+    const modules = listCachedLightingModules();
     if (!modules.length && !isDemoMode()) {
         hint.hidden = false;
         hint.textContent = 'No MODULE rows from NPU Info yet — use Add manually, or connect so names can load.';
@@ -1550,7 +1550,7 @@ function applyManualModuleModal() {
     };
     // If the catalog already lists this module, prefer the catalog entry.
     const key = moduleSelectValue(manualModuleSelection);
-    if (listCachedModules().some((module) => moduleSelectValue(module) === key)) {
+    if (listCachedLightingModules().some((module) => moduleSelectValue(module) === key)) {
         manualModuleSelection = null;
     }
 
