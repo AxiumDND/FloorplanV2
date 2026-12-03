@@ -43,6 +43,11 @@ import {
     styleQuery,
     textQuery,
 } from './plateButton.js';
+import {
+    activateDemoSceneFromPlate,
+    demoPlateButtonForSceneName,
+    getDemoActiveScene,
+} from './demoSceneSync.js';
 
 let editingPlate = null;
 let platePopup = null;
@@ -51,6 +56,7 @@ let popupPlate = null;
 let activeButtonPress = null;
 /** Demo only: last-activated / currently set button mode (sticky green On-colour slit). */
 let demoModeSetBtn = null;
+let demoSceneListenerBound = false;
 /** @type {ResizeObserver|null} */
 let plateCalloutResizeObserver = null;
 /** @type {number|null} */
@@ -926,6 +932,45 @@ function clearDemoModeSetButton() {
     });
 }
 
+/** Restore sticky green from the shared demo scene for this plate's area. */
+function restoreDemoModeFromActiveScene(plate) {
+    if (!isDemoMode() || !plate) {
+        return;
+    }
+    const active = getDemoActiveScene(plate.dataset.area);
+    if (!active || !active.name) {
+        return;
+    }
+    const btn = demoPlateButtonForSceneName(plate.dataset, active.name);
+    if (btn != null) {
+        setDemoModeSetButton(btn);
+    }
+}
+
+function ensureDemoSceneListener() {
+    if (
+        demoSceneListenerBound
+        || typeof document === 'undefined'
+        || typeof document.addEventListener !== 'function'
+    ) {
+        return;
+    }
+    document.addEventListener('demo-scene-activated', (event) => {
+        if (!isDemoMode() || !platePopup || !popupPlate) {
+            return;
+        }
+        const detail = event.detail || {};
+        if (detail.area == null || Number(detail.area) !== Number(popupPlate.dataset.area)) {
+            return;
+        }
+        const btn = demoPlateButtonForSceneName(popupPlate.dataset, detail.name);
+        if (btn != null) {
+            setDemoModeSetButton(btn);
+        }
+    });
+    demoSceneListenerBound = true;
+}
+
 function sendPlateCommand(command) {
     if (!command) {
         return false;
@@ -1006,6 +1051,14 @@ function endPlateButtonPress(plate, btn, buttonEl) {
 
     if (active.demo) {
         setDemoModeSetButton(btn);
+        // Short press of a scene-mapped key drives the shared demo scene path.
+        if (!held) {
+            const activated = activateDemoSceneFromPlate(plate.dataset, btn, 'plate');
+            if (activated) {
+                setPopupStatus(`Demo scene · ${activated.name}`, 'ok');
+                return;
+            }
+        }
         setPopupStatus(
             held ? `Demo hold & release · button ${btn}` : `Demo short press · button ${btn}`,
             'ok'
@@ -1119,9 +1172,11 @@ function renderPlatePopupButtons(plate) {
         face.appendChild(columnEl);
     });
     renderPlateCalloutChips(plate, faces);
+    restoreDemoModeFromActiveScene(plate);
 }
 
 function openPlatePopup(plate) {
+    ensureDemoSceneListener();
     closePlateEditor();
     clearActiveButtonPress();
     const popup = ensurePlatePopup();

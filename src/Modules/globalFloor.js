@@ -10,12 +10,46 @@ import {
     listScenesForArea,
 } from './npuCatalog.js';
 import { activateCommand } from './sceneButton.js';
+import { activateDemoScene, getDemoActiveScene } from './demoSceneSync.js';
 
 const GLOBAL_PANE_ID = 'floor-pane-global';
 const GLOBAL_FLOOR_KEY = 'global';
 
 let selectedArea = null;
 let activeSceneNumber = null;
+let demoSceneListenerBound = false;
+
+function isDemoMode() {
+    return typeof document !== 'undefined' && document.body?.dataset?.demoMode === 'true';
+}
+
+function ensureDemoSceneListener() {
+    if (
+        demoSceneListenerBound
+        || typeof document === 'undefined'
+        || typeof document.addEventListener !== 'function'
+    ) {
+        return;
+    }
+    document.addEventListener('demo-scene-activated', (event) => {
+        const detail = event.detail || {};
+        if (detail.scene == null) {
+            return;
+        }
+        activeSceneNumber = Number(detail.scene);
+        const pane = document.getElementById(GLOBAL_PANE_ID);
+        if (!pane || selectedArea == null) {
+            return;
+        }
+        if (detail.area != null && Number(detail.area) !== Number(selectedArea)) {
+            return;
+        }
+        pane.querySelectorAll('.global-floor-scene-tile').forEach((node) => {
+            node.classList.toggle('active', Number(node.dataset.scene) === activeSceneNumber);
+        });
+    });
+    demoSceneListenerBound = true;
+}
 
 export function globalFloorKey() {
     return GLOBAL_FLOOR_KEY;
@@ -47,6 +81,7 @@ export function clearGlobalFloorSelection() {
 }
 
 export function showGlobalFloor() {
+    ensureDemoSceneListener();
     ensureGlobalFloorPane();
     document.querySelectorAll('.floor-pane').forEach((pane) => {
         pane.style.display = 'none';
@@ -63,6 +98,7 @@ export function showGlobalFloor() {
  * Keeps drill-in state when the selected area still exists.
  */
 export async function refreshGlobalFloor() {
+    ensureDemoSceneListener();
     const pane = ensureGlobalFloorPane();
     if (!pane) {
         return;
@@ -77,6 +113,11 @@ export async function refreshGlobalFloor() {
     if (selectedArea == null) {
         renderAreaTiles(pane);
     } else {
+        // Keep Global highlight in sync with the shared demo active scene for this area.
+        if (isDemoMode()) {
+            const active = getDemoActiveScene(selectedArea);
+            activeSceneNumber = active ? active.scene : activeSceneNumber;
+        }
         renderSceneTiles(pane, selectedArea);
     }
 }
@@ -232,6 +273,14 @@ function renderSceneTiles(pane, areaNumber) {
 }
 
 function recallScene(scene) {
+    if (isDemoMode()) {
+        activateDemoScene({
+            area: scene.area,
+            scene: scene.number,
+            source: 'global',
+        });
+        return;
+    }
     const command = activateCommand({ scene: String(scene.number), area: String(scene.area) });
     if (!command || !window.myAPI || typeof window.myAPI.sendCommand !== 'function') {
         return;
