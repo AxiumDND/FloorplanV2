@@ -10,8 +10,11 @@ import {
 } from './globalFloor.js';
 
 const stageObservers = new WeakMap();
+const layoutRafByPane = new WeakMap();
+/** Per-floor cache-bust token — only bumps when the image is intentionally refreshed. */
+const floorImageRevisions = new Map();
 
-export function floorImageUrl(floorNumber) {
+export function floorImageUrl(floorNumber, revision = floorImageRevisions.get(floorNumber) || 0) {
     // Capacitor / browser shell: opened project blob URLs, else bundled demo PNGs.
     if (typeof window !== 'undefined' && window.__MODE_FLOORPLAN_SHELL__ === 'capacitor') {
         const fromProject = window.__MODE_FLOORPLAN_FLOOR_IMAGES__
@@ -19,9 +22,16 @@ export function floorImageUrl(floorNumber) {
         if (fromProject) {
             return fromProject;
         }
-        return `assets/demo/floor-${floorNumber}-image.png?t=${Date.now()}`;
+        return `assets/demo/floor-${floorNumber}-image.png?v=${revision}`;
     }
-    return `floorplan://image/floor-${floorNumber}-image.png?t=${Date.now()}`;
+    return `floorplan://image/floor-${floorNumber}-image.png?v=${revision}`;
+}
+
+/** Bump the URL revision so Electron / demo assets re-fetch after a replace. */
+export function bumpFloorImageRevision(floorNumber) {
+    const next = (floorImageRevisions.get(floorNumber) || 0) + 1;
+    floorImageRevisions.set(floorNumber, next);
+    return next;
 }
 
 export function getCurrentFloor() {
@@ -119,39 +129,92 @@ export function getFloorStage(floorNumber) {
     return ensureFloorStage(pane);
 }
 
-export function setFloorBackground(floorNumber) {
+/**
+ * @param {number} floorNumber
+ * @param {{ refresh?: boolean }} [options] refresh=true bumps the cache token (image replaced).
+ */
+export function setFloorBackground(floorNumber, options = {}) {
     const floorPane = document.getElementById(`floor-pane-${floorNumber}`);
     if (!floorPane) {
         return;
     }
 
-    const backdrop = ensureFloorBackdrop(floorPane);
+    if (options.refresh) {
+        bumpFloorImageRevision(floorNumber);
+    }
+
     const stage = ensureFloorStage(floorPane);
     const url = floorImageUrl(floorNumber);
     floorPane.style.backgroundImage = 'none';
-
-    // Soft full-bleed copy fills letterbox margins; sharp plan stays on the stage.
-    backdrop.style.backgroundImage = `url('${url}')`;
-    stage.style.backgroundImage = `url('${url}')`;
+    stage.dataset.floorImageUrl = url;
     stage.style.backgroundSize = '100% 100%';
     stage.style.backgroundPosition = 'center';
     stage.style.backgroundRepeat = 'no-repeat';
+
+    const active = isFloorPaneVisible(floorPane);
+    if (active) {
+        applyFloorMedia(floorPane, url);
+    } else {
+        // Keep natural size for later layout; drop bitmaps so hidden floors don't hold GPU memory.
+        clearFloorMedia(floorPane);
+    }
 
     const probe = new Image();
     probe.onload = () => {
         stage.dataset.naturalWidth = String(probe.naturalWidth);
         stage.dataset.naturalHeight = String(probe.naturalHeight);
-        layoutFloorStage(floorPane);
+        scheduleLayoutFloorStage(floorPane);
     };
     probe.onerror = () => {
         delete stage.dataset.naturalWidth;
         delete stage.dataset.naturalHeight;
-        backdrop.style.backgroundImage = 'none';
-        layoutFloorStage(floorPane);
+        clearFloorMedia(floorPane);
+        delete stage.dataset.floorImageUrl;
+        scheduleLayoutFloorStage(floorPane);
     };
     probe.src = url;
 
     observeFloorPane(floorPane);
+}
+
+function isFloorPaneVisible(floorPane) {
+    if (!floorPane) {
+        return false;
+    }
+    // Inline style is the source of truth in showFloorPane; computed style covers first-child CSS.
+    if (floorPane.style.display === 'none') {
+        return false;
+    }
+    if (floorPane.style.display === 'block') {
+        return true;
+    }
+    return typeof getComputedStyle === 'function'
+        ? getComputedStyle(floorPane).display !== 'none'
+        : true;
+}
+
+function applyFloorMedia(floorPane, url) {
+    const backdrop = ensureFloorBackdrop(floorPane);
+    const stage = ensureFloorStage(floorPane);
+    const resolved = url || stage.dataset.floorImageUrl || '';
+    if (!resolved) {
+        clearFloorMedia(floorPane);
+        return;
+    }
+    // Soft full-bleed copy fills letterbox margins; sharp plan stays on the stage.
+    backdrop.style.backgroundImage = `url('${resolved}')`;
+    stage.style.backgroundImage = `url('${resolved}')`;
+}
+
+function clearFloorMedia(floorPane) {
+    const backdrop = floorPane.querySelector(':scope > .floor-backdrop');
+    const stage = floorPane.querySelector(':scope > .floor-stage');
+    if (backdrop) {
+        backdrop.style.backgroundImage = 'none';
+    }
+    if (stage) {
+        stage.style.backgroundImage = 'none';
+    }
 }
 
 function ensureFloorBackdrop(floorPane) {
@@ -189,11 +252,27 @@ function layoutFloorStage(floorPane) {
     stage.style.height = `${rect.height}px`;
 }
 
+/** Coalesce ResizeObserver / probe callbacks into one layout per animation frame. */
+function scheduleLayoutFloorStage(floorPane) {
+    if (typeof requestAnimationFrame !== 'function') {
+        layoutFloorStage(floorPane);
+        return;
+    }
+    if (layoutRafByPane.has(floorPane)) {
+        return;
+    }
+    const handle = requestAnimationFrame(() => {
+        layoutRafByPane.delete(floorPane);
+        layoutFloorStage(floorPane);
+    });
+    layoutRafByPane.set(floorPane, handle);
+}
+
 function observeFloorPane(floorPane) {
     if (stageObservers.has(floorPane) || typeof ResizeObserver !== 'function') {
         return;
     }
-    const observer = new ResizeObserver(() => layoutFloorStage(floorPane));
+    const observer = new ResizeObserver(() => scheduleLayoutFloorStage(floorPane));
     observer.observe(floorPane);
     stageObservers.set(floorPane, observer);
 }
@@ -253,19 +332,26 @@ function updateFloorButtons(floorNames, globalEnabled) {
 
 function showFloorPane(floorNumber) {
     if (isGlobalFloorKey(floorNumber)) {
+        // Leaving a numbered floor: drop its bitmaps while Global is shown.
+        document.querySelectorAll('.floor-pane:not(.global-floor-pane)').forEach((pane) => {
+            pane.style.display = 'none';
+            clearFloorMedia(pane);
+        });
         showGlobalFloor();
         return;
     }
 
     document.querySelectorAll('.floor-pane').forEach((pane) => {
-        pane.style.display = 'none';
+        const selected = pane.id === `floor-pane-${floorNumber}`;
+        pane.style.display = selected ? 'block' : 'none';
+        if (selected) {
+            const stage = ensureFloorStage(pane);
+            applyFloorMedia(pane, stage.dataset.floorImageUrl);
+            scheduleLayoutFloorStage(pane);
+        } else if (!pane.classList.contains('global-floor-pane')) {
+            clearFloorMedia(pane);
+        }
     });
-
-    const selectedPane = document.getElementById(`floor-pane-${floorNumber}`);
-    if (selectedPane) {
-        selectedPane.style.display = 'block';
-        layoutFloorStage(selectedPane);
-    }
 }
 
 function setActiveButton(button) {
@@ -276,3 +362,12 @@ function setActiveButton(button) {
 }
 
 export { refreshGlobalFloor };
+
+// Test helpers (layout/media policy).
+export const __test = {
+    applyFloorMedia,
+    clearFloorMedia,
+    isFloorPaneVisible,
+    scheduleLayoutFloorStage,
+    layoutFloorStage,
+};

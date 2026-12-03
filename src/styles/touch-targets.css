@@ -196,3 +196,60 @@ body[data-shell="capacitor"] .settings-test-btn {
     min-height: var(--touch-target);
   }
 }
+
+/*
+ * Android 10 / coarse-pointer paint budget
+ * Same visual language (letterbox blur, cyan chrome, light glow) — cheaper filters.
+ * Capacitor shell + coarse tablets only; mouse desktop keeps full desktop effects.
+ */
+
+body[data-shell="capacitor"] .floor-backdrop {
+  /* Smaller blur + less overscale → far fewer filtered texels on WebView. */
+  transform: scale(1.12);
+  filter: blur(12px) brightness(1.35);
+}
+
+body[data-shell="capacitor"] .light.on {
+  /* Keep warm fill; shrink glow radius (shadow blur is expensive per lamp). */
+  box-shadow: 0 0 calc(3px + var(--level) * 7px) color-mix(in srgb, var(--light-glow) 65%, transparent);
+}
+
+/* Opaque chrome already — drop continuous backdrop-filter compositing on tablet. */
+body[data-shell="capacitor"] #header-bar,
+body[data-shell="capacitor"] .scene-button,
+body[data-shell="capacitor"] .page-button,
+body[data-shell="capacitor"] .LightHoverMenu-panel,
+body[data-shell="capacitor"] .SceneHoverMenu-panel,
+body[data-shell="capacitor"] .scene-levels-panel,
+body[data-shell="capacitor"] .settings-backdrop,
+body[data-shell="capacitor"] .connection-modal-backdrop,
+body[data-shell="capacitor"] .plate-popup-backdrop,
+body[data-shell="capacitor"] .demo-banner {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (pointer: coarse) {
+  .floor-backdrop {
+    transform: scale(1.12);
+    filter: blur(12px) brightness(1.35);
+  }
+
+  .light.on {
+    box-shadow: 0 0 calc(3px + var(--level) * 7px) color-mix(in srgb, var(--light-glow) 65%, transparent);
+  }
+
+  #header-bar,
+  .scene-button,
+  .page-button,
+  .LightHoverMenu-panel,
+  .SceneHoverMenu-panel,
+  .scene-levels-panel,
+  .settings-backdrop,
+  .connection-modal-backdrop,
+  .plate-popup-backdrop,
+  .demo-banner {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

@@ -267,7 +267,7 @@ export function addEventListeners() {
             console.error('Failed to load floor image:', result.error);
             return;
         }
-        setFloorBackground(floor);
+        setFloorBackground(floor, { refresh: true });
     });
 
     document.getElementById('lockButton').addEventListener('click', () => {
