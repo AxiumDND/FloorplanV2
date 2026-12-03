@@ -17,7 +17,7 @@ const DEMO_AREAS = [
     { number: 3, name: 'Living' },
     { number: 4, name: 'Hall' },
     { number: 5, name: 'Utility' },
-    { number: 6, name: 'Master bedroom' },
+    { number: 6, name: 'Master' },
     { number: 7, name: 'Bathroom' },
     { number: 8, name: 'Bedroom 2' },
     { number: 9, name: 'Bedroom 3' },
