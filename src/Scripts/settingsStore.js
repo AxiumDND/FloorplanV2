@@ -317,11 +317,22 @@ function emptyConnection() {
     };
 }
 
+/** Fresh New project: no leftover NPU host / user / password. */
+function blankConnection() {
+    return {
+        type: 'http',
+        host: '',
+        hosts: [],
+        username: '',
+        password: null,
+    };
+}
+
 // Blank untitled project: one empty floor, no overlays, no images until the user adds them.
 function blankState() {
     return {
         version: SCHEMA_VERSION,
-        connection: emptyConnection(),
+        connection: blankConnection(),
         legacyPasswordPending: false,
         floors: { count: 1, names: defaultFloorNames(), globalEnabled: true },
         lights: [],
@@ -711,6 +722,7 @@ module.exports = {
     createSettingsStore,
     writeFileAtomic,
     blankState,
+    blankConnection,
     defaultState,
     normalizeHosts,
     normalizeConnectionShape,

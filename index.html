@@ -245,8 +245,12 @@
       <input type="text" id="edit-scene-name" />
       <label class="settings-field" for="edit-scene-area">Area</label>
       <select id="edit-scene-area"></select>
+      <label class="settings-field" for="edit-scene-area-manual" id="edit-scene-area-manual-label" hidden>Area number</label>
+      <input type="text" id="edit-scene-area-manual" inputmode="numeric" maxlength="5" placeholder="1" hidden title="Area number when the NPU catalog is empty" />
       <label class="settings-field" for="edit-scene-pick">Scene</label>
       <select id="edit-scene-pick"></select>
+      <label class="settings-field" for="edit-scene-manual" id="edit-scene-manual-label" hidden>Scene number</label>
+      <input type="text" id="edit-scene-manual" inputmode="numeric" maxlength="5" placeholder="1" hidden title="Scene number when the NPU catalog is empty" />
       <p id="edit-scene-number-hint" class="settings-hint">Scene number: —</p>
       <input type="hidden" id="edit-scene-number" value="0" />
       <label class="editor-check"><input type="checkbox" id="edit-scene-group-by-area" checked /> Share outer box with other scenes in this area</label>
@@ -293,6 +297,8 @@
       <input type="text" id="edit-plate-name" />
       <label class="settings-field" for="edit-plate-area">Area</label>
       <select id="edit-plate-area"></select>
+      <label class="settings-field" for="edit-plate-area-manual" id="edit-plate-area-manual-label" hidden>Area number</label>
+      <input type="text" id="edit-plate-area-manual" inputmode="numeric" maxlength="5" placeholder="1" hidden title="Area number when the NPU catalog is empty" />
       <label class="settings-field" for="edit-plate-address-pick">Catalog plate</label>
       <select id="edit-plate-address-pick"></select>
       <label class="settings-field" for="edit-plate-address">Address</label>
