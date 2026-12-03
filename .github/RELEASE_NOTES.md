@@ -1,12 +1,12 @@
-## Mode Floorplan 1.32.2
+## Mode Floorplan 1.32.3
 
-- **Demo layout match**: shared demo seed overlays aligned to DEMO MODE screenshots; wall plates inset clear of wall strokes (#97).
-- **Multi-NPU routing**: host binding on lights, scenes, and plates; NPU picker hidden when only one host (#98).
+- **Edit NPU host first**: light / scene / plate editors put the multi-NPU host picker at the top; catalog picks refresh from that NPU’s Info (#100 / FLO-115).
+- **Header status dots**: one right-aligned connection indicator per configured NPU; single-host stays one dot (#101 / FLO-116).
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.32.2.exe`
-- Linux: `Mode-Floorplan-1.32.2.AppImage`, `Mode-Floorplan-1.32.2.deb`
-- Android (sideload debug, separate prerelease): `Mode-Floorplan-1.32.2-debug.apk`
+- Windows: `Mode-Floorplan-Setup-1.32.3.exe`
+- Linux: `Mode-Floorplan-1.32.3.AppImage`, `Mode-Floorplan-1.32.3.deb`
+- Android (sideload debug, separate prerelease): `Mode-Floorplan-1.32.3-debug.apk`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
