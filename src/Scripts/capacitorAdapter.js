@@ -91,12 +91,13 @@ function demoState() {
 function blankState() {
     const names = defaultFloorNames();
     return {
+        // Fresh New project: no leftover NPU host / user / password.
         connection: {
             type: 'http',
-            host: DEFAULT_HOST,
-            hosts: [DEFAULT_HOST],
-            username: DEFAULT_USER,
-            password: DEFAULT_PASSWORD,
+            host: '',
+            hosts: [],
+            username: '',
+            password: '',
         },
         floors: { count: 1, names, globalEnabled: false },
         lights: [],
@@ -568,7 +569,20 @@ export function installCapacitorHost() {
                 currentProjectName = null;
                 revokeFloorImages();
                 state = blankState();
-                await connectFromSettings();
+                // Connection is optional — stay offline until the user configures an NPU.
+                eventMonitorAllowed = true;
+                stopEventMonitor('new-project');
+                gateway.disconnect();
+                publishStatus({
+                    state: 'disconnected',
+                    type: 'http',
+                    host: '',
+                    user: '',
+                    message: '',
+                    liveEvents: 'off',
+                    liveEventsHost: '',
+                    liveEventsMessage: '',
+                });
                 return ok(sessionView());
             } catch (error) {
                 return fail(error);

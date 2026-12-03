@@ -7,6 +7,7 @@ import { formatAddress } from './deviceCodes.js';
 import {
     ensureNpuSceneCatalog,
     findArea,
+    getCatalogSource,
     listAreas,
     useDemoSceneCatalog,
 } from './npuCatalog.js';
@@ -150,6 +151,13 @@ export function bindPlateEditor() {
         syncPlateHints();
     });
 
+    const plateAreaManual = document.getElementById('edit-plate-area-manual');
+    if (plateAreaManual) {
+        plateAreaManual.addEventListener('input', () => {
+            syncPlateHints();
+        });
+    }
+
     document.getElementById('edit-plate-address-pick').addEventListener('change', () => {
         const pick = document.getElementById('edit-plate-address-pick');
         const selected = pick.options[pick.selectedIndex];
@@ -180,7 +188,7 @@ export function bindPlateEditor() {
         }
 
         const address = formatPlateAddress(document.getElementById('edit-plate-address').value);
-        const area = document.getElementById('edit-plate-area').value.trim();
+        const area = readPlateAreaValue();
         const deviceId = String(document.getElementById('edit-plate-device-id').value || '').trim();
         const layout = normalizePlateLayout(document.getElementById('edit-plate-layout').value);
         const error = document.getElementById('edit-plate-error');
@@ -191,9 +199,15 @@ export function bindPlateEditor() {
             document.getElementById('edit-plate-address').focus();
             return;
         }
-        if (!area || area === '0') {
-            error.textContent = 'Choose an area from the available list.';
-            document.getElementById('edit-plate-area').focus();
+        if (!area) {
+            error.textContent = getCatalogSource() === 'empty'
+                ? 'Enter an area number (catalog empty — connect later or type manually).'
+                : 'Choose an area from the available list, or enter an area number.';
+            const focusId = getCatalogSource() === 'empty' ? 'edit-plate-area-manual' : 'edit-plate-area';
+            const focusEl = document.getElementById(focusId);
+            if (focusEl) {
+                focusEl.focus();
+            }
             return;
         }
         if (!/^\d+$/.test(deviceId) || Number(deviceId) < 1) {
@@ -205,7 +219,7 @@ export function bindPlateEditor() {
         editingPlate.dataset.name = fieldValue('edit-plate-name', 'New Plate');
         editingPlate.dataset.address = address;
         editingPlate.dataset.deviceId = String(Number(deviceId));
-        editingPlate.dataset.area = String(Number(area));
+        editingPlate.dataset.area = area;
         editingPlate.dataset.layout = layout;
         refreshPlateDisplay(editingPlate);
         clearFacesForPlate(editingPlate.dataset);
@@ -335,16 +349,49 @@ function ensureDeviceOptions() {
     select.dataset.ready = 'true';
 }
 
+function setPlateManualAreaVisible(visible) {
+    const label = document.getElementById('edit-plate-area-manual-label');
+    const input = document.getElementById('edit-plate-area-manual');
+    if (label) {
+        label.hidden = !visible;
+    }
+    if (input) {
+        input.hidden = !visible;
+    }
+}
+
+/** Catalog area pick, or manual number when the NPU catalog is empty. */
+function readPlateAreaValue() {
+    const select = document.getElementById('edit-plate-area');
+    const manual = document.getElementById('edit-plate-area-manual');
+    let area = select ? select.value.trim() : '';
+    if ((!area || area === '0') && manual && manual.value.trim()) {
+        area = manual.value.trim();
+    }
+    if (!/^\d+$/.test(area) || Number(area) < 1) {
+        return '';
+    }
+    return String(Number(area));
+}
+
 function ensureAreaOptions(selected = '') {
     const select = document.getElementById('edit-plate-area');
     if (!select) {
         return;
     }
     const areas = listAreas();
+    const catalogEmpty = getCatalogSource() === 'empty' || areas.length === 0;
+    setPlateManualAreaVisible(catalogEmpty);
+    const manual = document.getElementById('edit-plate-area-manual');
+    if (manual && selected && Number(selected) > 0) {
+        manual.value = String(Number(selected));
+    } else if (manual && !selected) {
+        manual.value = '';
+    }
     select.innerHTML = '';
     const prompt = document.createElement('option');
     prompt.value = '0';
-    prompt.textContent = areas.length ? 'Choose area…' : 'No areas available';
+    prompt.textContent = areas.length ? 'Choose area…' : 'Type area number below';
     select.appendChild(prompt);
     areas.forEach((area) => {
         const option = document.createElement('option');
@@ -400,12 +447,15 @@ function syncPlateHints() {
     const address = formatPlateAddress(document.getElementById('edit-plate-address').value)
         || document.getElementById('edit-plate-address').value.trim();
     const layout = normalizePlateLayout(document.getElementById('edit-plate-layout').value);
-    const area = document.getElementById('edit-plate-area').value;
+    const area = readPlateAreaValue() || document.getElementById('edit-plate-area').value;
     const areaInfo = findArea(area);
+    const areaLabel = areaInfo
+        ? (areaInfo.name || `Area ${areaInfo.number}`)
+        : (area && /^\d+$/.test(String(area)) && Number(area) > 0 ? `Area ${Number(area)}` : 'Area —');
     const buttons = layoutButtons(layout).join(', ');
     document.getElementById('edit-plate-hint').textContent = [
         address ? `Address ${address}` : 'Address —',
-        areaInfo ? (areaInfo.name || `Area ${areaInfo.number}`) : 'Area —',
+        areaLabel,
         `${layoutLabel(layout)} (${buttons})`,
     ].join(' · ');
 }

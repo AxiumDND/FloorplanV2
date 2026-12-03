@@ -145,20 +145,27 @@ export function bindSceneEditor() {
         syncSceneNumberHint();
     });
 
+    const areaManual = document.getElementById('edit-scene-area-manual');
+    if (areaManual) {
+        areaManual.addEventListener('input', () => {
+            syncSceneNumberHint();
+        });
+    }
+    const sceneManual = document.getElementById('edit-scene-manual');
+    if (sceneManual) {
+        sceneManual.addEventListener('input', () => {
+            syncSceneNumberHint();
+        });
+    }
+
     document.getElementById('save-scene-button').addEventListener('click', async () => {
         if (!editingButton) {
             return;
         }
 
-        const area = document.getElementById('edit-scene-area').value.trim();
-        const scene = document.getElementById('edit-scene-pick').value.trim()
-            || document.getElementById('edit-scene-number').value.trim();
-        if (!area || area === '0') {
-            document.getElementById('edit-scene-error').textContent = 'Choose an area from the NPU catalog.';
-            return;
-        }
-        if (scene !== '0' && sceneNumber({ scene }) === null) {
-            document.getElementById('edit-scene-error').textContent = 'Choose a scene that exists in the selected area.';
+        const { area, scene, error } = readSceneEditorBinding();
+        if (error) {
+            document.getElementById('edit-scene-error').textContent = error;
             return;
         }
 
@@ -1251,6 +1258,7 @@ function setSceneCatalogLoadingUi(loading) {
         sceneSelect.appendChild(sceneOpt);
         delete areaSelect.dataset.ready;
         delete areaSelect.dataset.catalogSource;
+        setSceneManualFieldsVisible(false);
         if (err) {
             err.textContent = '';
         }
@@ -1258,6 +1266,68 @@ function setSceneCatalogLoadingUi(loading) {
     }
     areaSelect.disabled = false;
     sceneSelect.disabled = false;
+}
+
+function setSceneManualFieldsVisible(visible) {
+    const ids = [
+        'edit-scene-area-manual-label',
+        'edit-scene-area-manual',
+        'edit-scene-manual-label',
+        'edit-scene-manual',
+    ];
+    ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.hidden = !visible;
+        }
+    });
+}
+
+/** Read area/scene from catalog picks, or manual numbers when the catalog is empty. */
+function readSceneEditorBinding() {
+    const areaSelect = document.getElementById('edit-scene-area');
+    const sceneSelect = document.getElementById('edit-scene-pick');
+    const areaManual = document.getElementById('edit-scene-area-manual');
+    const sceneManual = document.getElementById('edit-scene-manual');
+    const catalogEmpty = getCatalogSource() === 'empty';
+
+    let area = areaSelect ? areaSelect.value.trim() : '';
+    let scene = (sceneSelect && sceneSelect.value.trim())
+        || document.getElementById('edit-scene-number').value.trim()
+        || '';
+
+    if (catalogEmpty || !area || area === '0') {
+        const manualArea = areaManual ? areaManual.value.trim() : '';
+        if (manualArea) {
+            area = manualArea;
+        }
+    }
+    if (catalogEmpty || !scene || scene === '0') {
+        const manualScene = sceneManual ? sceneManual.value.trim() : '';
+        if (manualScene) {
+            scene = manualScene;
+        }
+    }
+
+    if (!/^\d+$/.test(area) || Number(area) < 1) {
+        return {
+            area: '',
+            scene: '',
+            error: catalogEmpty
+                ? 'Enter an area number (catalog empty — connect later or type manually).'
+                : 'Choose an area from the NPU catalog, or enter an area number.',
+        };
+    }
+    if (scene && scene !== '0' && sceneNumber({ scene }) === null) {
+        return {
+            area: '',
+            scene: '',
+            error: catalogEmpty
+                ? 'Enter a valid scene number (1–99999).'
+                : 'Choose a scene from the list, or enter a valid scene number.',
+        };
+    }
+    return { area: String(Number(area)), scene: scene || '0', error: '' };
 }
 
 function openSceneEditor(button) {
@@ -1277,6 +1347,7 @@ function openSceneEditor(button) {
 
     // James/FLO-55: collect Vol 3 Info CSV (/info?what=levels) before showing pickers.
     // Do not flash “No areas from NPU yet…” while the catalog is still missing.
+    // Offline / empty host fails fast — then manual area/scene fields unlock setup.
     setSceneCatalogLoadingUi(true);
     refreshSceneCatalogForProject().then((result) => {
         if (!editingButton || editingButton !== button) {
@@ -1291,7 +1362,7 @@ function openSceneEditor(button) {
             const err = document.getElementById('edit-scene-error');
             if (err) {
                 err.textContent = (result && result.error)
-                    || 'NPU scene catalog unavailable — check Connection… (Info /info?what=levels).';
+                    || 'NPU catalog unavailable — enter area and scene numbers manually, or use Connection… later.';
             }
         }
     });
@@ -1305,10 +1376,25 @@ function syncSceneEditorFields(button) {
         ? button.dataset.area
         : (known ? String(known.area) : '');
     const areaSelect = document.getElementById('edit-scene-area');
+    const catalogEmpty = getCatalogSource() === 'empty';
+    setSceneManualFieldsVisible(catalogEmpty);
+
+    const areaManual = document.getElementById('edit-scene-area-manual');
+    const sceneManual = document.getElementById('edit-scene-manual');
+    if (areaManual) {
+        areaManual.value = areaValue && Number(areaValue) > 0 ? String(Number(areaValue)) : '';
+    }
+    if (sceneManual) {
+        const sceneValue = button.dataset.scene && button.dataset.scene !== '0'
+            ? String(Number(button.dataset.scene))
+            : '';
+        sceneManual.value = sceneValue;
+    }
+
     if (areaValue && [...areaSelect.options].some((option) => option.value === String(Number(areaValue)))) {
         areaSelect.value = String(Number(areaValue));
     } else {
-        areaSelect.value = areaValue || '';
+        areaSelect.value = catalogEmpty ? '' : (areaValue || '');
     }
     populateSceneOptions(areaSelect.value, button.dataset.scene);
     document.getElementById('edit-scene-name').value = button.dataset.name || '';
@@ -1393,15 +1479,30 @@ function populateSceneOptions(areaValue, selectedScene) {
 }
 
 function syncSceneNumberHint() {
-    const scene = document.getElementById('edit-scene-pick').value;
+    const pick = document.getElementById('edit-scene-pick');
+    const sceneManual = document.getElementById('edit-scene-manual');
+    const areaSelect = document.getElementById('edit-scene-area');
+    const areaManual = document.getElementById('edit-scene-area-manual');
+    let scene = pick ? pick.value : '';
+    if ((!scene || scene === '0') && sceneManual && sceneManual.value.trim()) {
+        scene = sceneManual.value.trim();
+    }
     document.getElementById('edit-scene-number').value = scene || '0';
     const hint = document.getElementById('edit-scene-number-hint');
-    const area = findArea(document.getElementById('edit-scene-area').value);
-    if (!scene) {
-        hint.textContent = 'Scene number: —';
+    let areaValue = areaSelect ? areaSelect.value : '';
+    if ((!areaValue || areaValue === '0') && areaManual && areaManual.value.trim()) {
+        areaValue = areaManual.value.trim();
+    }
+    const area = findArea(areaValue);
+    if (!scene || scene === '0') {
+        hint.textContent = getCatalogSource() === 'empty'
+            ? 'Enter area and scene numbers manually (no NPU catalog yet).'
+            : 'Scene number: —';
         return;
     }
-    const areaLabel = area ? area.name : 'Area';
+    const areaLabel = area
+        ? area.name
+        : (areaValue && /^\d+$/.test(areaValue) ? `Area ${Number(areaValue)}` : 'Area');
     hint.textContent = `Scene number: ${String(Number(scene)).padStart(5, '0')} (${areaLabel})`;
 }
 

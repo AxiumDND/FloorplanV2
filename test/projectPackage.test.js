@@ -277,9 +277,10 @@ test('newProject clears path and working state without loading demo content', wi
     assert.deepEqual(fresh.lights, []);
     assert.deepEqual(fresh.scenes, []);
     assert.deepEqual(fresh.pages, []);
-    assert.equal(fresh.connection.host, '10.2.5.103');
-    assert.equal(fresh.connection.username, 'test');
-    assert.equal(fresh.connection.hasPassword, true);
+    assert.equal(fresh.connection.host, '');
+    assert.deepEqual(fresh.connection.hosts, []);
+    assert.equal(fresh.connection.username, '');
+    assert.equal(fresh.connection.hasPassword, false);
     assert.deepEqual(listFloorImages(dir), []);
     await assert.rejects(() => main.saveProject(), /Save As/i);
 }));
@@ -304,8 +305,9 @@ test('newProject still resets floors when secure password storage is unavailable
     assert.equal(fresh.floors.count, 1);
     assert.deepEqual(fresh.floors.names, ['Floor 1']);
     assert.deepEqual(fresh.lights, []);
-    assert.equal(fresh.connection.host, '10.2.5.103');
-    assert.equal(fresh.connection.username, 'test');
+    assert.equal(fresh.connection.host, '');
+    assert.deepEqual(fresh.connection.hosts, []);
+    assert.equal(fresh.connection.username, '');
     assert.equal(fresh.connection.hasPassword, false);
     assert.equal(fresh.secureStorage.available, false);
 

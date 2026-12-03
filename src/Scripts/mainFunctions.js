@@ -625,6 +625,7 @@ async function loadDemo() {
 }
 
 // Fresh blank project: clear path and working overlays/images (not the bundled demo).
+// Connection stays optional — blank hosts/user/password and do not auto-connect.
 async function newProject() {
     if (!dataDir) {
         throw new Error('Data directory is not set');
@@ -635,8 +636,18 @@ async function newProject() {
     clearFloorImages(dataDir);
     const store = adoptStore(createStoreHandle());
     store.resetToBlank();
-    applyDefaultConnection(store);
-    await connectFromSettings();
+    // Wipe any previous NPU credentials (including Electron safeStorage password).
+    store.saveGeneral('', '', '', 'http', true, []);
+    stopEventMonitor('new-project');
+    connection.disconnect();
+    connectionProblem = null;
+    publishConnectionStatus({
+        state: 'disconnected',
+        type: 'http',
+        host: '',
+        user: '',
+        message: '',
+    });
     return sessionView();
 }
 
