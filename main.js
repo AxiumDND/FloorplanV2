@@ -33,6 +33,7 @@ const {
     openProject,
     saveProject,
     restoreLastSession,
+    shutdownNpuConnections,
 } = require('./src/Scripts/mainFunctions');
 const { createElectronSecrets } = require('./src/Scripts/electronSecrets');
 const { createAutoUpdater } = require('./src/Scripts/autoUpdate');
@@ -392,6 +393,28 @@ app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
         app.quit();
     }
+});
+
+// Free the NPU Raw IP session (max 4) before the process exits — OS RST alone can leave the slot held.
+let npuShutdownDone = false;
+function shutdownNpuBeforeQuit() {
+    if (npuShutdownDone) {
+        return;
+    }
+    npuShutdownDone = true;
+    try {
+        shutdownNpuConnections('quit');
+    } catch (error) {
+        winston.warn(`NPU shutdown on quit: ${error && error.message ? error.message : error}`);
+    }
+}
+
+app.on('before-quit', () => {
+    shutdownNpuBeforeQuit();
+});
+
+app.on('will-quit', () => {
+    shutdownNpuBeforeQuit();
 });
 
 app.on('activate', () => {

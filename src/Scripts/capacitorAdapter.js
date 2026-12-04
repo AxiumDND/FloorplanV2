@@ -213,6 +213,35 @@ export function installCapacitorHost() {
         }
     }
 
+    /** Free TCP 26 (+ HTTP control session state) so the NPU Raw IP slot is released. */
+    function shutdownNpuConnections(reason = 'quit') {
+        stopEventMonitor(reason);
+        gateway.disconnect();
+    }
+
+    /**
+     * Android: drop the event-monitor TCP socket while backgrounded (frees 1 of 4 Raw IP slots).
+     * HTTP control has no persistent socket. Resume restarts the monitor if still live.
+     */
+    function bindAppLifecycle() {
+        const App = window.Capacitor && window.Capacitor.Plugins
+            ? window.Capacitor.Plugins.App
+            : null;
+        if (!App || typeof App.addListener !== 'function') {
+            return;
+        }
+        App.addListener('appStateChange', ({ isActive }) => {
+            if (isActive) {
+                if (sessionKind === 'demo') {
+                    return;
+                }
+                syncEventMonitor(gateway.getStatus());
+                return;
+            }
+            stopEventMonitor('background');
+        });
+    }
+
     function syncEventMonitor(controlStatus) {
         const status = controlStatus || gateway.getStatus();
         if (!eventMonitor || !status) {
@@ -578,6 +607,8 @@ export function installCapacitorHost() {
 
         exitApp: async () => {
             try {
+                // Release TCP 26 before process death — NPU holds Raw IP sessions until close/timeout.
+                shutdownNpuConnections('exit-app');
                 const App = window.Capacitor && window.Capacitor.Plugins
                     ? window.Capacitor.Plugins.App
                     : null;
@@ -640,4 +671,6 @@ export function installCapacitorHost() {
     window.__MODE_FLOORPLAN_FLOOR_IMAGES__ = {};
     // Expose a tiny clone helper for tests without leaking mutable state.
     window.__MODE_FLOORPLAN_CAPACITOR_DEMO__ = () => clone(demoState());
+
+    bindAppLifecycle();
 }

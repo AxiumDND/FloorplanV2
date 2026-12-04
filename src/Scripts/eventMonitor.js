@@ -7,6 +7,7 @@ const {
     messageParts,
     loginCommand,
     isLoginAck,
+    closeTcpSocket,
 } = require('./gatewayConnection');
 
 // Short-lived TCP 26 session for gateway events only. Control stays on HTTP.
@@ -93,10 +94,9 @@ function createEventMonitor({
         if (!socket) {
             return;
         }
-        socket.removeAllListeners();
-        socket.on('error', () => {});
-        socket.destroy();
+        const closing = socket;
         socket = null;
+        closeTcpSocket(closing);
     }
 
     function bumpGeneration() {

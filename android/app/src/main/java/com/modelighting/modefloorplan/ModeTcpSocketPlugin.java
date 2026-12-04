@@ -141,4 +141,25 @@ public class ModeTcpSocketPlugin extends Plugin {
         ret.put("client", client);
         call.resolve(ret);
     }
+
+    /** Close every TCP client when the WebView/plugin is destroyed (app exit / process reclaim). */
+    @Override
+    protected void handleOnDestroy() {
+        closeAllSockets();
+        super.handleOnDestroy();
+    }
+
+    private void closeAllSockets() {
+        for (Socket socket : sockets.values()) {
+            if (socket == null) {
+                continue;
+            }
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+                // ignore
+            }
+        }
+        sockets.clear();
+    }
 }
