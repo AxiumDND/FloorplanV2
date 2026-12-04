@@ -156,8 +156,13 @@ export function bindAreaScenesFeedback() {
                 return;
             }
             button.dataset.activeScene = String(scene);
+            // Defer rebuild so we are not replacing the item mid-pointerup/click.
             if (button.classList.contains('menu-open')) {
-                refreshScenesPopover(button);
+                window.setTimeout(() => {
+                    if (button.classList.contains('menu-open')) {
+                        refreshScenesPopover(button);
+                    }
+                }, 0);
             }
         });
     });
@@ -254,8 +259,16 @@ function buildScenesPopover(button) {
             <div class="scenes-popover-list" role="listbox" aria-label="Scenes"></div>
         </div>
     `;
-    menu.addEventListener('pointerdown', (event) => event.stopPropagation());
-    menu.addEventListener('click', (event) => event.stopPropagation());
+    // Keep popover presses off the plan drag / toggle handlers (touch + mouse).
+    menu.addEventListener('pointerdown', (event) => {
+        event.stopPropagation();
+    });
+    menu.addEventListener('pointerup', (event) => {
+        event.stopPropagation();
+    });
+    menu.addEventListener('click', (event) => {
+        event.stopPropagation();
+    });
     return menu;
 }
 
@@ -442,26 +455,44 @@ function refreshScenesPopover(button) {
         } else {
             item.setAttribute('aria-selected', 'false');
         }
-        item.addEventListener('click', (event) => {
+        // pointerup: reliable on touch tablets where a click can be lost if the
+        // menu rebuilds; click kept as a mouse/keyboard fallback with dedupe.
+        let handled = false;
+        const pick = (event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (handled) {
+                return;
+            }
+            handled = true;
             recallScenesPick(button, scene);
-            closeScenesMenu(button);
-        });
+            // Keep the popover open so the active cyan highlight is visible
+            // (matches the approved mockup). Outside pointerdown still dismisses.
+            refreshScenesPopover(button);
+            window.setTimeout(() => {
+                handled = false;
+            }, 400);
+        };
+        item.addEventListener('pointerup', pick);
+        item.addEventListener('click', pick);
         list.appendChild(item);
     });
 }
 
 function recallScenesPick(button, scene) {
-    button.dataset.activeScene = String(scene.number);
+    const area = scene.area != null ? scene.area : button.dataset.area;
+    const sceneNum = scene.number;
+    button.dataset.activeScene = String(sceneNum);
 
+    // Demo chrome: local recall so lights / peer scene pills update immediately.
     if (isDemoMode()) {
         activateDemoScene({
-            area: scene.area != null ? scene.area : button.dataset.area,
-            scene: scene.number,
+            area,
+            scene: sceneNum,
             name: scene.name,
             source: 'area-scenes',
         });
+        markPeerSceneButtons(area, sceneNum);
         return;
     }
 
@@ -470,18 +501,56 @@ function recallScenesPick(button, scene) {
         : [{
             host: button.dataset.host || '',
             area: Number(button.dataset.area),
-            number: scene.number,
+            number: sceneNum,
         }];
 
+    // Optimistic active highlight on matching floor scene buttons until !SCN arrives.
+    markPeerSceneButtons(area, sceneNum);
+
     bindings.forEach((binding) => {
+        const number = binding.number != null ? binding.number : binding.scene;
         const command = activateCommand({
-            scene: String(binding.number),
-            area: String(binding.area),
+            scene: String(number),
+            area: String(binding.area != null ? binding.area : area),
         });
         if (!command) {
+            console.warn('Scenes button: no recall command for', binding);
             return;
         }
-        hostApi.sendCommand(command, sendOptionsForObjectHost(binding.host || ''));
+        try {
+            hostApi.sendCommand(command, sendOptionsForObjectHost(binding.host || ''));
+        } catch (error) {
+            console.error('Scenes button: sendCommand failed', error);
+        }
+    });
+}
+
+/** Mark floor scene pills in this area so active state is obvious without reopening. */
+function markPeerSceneButtons(area, sceneNumber) {
+    const areaKey = String(area ?? '');
+    const sceneKey = String(sceneNumber ?? '');
+    if (!areaKey || !sceneKey) {
+        return;
+    }
+    document.querySelectorAll('.scene-button').forEach((peer) => {
+        if (String(peer.dataset.area || '0') !== areaKey) {
+            return;
+        }
+        const on = String(peer.dataset.scene || '') === sceneKey
+            || String(Number(peer.dataset.scene)) === String(Number(sceneKey));
+        peer.classList.toggle('active', on);
+        if (on) {
+            peer.dataset.level = peer.dataset.level && Number(peer.dataset.level) > 0
+                ? peer.dataset.level
+                : '255';
+            peer.dataset.lastLevel = peer.dataset.lastLevel || peer.dataset.level || '255';
+        }
+    });
+    document.querySelectorAll('.scenes-button').forEach((peer) => {
+        if (String(peer.dataset.area || '0') !== areaKey) {
+            return;
+        }
+        peer.dataset.activeScene = sceneKey;
     });
 }
 
