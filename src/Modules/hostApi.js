@@ -70,6 +70,7 @@ export const hostApi = {
     saveSceneButton: (button) => call('saveSceneButton', button),
     deleteSceneButton: (id) => call('deleteSceneButton', id),
     savePageButton: (button) => call('savePageButton', button),
+    deletePageButton: (id) => call('deletePageButton', id),
     savePlate: (plate) => call('savePlate', plate),
     deletePlate: (id) => call('deletePlate', id),
 
