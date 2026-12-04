@@ -649,6 +649,10 @@ export function installCapacitorHost() {
             upsert('pages', button);
             return ok(undefined);
         },
+        deletePageButton: async (id) => {
+            removeById('pages', id);
+            return ok(undefined);
+        },
         savePlate: async (plate) => {
             upsert('plates', plate);
             return ok(undefined);

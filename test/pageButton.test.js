@@ -101,3 +101,29 @@ test('invalid page button records are rejected', async () => {
         fs.rmSync(dir, { recursive: true, force: true });
     }
 });
+
+test('deleting a page button removes it from settings and leaves other items alone', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floorplan-'));
+    try {
+        main.setDataDir(dir);
+        main.setSecretStore(fakeSecrets());
+        main.setConnectionStatusHandler(() => {});
+        await main.newProject();
+        await main.saveSceneButton({ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12' });
+        await main.savePageButton({ id: 1, floor: 1, x: 10, y: 90, name: 'Up', target: '2' });
+        await main.savePageButton({ id: 2, floor: 2, x: 10, y: 90, name: 'Down', target: '1' });
+        const before = main.getSettings();
+
+        await main.deletePageButton(1);
+
+        const saved = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+        assert.deepStrictEqual(saved.pages, [
+            { id: 2, floor: 2, x: 10, y: 90, name: 'Down', target: '1' },
+        ]);
+        assert.deepStrictEqual(saved.scenes, before.scenes);
+        assert.deepStrictEqual(saved.lights, before.lights);
+        assert.ok(!main.getSettings().pages.some((page) => page.id === 1));
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});

@@ -72,6 +72,20 @@ export function bindPageEditor() {
             closePageEditor();
         }
     });
+
+    document.getElementById('delete-page-button').addEventListener('click', async () => {
+        if (!editingButton) {
+            return;
+        }
+        const name = editingButton.dataset.name || 'this page button';
+        if (!window.confirm(`Remove “${name}” from the plan?`)) {
+            return;
+        }
+        const removed = await removePage(editingButton);
+        if (removed) {
+            closePageEditor();
+        }
+    });
 }
 
 function refreshPageDisplay(button) {
@@ -206,6 +220,21 @@ async function persistPage(button) {
         }
     }
     return result.success;
+}
+
+async function removePage(button) {
+    const id = Number(button.dataset.id);
+    const result = await hostApi.deletePageButton(id);
+    if (!result.success) {
+        console.error('Failed to delete page button:', result.error);
+        const error = document.getElementById('edit-page-error');
+        if (error) {
+            error.textContent = 'Could not delete this button.';
+        }
+        return false;
+    }
+    button.remove();
+    return true;
 }
 
 function nextPageId() {

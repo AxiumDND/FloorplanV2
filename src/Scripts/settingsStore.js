@@ -635,6 +635,7 @@ function createSettingsStore({ dir, secrets }) {
         savePlate: (plate) => saveList('plates', normalizePlate(plate)),
         deleteLight: (id) => deleteList('lights', id),
         deleteScene: (id) => deleteList('scenes', id),
+        deletePage: (id) => deleteList('pages', id),
         deletePlate: (id) => deleteList('plates', id),
         settingsPath,
     };
