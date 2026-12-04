@@ -64,6 +64,58 @@ function redactCredentials(text) {
 
 const TERMINAL_STATES = new Set(['connected', 'login-failed', 'error']);
 
+/** Grace period before force-destroy if the peer never completes the FIN handshake. */
+const SOCKET_CLOSE_GRACE_MS = 750;
+
+/**
+ * Prefer a graceful TCP FIN (`end`) so the NPU frees its Raw IP session promptly.
+ * Fall back to `destroy` if the socket is not writable yet or the peer stalls.
+ * Safe to call after listeners are cleared (reconnect handlers must already be gone).
+ */
+function closeTcpSocket(socket, { graceMs = SOCKET_CLOSE_GRACE_MS } = {}) {
+    if (!socket) {
+        return;
+    }
+    try {
+        socket.removeAllListeners();
+    } catch {
+        // ignore
+    }
+    socket.on('error', () => {});
+    if (socket.destroyed) {
+        return;
+    }
+    // Still connecting / half-closed — RST frees the local fd; peer will notice.
+    if (socket.connecting || socket.writable === false) {
+        socket.destroy();
+        return;
+    }
+
+    let settled = false;
+    const finish = () => {
+        if (settled) {
+            return;
+        }
+        settled = true;
+        if (timer) {
+            clearTimeout(timer);
+        }
+        if (!socket.destroyed) {
+            socket.destroy();
+        }
+    };
+    const timer = setTimeout(finish, Math.max(0, Number(graceMs) || 0));
+    if (typeof timer.unref === 'function') {
+        timer.unref();
+    }
+    socket.once('close', finish);
+    try {
+        socket.end();
+    } catch {
+        finish();
+    }
+}
+
 function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, onTraffic = () => {}, log = () => {} } = {}) {
     let settings = null;
     let socket = null;
@@ -136,10 +188,9 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
         altHttpQueues.clear();
         clearTimers();
         if (socket) {
-            socket.removeAllListeners();
-            socket.on('error', () => {});
-            socket.destroy();
+            const closing = socket;
             socket = null;
+            closeTcpSocket(closing);
         }
         if (httpRequest) {
             httpRequest.destroy();
@@ -542,6 +593,8 @@ module.exports = {
     CONNECTION_TYPES,
     TCP_PORT,
     HTTP_PORT,
+    SOCKET_CLOSE_GRACE_MS,
+    closeTcpSocket,
     normalizeConnectionType,
     validateSettings,
     redactCredentials,

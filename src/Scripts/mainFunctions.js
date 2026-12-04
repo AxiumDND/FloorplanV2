@@ -54,6 +54,17 @@ function stopEventMonitor(reason) {
     }
 }
 
+/**
+ * Sync teardown for app quit: free the NPU Raw IP session (max 4) before process exit.
+ * Stops the TCP 26 event monitor and disconnects gateway control (TCP or HTTP).
+ */
+function shutdownNpuConnections(reason = 'quit') {
+    stopEventMonitor(reason);
+    if (connection) {
+        connection.disconnect();
+    }
+}
+
 function syncEventMonitor(controlStatus) {
     const status = controlStatus || (connection ? connection.getStatus() : null);
     if (!eventMonitor || !status) {
@@ -757,6 +768,7 @@ module.exports = {
     testConnection,
     getConnectionStatus,
     getEventMonitorStatus,
+    shutdownNpuConnections,
     setGatewayTestPorts,
     sendCommand,
     fetchNpuInfoNames,
