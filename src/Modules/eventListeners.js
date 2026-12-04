@@ -1,6 +1,7 @@
 import { addLightToCurrentFloor, cancelLightManualModal } from './lightManagement.js';
 import { addSceneButtonToCurrentFloor } from './sceneManagement.js';
 import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagement.js';
+import { addAreaScenesButtonToCurrentFloor } from './scenesManagement.js';
 import { addPlateToCurrentFloor, closePlatePopup } from './plateManagement.js';
 import { showConnectionStatus, syncConnectionIndicatorsFromHosts } from './connectionStatus.js';
 import { populateSettingsForm, readHostRows, addHostRow } from './settingsManagement.js';
@@ -22,7 +23,7 @@ import { clearAddWhileLockedWarning, showAddWhileLockedWarning } from './planUnl
 import { hostApi } from './hostApi.js';
 
 const GLOBAL_FLOOR_EDIT_MESSAGE =
-    'Switch to a plan floor before adding lights, scenes, or page buttons. Global is for recalling scenes.';
+    'Switch to a plan floor before adding lights, scenes, Scenes buttons, or page buttons. Global is for recalling scenes.';
 const GLOBAL_FLOOR_IMAGE_MESSAGE =
     'Switch to a plan floor before loading a floor image. Global has no plan image.';
 
@@ -45,6 +46,10 @@ export function addEventListeners() {
 
     document.getElementById('add-page-btn').addEventListener('click', () => {
         addPageButtonToCurrentFloor();
+    });
+
+    document.getElementById('add-scenes-btn').addEventListener('click', () => {
+        addAreaScenesButtonToCurrentFloor();
     });
 
     document.getElementById('header-minimise-btn').addEventListener('click', () => {
@@ -409,6 +414,9 @@ function setLightsLocked(locked) {
         button.classList.toggle('locked', locked);
     });
     document.querySelectorAll('.page-button').forEach((button) => {
+        button.classList.toggle('locked', locked);
+    });
+    document.querySelectorAll('.scenes-button').forEach((button) => {
         button.classList.toggle('locked', locked);
     });
     document.querySelectorAll('.wall-plate').forEach((plate) => {

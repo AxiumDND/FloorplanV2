@@ -1,10 +1,10 @@
 'use strict';
 
 export const ADD_WHILE_LOCKED_MESSAGE =
-    'Unlock the plan before adding lights, scenes, plates, or page buttons.';
+    'Unlock the plan before adding lights, scenes, Scenes buttons, plates, or page buttons.';
 
 export const ADD_ON_GLOBAL_FLOOR_MESSAGE =
-    'Switch to a plan floor before adding lights, scenes, or page buttons. Global is for recalling scenes.';
+    'Switch to a plan floor before adding lights, scenes, Scenes buttons, or page buttons. Global is for recalling scenes.';
 
 export function isPlanUnlocked(dataset = typeof document !== 'undefined' ? document.body?.dataset : null) {
     return dataset?.lightsLocked === 'false';
