@@ -26,6 +26,8 @@ const {
     deleteSceneButton,
     savePageButton,
     deletePageButton,
+    saveAreaScenesButton,
+    deleteAreaScenesButton,
     savePlate,
     deletePlate,
     copyFloorImage,
@@ -301,6 +303,8 @@ function registerIpc() {
     handle('deleteSceneButton', (id) => deleteSceneButton(id));
     handle('savePageButton', (button) => savePageButton(button));
     handle('deletePageButton', (id) => deletePageButton(id));
+    handle('saveAreaScenesButton', (button) => saveAreaScenesButton(button));
+    handle('deleteAreaScenesButton', (id) => deleteAreaScenesButton(id));
     handle('savePlate', (plate) => savePlate(plate));
     handle('deletePlate', (id) => deletePlate(id));
     handle('copyFloorImage', (floorNumber, sourcePath) => copyFloorImage(floorNumber, sourcePath));

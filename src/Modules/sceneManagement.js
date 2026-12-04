@@ -87,6 +87,7 @@ import {
     reflowSharedSceneAreaGroups,
     syncSceneAreaBoxes,
 } from './sceneAreaBoxes.js';
+import { refreshAreaScenesButtons } from './scenesManagement.js';
 
 let editingButton = null;
 let levelsPopup = null;
@@ -337,6 +338,7 @@ export function refreshSceneCatalogForProject({ force = false } = {}) {
         invalidateAreaOptions();
         // Area frames were drawn before catalog names existed — refresh labels.
         syncSceneAreaBoxes();
+        refreshAreaScenesButtons();
         if (isGlobalFloorActive()) {
             refreshGlobalFloor();
         }
@@ -351,6 +353,7 @@ export function refreshSceneCatalogForProject({ force = false } = {}) {
             document.querySelectorAll('.scene-button').forEach((button) => refreshSceneDisplay(button));
             // Catalog arrives after initializeSceneButtons painted Area N fallbacks.
             syncSceneAreaBoxes();
+            refreshAreaScenesButtons();
             if (isGlobalFloorActive()) {
                 refreshGlobalFloor();
             }
@@ -359,6 +362,7 @@ export function refreshSceneCatalogForProject({ force = false } = {}) {
         .catch((error) => {
             invalidateAreaOptions();
             syncSceneAreaBoxes();
+            refreshAreaScenesButtons();
             if (isGlobalFloorActive()) {
                 refreshGlobalFloor();
             }

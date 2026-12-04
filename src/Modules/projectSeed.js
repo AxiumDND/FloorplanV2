@@ -123,6 +123,8 @@
                 { id: 1, floor: 1, x: 88, y: 76, name: 'First floor', target: '2' },
                 { id: 2, floor: 2, x: 88, y: 76, name: 'Ground floor', target: '1' },
             ],
+            // No demo Scenes button seed for now — users add via Edit → Add Scenes.
+            areaScenes: [],
             plates: [
                 // Plates must not intersect dark wall strokes — sit fully on room floor beside the wall.
                 // Kitchen: further inset from left exterior wall.
@@ -152,6 +154,7 @@
             lights: clone(overlays.lights),
             scenes: clone(overlays.scenes),
             pages: clone(overlays.pages),
+            areaScenes: clone(overlays.areaScenes || []),
             plates: clone(overlays.plates),
         };
     }
@@ -169,6 +172,7 @@
             lights: [],
             scenes: [],
             pages: [],
+            areaScenes: [],
             plates: [],
         };
     }

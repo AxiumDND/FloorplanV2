@@ -25,6 +25,8 @@ test('settingsStore defaultState uses shared demo seed overlays', () => {
     assert.deepEqual(fromStore.lights, fromSeed.lights);
     assert.deepEqual(fromStore.scenes, fromSeed.scenes);
     assert.deepEqual(fromStore.pages, fromSeed.pages);
+    assert.deepEqual(fromStore.areaScenes, fromSeed.areaScenes);
+    assert.deepEqual(fromStore.areaScenes, []);
     assert.deepEqual(fromStore.plates, fromSeed.plates);
 });
 

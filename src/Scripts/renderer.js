@@ -1,6 +1,7 @@
 import { bindLightEditor, bindChannelFeedback } from '../Modules/lightManagement.js';
 import { bindSceneEditor, bindSceneFeedback } from '../Modules/sceneManagement.js';
 import { bindPageEditor } from '../Modules/pageManagement.js';
+import { bindAreaScenesEditor, bindAreaScenesFeedback } from '../Modules/scenesManagement.js';
 import { bindPlateEditor, bindPlateFeedback } from '../Modules/plateManagement.js';
 import { addEventListeners } from '../Modules/eventListeners.js';
 import { applySessionView } from '../Modules/sessionView.js';
@@ -21,6 +22,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         bindSceneEditor();
         bindSceneFeedback();
         bindPageEditor();
+        bindAreaScenesEditor();
+        bindAreaScenesFeedback();
         bindPlateEditor();
         bindPlateFeedback();
 

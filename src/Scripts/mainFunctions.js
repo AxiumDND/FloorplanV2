@@ -567,6 +567,14 @@ async function deletePageButton(id) {
     getStore().deletePage(id);
 }
 
+async function saveAreaScenesButton(button) {
+    getStore().saveAreaScenes(button);
+}
+
+async function deleteAreaScenesButton(id) {
+    getStore().deleteAreaScenes(id);
+}
+
 async function savePlate(plate) {
     getStore().savePlate(plate);
 }
@@ -785,6 +793,8 @@ module.exports = {
     deleteSceneButton,
     savePageButton,
     deletePageButton,
+    saveAreaScenesButton,
+    deleteAreaScenesButton,
     savePlate,
     deletePlate,
     copyFloorImage,

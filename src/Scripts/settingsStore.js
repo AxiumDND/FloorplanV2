@@ -170,6 +170,21 @@ function normalizePage(button) {
     return { ...base, name: cleanText(button.name, 'New Page'), target: String(Number(target)) };
 }
 
+function normalizeAreaScenes(button) {
+    const base = checkRecord('Scenes button', button);
+    const areaRaw = cleanText(button.area, '0');
+    if (!/^\d+$/.test(areaRaw)) {
+        throw new Error('Scenes button area must be a whole number');
+    }
+    const areaKey = cleanText(button.areaKey, '');
+    return {
+        ...base,
+        area: String(Number(areaRaw)),
+        areaKey,
+        host: npuHostBinding.normalizeObjectHost(button.host),
+    };
+}
+
 const PLATE_LAYOUT_IDS = new Set(['2', '5', '7', '10']);
 
 function normalizePlateLayout(value) {
@@ -353,6 +368,7 @@ function normalizeState(raw) {
         lights: lenientList(raw && raw.lights, normalizeLight),
         scenes: lenientList(raw && raw.scenes, normalizeScene),
         pages: lenientList(raw && raw.pages, normalizePage),
+        areaScenes: lenientList(raw && raw.areaScenes, normalizeAreaScenes),
         plates: lenientList(raw && raw.plates, normalizePlate),
     };
 }
@@ -479,6 +495,7 @@ function createSettingsStore({ dir, secrets }) {
             lights: state.lights.map((item) => ({ ...item })),
             scenes: state.scenes.map((item) => ({ ...item })),
             pages: state.pages.map((item) => ({ ...item })),
+            areaScenes: state.areaScenes.map((item) => ({ ...item })),
             plates: state.plates.map((item) => ({ ...item })),
         };
     }
@@ -615,6 +632,7 @@ function createSettingsStore({ dir, secrets }) {
             lights: state.lights.map((item) => ({ ...item })),
             scenes: state.scenes.map((item) => ({ ...item })),
             pages: state.pages.map((item) => ({ ...item })),
+            areaScenes: state.areaScenes.map((item) => ({ ...item })),
             plates: state.plates.map((item) => ({ ...item })),
         };
     }
@@ -632,10 +650,12 @@ function createSettingsStore({ dir, secrets }) {
         saveLight: (light) => saveList('lights', normalizeLight(light)),
         saveScene: (button) => saveList('scenes', normalizeScene(button)),
         savePage: (button) => saveList('pages', normalizePage(button)),
+        saveAreaScenes: (button) => saveList('areaScenes', normalizeAreaScenes(button)),
         savePlate: (plate) => saveList('plates', normalizePlate(plate)),
         deleteLight: (id) => deleteList('lights', id),
         deleteScene: (id) => deleteList('scenes', id),
         deletePage: (id) => deleteList('pages', id),
+        deleteAreaScenes: (id) => deleteList('areaScenes', id),
         deletePlate: (id) => deleteList('plates', id),
         settingsPath,
     };

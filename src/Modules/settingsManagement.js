@@ -60,6 +60,18 @@ export function loadPageButtonData(settings) {
     }));
 }
 
+export function loadAreaScenesButtonData(settings) {
+    return ((settings && settings.areaScenes) || []).map((button) => ({
+        id: button.id,
+        floor: button.floor,
+        left: position(button.x),
+        top: position(button.y),
+        area: button.area || '0',
+        areaKey: button.areaKey || '',
+        host: hostBinding.normalizeObjectHost(button.host),
+    }));
+}
+
 export function loadPlateData(settings) {
     return ((settings && settings.plates) || []).map((plate) => ({
         id: plate.id,

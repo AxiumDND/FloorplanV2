@@ -172,6 +172,7 @@ export function installCapacitorHost() {
             lights: Array.isArray(raw.lights) ? raw.lights.map((item) => ({ ...item })) : [],
             scenes: Array.isArray(raw.scenes) ? raw.scenes.map((item) => ({ ...item })) : [],
             pages: Array.isArray(raw.pages) ? raw.pages.map((item) => ({ ...item })) : [],
+            areaScenes: Array.isArray(raw.areaScenes) ? raw.areaScenes.map((item) => ({ ...item })) : [],
             plates: Array.isArray(raw.plates) ? raw.plates.map((item) => ({ ...item })) : [],
         };
     }
@@ -336,6 +337,7 @@ export function installCapacitorHost() {
             lights: state.lights.map((item) => ({ ...item })),
             scenes: state.scenes.map((item) => ({ ...item })),
             pages: state.pages.map((item) => ({ ...item })),
+            areaScenes: state.areaScenes.map((item) => ({ ...item })),
             plates: state.plates.map((item) => ({ ...item })),
             project: projectMeta(),
         };
@@ -651,6 +653,14 @@ export function installCapacitorHost() {
         },
         deletePageButton: async (id) => {
             removeById('pages', id);
+            return ok(undefined);
+        },
+        saveAreaScenesButton: async (button) => {
+            upsert('areaScenes', button);
+            return ok(undefined);
+        },
+        deleteAreaScenesButton: async (id) => {
+            removeById('areaScenes', id);
             return ok(undefined);
         },
         savePlate: async (plate) => {

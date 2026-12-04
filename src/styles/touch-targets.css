@@ -73,7 +73,8 @@ body[data-shell="capacitor"] .light-glyph {
 }
 
 body[data-shell="capacitor"] .scene-button,
-body[data-shell="capacitor"] .page-button {
+body[data-shell="capacitor"] .page-button,
+body[data-shell="capacitor"] .scenes-button {
   min-width: max(72px, calc(var(--touch-target) * 1.6));
   min-height: var(--touch-target);
   padding: var(--touch-scene-pad-y) var(--touch-scene-pad-x);
@@ -170,7 +171,8 @@ body[data-shell="capacitor"] .settings-test-btn {
   }
 
   .scene-button,
-  .page-button {
+  .page-button,
+  .scenes-button {
     min-width: max(72px, calc(var(--touch-target) * 1.6));
     min-height: var(--touch-target);
     padding: var(--touch-scene-pad-y) var(--touch-scene-pad-x);
@@ -246,8 +248,10 @@ body[data-shell="capacitor"] .light.on {
 body[data-shell="capacitor"] #header-bar,
 body[data-shell="capacitor"] .scene-button,
 body[data-shell="capacitor"] .page-button,
+body[data-shell="capacitor"] .scenes-button,
 body[data-shell="capacitor"] .LightHoverMenu-panel,
 body[data-shell="capacitor"] .SceneHoverMenu-panel,
+body[data-shell="capacitor"] .ScenesPopover-panel,
 body[data-shell="capacitor"] .scene-levels-panel,
 body[data-shell="capacitor"] .settings-backdrop,
 body[data-shell="capacitor"] .connection-modal-backdrop,
@@ -270,8 +274,10 @@ body[data-shell="capacitor"] .demo-banner {
   #header-bar,
   .scene-button,
   .page-button,
+  .scenes-button,
   .LightHoverMenu-panel,
   .SceneHoverMenu-panel,
+  .ScenesPopover-panel,
   .scene-levels-panel,
   .settings-backdrop,
   .connection-modal-backdrop,

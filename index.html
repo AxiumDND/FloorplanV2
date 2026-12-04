@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="src/styles/sliders.css">
   <link rel="stylesheet" href="src/styles/scene-buttons.css">
   <link rel="stylesheet" href="src/styles/page-buttons.css">
+  <link rel="stylesheet" href="src/styles/scenes-buttons.css">
   <link rel="stylesheet" href="src/styles/global-floor.css">
   <link rel="stylesheet" href="src/styles/plate-buttons.css">
   <link rel="stylesheet" href="src/styles/touch-targets.css">
@@ -85,6 +86,7 @@
         <div class="settings-button-row">
           <button class="settings-action-btn" id="add-light-btn" type="button">Add Light</button>
           <button class="settings-action-btn" id="add-scene-btn" type="button">Add Scene</button>
+          <button class="settings-action-btn" id="add-scenes-btn" type="button">Add Scenes</button>
           <button class="settings-action-btn" id="add-plate-btn" type="button">Add Plate</button>
           <button class="settings-action-btn" id="add-page-btn" type="button">Add Page</button>
         </div>
@@ -291,6 +293,30 @@
       <div class="editor-actions">
         <button type="button" id="save-page-button" class="settings-primary-btn">Save</button>
         <button type="button" id="delete-page-button" class="settings-danger-btn">Delete</button>
+      </div>
+    </div>
+  </aside>
+
+  <aside id="sceneseditmenu" class="editor-panel" aria-hidden="true">
+    <div class="settings-panel-header">
+      <div>
+        <p class="settings-eyebrow">Scenes</p>
+        <h2>Edit Scenes button</h2>
+      </div>
+      <button type="button" class="close-editor-btn" data-editor="sceneseditmenu" title="Close" aria-label="Close Scenes editor">
+        <img src="assets/close.png" alt="" />
+      </button>
+    </div>
+    <div class="settings-panel-body">
+      <label class="settings-field" for="edit-scenes-area">Area</label>
+      <select id="edit-scenes-area"></select>
+      <label class="settings-field" for="edit-scenes-area-manual" id="edit-scenes-area-manual-label" hidden>Area number</label>
+      <input type="text" id="edit-scenes-area-manual" inputmode="numeric" maxlength="5" placeholder="1" hidden title="Area number when the NPU catalog is empty" />
+      <p id="edit-scenes-area-hint" class="settings-hint">Area: —</p>
+      <div id="edit-scenes-error" class="edit-menu-error" role="alert"></div>
+      <div class="editor-actions">
+        <button type="button" id="save-scenes-button" class="settings-primary-btn">Save</button>
+        <button type="button" id="delete-scenes-button" class="settings-danger-btn">Delete</button>
       </div>
     </div>
   </aside>
