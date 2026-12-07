@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "v*"
+      # Android prerelease tags are handled by publish-android-debug.yml
+      - "!v*-android-debug"
   workflow_dispatch:
 
 permissions:

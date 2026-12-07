@@ -4,7 +4,11 @@ name: Publish Android debug APK
 # dedicated prerelease. Does not touch desktop Latest / latest.yml.
 #
 # Requires secret RELEASES_REPO_TOKEN (contents:write on Mode-Floorplan-releases).
+# Tag-push trigger lets Cloud Agents rebuild without workflow_dispatch (actions:write).
 on:
+  push:
+    tags:
+      - "*-android-debug"
   workflow_dispatch:
     inputs:
       tag:
@@ -22,7 +26,7 @@ jobs:
     env:
       RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
       PUBLIC_REPO: AxiumDND/Mode-Floorplan-releases
-      TAG: ${{ inputs.tag }}
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
       APK_NAME: Mode-Floorplan-1.32.13-debug.apk
     steps:
       - name: Require RELEASES_REPO_TOKEN

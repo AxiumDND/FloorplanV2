@@ -53,5 +53,6 @@ Electron desktop packaging uses the same mark via `assets/icon.ico` / `assets/ic
 GitHub Actions workflow **Publish Android debug APK** (`.github/workflows/publish-android-debug.yml`) builds the APK and uploads it to `AxiumDND/Mode-Floorplan-releases` as prerelease tag `v1.29.0-android-debug` using `RELEASES_REPO_TOKEN`. It sets `--prerelease --latest=false` and never uploads `latest.yml`.
 
 ```bash
-gh workflow run publish-android-debug.yml --ref <branch> -f tag=v1.29.0-android-debug
+gh workflow run publish-android-debug.yml --ref <branch> -f tag=v1.32.13-android-debug
+# Or push tag: git tag -f v1.32.13-android-debug && git push origin v1.32.13-android-debug --force
 ```
