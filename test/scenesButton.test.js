@@ -30,7 +30,7 @@ test('Scenes buttons are read from the settings view without disturbing other it
         scenes: [{ id: 1, floor: 1, x: 20, y: 10, name: 'Evening', scene: '12' }],
         pages: [{ id: 1, floor: 1, x: 10, y: 90, name: 'Upstairs', target: '2' }],
         areaScenes: [
-            { id: 1, floor: 1, x: 40.5, y: 30, area: '4', areaKey: 'hall' },
+            { id: 1, floor: 1, x: 40.5, y: 30, area: '4', areaKey: 'hall', host: '10.0.0.1' },
             { id: 2, floor: 2, x: 12, y: 20, area: '6' },
         ],
     };
@@ -42,7 +42,7 @@ test('Scenes buttons are read from the settings view without disturbing other it
             top: '30.0000%',
             area: '4',
             areaKey: 'hall',
-            host: '',
+            host: '10.0.0.1',
         },
         {
             id: 2,
@@ -100,11 +100,12 @@ test('saving a Scenes button adds then replaces its record and leaves scene/page
             y: 28,
             area: '1',
             areaKey: 'kitchen',
+            host: '10.0.0.2',
         });
 
         const saved = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
         assert.deepStrictEqual(saved.areaScenes, [
-            { id: 1, floor: 1, x: 42, y: 28, area: '1', areaKey: 'kitchen', host: '' },
+            { id: 1, floor: 1, x: 42, y: 28, area: '1', areaKey: 'kitchen', host: '10.0.0.2' },
             { id: 2, floor: 2, x: 12, y: 20, area: '6', areaKey: '', host: '' },
         ]);
         assert.deepStrictEqual(saved.scenes, before.scenes);
