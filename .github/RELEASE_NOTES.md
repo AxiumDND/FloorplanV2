@@ -1,6 +1,6 @@
 ## Mode Floorplan 1.32.13
 
-- **Android Open project**: selecting a `.modefloorplan` now loads the project (FilePicker `readData`; #125 / FLO-140).
+- **Android Open project**: selecting a `.modefloorplan` loads the project (FilePicker `readData` + Capacitor `defaultFloorNames` hydrate; #125 / #126 / FLO-140).
 - **Scenes NPU area persist**: secondary-NPU Scenes buttons keep their saved host + area name/number on open and catalog refresh (#123 / FLO-138).
 
 ### Downloads
