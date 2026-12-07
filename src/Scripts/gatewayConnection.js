@@ -317,7 +317,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
                     if (status.state !== 'connected') {
                         setStatus('connected', { user });
                     }
-                    messages.forEach((message) => onMessage(message));
+                    messages.forEach((message) => onMessage(message, { host: settings.host }));
                 })
                 .catch((error) => {
                     if (current !== generation) {
@@ -337,7 +337,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
 
     /**
      * One-shot HTTP to a non-primary NPU (shared credentials). Does not change
-     * Connection summary / primary status or the TCP event monitor.
+     * Connection summary / primary status or the TCP event monitor pool.
      */
     function sendHttpToHost(command, host) {
         const target = String(host || '').trim();
@@ -354,8 +354,8 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
                     if (current !== generation) {
                         return;
                     }
-                    // Deliver replies so query-driven UI can update; TCP live events stay primary-only.
-                    messages.forEach((message) => onMessage(message));
+                    // Tag alt-host replies so plate/scene/light feedback can bind by NPU.
+                    messages.forEach((message) => onMessage(message, { host: target }));
                 })
                 .catch((error) => {
                     if (current !== generation) {
@@ -422,7 +422,7 @@ function createGatewayConnection({ onMessage = () => {}, onStatus = () => {}, on
             if (isLoginAck(message)) {
                 return;
             }
-            onMessage(message);
+            onMessage(message, { host: settings.host });
         }
 
         socket.on('connect', () => {

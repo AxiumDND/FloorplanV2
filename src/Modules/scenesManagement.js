@@ -3,15 +3,19 @@ import {
     defaultHostForNewPlanObject,
     getCachedNpuConnection,
     loadAreaScenesButtonData,
+    objectHostMatchesEvent,
     readObjectHostPicker,
     sendOptionsForObjectHost,
     syncObjectHostPicker,
 } from './settingsManagement.js';
+import './gatewayMessage.js';
 import {
     getCurrentFloor,
     getFloorStage,
     isGlobalFloorActive,
 } from './floorManagement.js';
+
+const { gatewayMessageText, gatewayMessageHost } = globalThis.ModeFloorplanGatewayMessage;
 import { openEditor, closeEditor } from './panelControls.js';
 import { areaNumber, describeArea } from './scenesButton.js';
 import { activateCommand, parseSceneMessage } from './sceneButton.js';
@@ -174,7 +178,12 @@ export function bindAreaScenesEditor() {
 
 export function bindAreaScenesFeedback() {
     document.addEventListener('tcp-message', (event) => {
-        applyScenesReport(parseSceneMessage(event.detail));
+        const text = gatewayMessageText(event.detail);
+        const host = gatewayMessageHost(event.detail);
+        const report = parseSceneMessage(text);
+        if (report) {
+            applyScenesReport({ ...report, host });
+        }
     });
 
     document.addEventListener('demo-scene-activated', (event) => {
@@ -208,6 +217,9 @@ function applyScenesReport(report) {
     document.querySelectorAll('.scenes-button').forEach((button) => {
         const area = areaNumber(button.dataset);
         if (area === null) {
+            return;
+        }
+        if (!objectHostMatchesEvent(button.dataset.host || '', report.host || '')) {
             return;
         }
         if (report.area != null && Number(report.area) !== area) {

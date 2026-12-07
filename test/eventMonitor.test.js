@@ -56,7 +56,11 @@ function fakeSecrets() {
     };
 }
 
-async function tcpEventGateway({ failLogin = false } = {}) {
+function listenOn(server, host = '127.0.0.1') {
+    return new Promise((resolve) => server.listen(0, host, () => resolve(server.address().port)));
+}
+
+async function tcpEventGateway({ failLogin = false, bindHost = '127.0.0.1' } = {}) {
     const sockets = [];
     const received = [];
     const server = net.createServer((socket) => {
@@ -86,7 +90,7 @@ async function tcpEventGateway({ failLogin = false } = {}) {
             }
         });
     });
-    const port = await listen(server);
+    const port = await listenOn(server, bindHost);
     return {
         port,
         received,
@@ -259,7 +263,20 @@ test('demo mode never opens TCP events; live HTTP project opens monitor on prima
         await waitFor(() => /\$EVTSCN,1;/.test(tcp.received.join('')), null, 'monitor EVTSCN');
 
         tcp.emit('!SCNSTATE,00003,1,128,0;\r\n');
-        await waitFor(gatewayMessages, (message) => message.includes('SCNSTATE,00003'), 'forwarded scene event');
+        await waitFor(
+            gatewayMessages,
+            (message) => {
+                const text = typeof message === 'string' ? message : (message && message.message) || '';
+                return String(text).includes('SCNSTATE,00003');
+            },
+            'forwarded scene event'
+        );
+        const forwarded = gatewayMessages.find((message) => {
+            const text = typeof message === 'string' ? message : (message && message.message) || '';
+            return String(text).includes('SCNSTATE,00003');
+        });
+        assert.equal(typeof forwarded, 'object');
+        assert.equal(forwarded.host, '127.0.0.1');
 
         const tested = await main.testConnection('127.0.0.1', USER, PASS, 'http', { httpPort });
         assert.equal(tested.ok, true);
@@ -268,6 +285,70 @@ test('demo mode never opens TCP events; live HTTP project opens monitor on prima
         await main.loadDemo();
         assert.equal(main.getEventMonitorStatus().state, 'off');
         assert.equal(tcp.sockets.filter((socket) => !socket.destroyed).length, 0);
+    } finally {
+        main.setGatewayTestPorts({});
+        main.setConnectionStatusHandler(() => {});
+        main.setGatewayMessageHandler(() => {});
+        try {
+            await main.loadDemo();
+        } catch {
+            // ignore cleanup
+        }
+        await tcp.close();
+        await new Promise((resolve) => httpServer.close(resolve));
+        httpServer.closeAllConnections?.();
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('live HTTP project opens TCP event monitors for every hosts[] entry', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'floorplan-evt-multi-'));
+    // Bind all interfaces so both 127.0.0.1 and 127.0.0.2 loopback aliases can connect.
+    const tcp = await tcpEventGateway({ bindHost: '0.0.0.0' });
+    const httpServer = http.createServer((req, res) => {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+            let out = '';
+            for (const command of body.match(/[$?][^;]*;/g) || []) {
+                const parts = command.slice(1, -1).split(',');
+                const id = parts[0].toUpperCase();
+                if (id === 'USER') {
+                    out += `!OK,USER,${parts[1]},***;\r\n!USERERR,${parts[1]},0;\r\n`;
+                } else if (id === 'OK') {
+                    out += '!OK;\r\n';
+                } else {
+                    out += `!OK,${id};\r\n`;
+                }
+            }
+            res.end(out || '!OK;\r\n');
+        });
+    });
+    const httpPort = await listen(httpServer);
+    const statuses = [];
+
+    main.setDataDir(dir);
+    main.setDemoAssetsDir(path.join(dir, 'missing-demo'));
+    main.setSecretStore(fakeSecrets());
+    main.setGatewayTestPorts({ httpPort, tcpPort: tcp.port });
+    main.setConnectionStatusHandler((status) => statuses.push({ ...status }));
+    main.setGatewayMessageHandler(() => {});
+
+    try {
+        await main.newProject();
+        // Both hosts share the same loopback TCP test port (unique host strings, one fake NPU).
+        await main.saveGeneralSettings('127.0.0.1', USER, PASS, 'http', false, ['127.0.0.1', '127.0.0.2']);
+        await waitFor(statuses, (status) => status.state === 'connected' && status.type === 'http', 'http connected');
+        await waitFor(statuses, (status) => status.liveEvents === 'listening', 'live events listening');
+
+        const monitor = main.getEventMonitorStatus();
+        assert.equal(monitor.state, 'listening');
+        assert.ok(monitor.byHost);
+        assert.ok(monitor.byHost['127.0.0.1']);
+        assert.ok(monitor.byHost['127.0.0.2']);
+        // One Raw IP session per configured host (both hit the same test gateway).
+        await waitFor(() => tcp.sockets.filter((socket) => !socket.destroyed).length >= 2, null, 'two monitor sockets');
+        assert.ok(tcp.received.join('').match(/\$EVTDIS,1;/));
     } finally {
         main.setGatewayTestPorts({});
         main.setConnectionStatusHandler(() => {});

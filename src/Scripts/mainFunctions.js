@@ -7,8 +7,10 @@ const fs = require('fs');
 const path = require('path');
 
 const { createGatewayConnection, normalizeConnectionType } = require('./gatewayConnection');
-const { createEventMonitor } = require('./eventMonitor');
+const { createEventMonitorPool } = require('./eventMonitorPool');
 const { createSettingsStore, SECRET_ERROR, DEFAULT_CONNECTION } = require('./settingsStore');
+const npuHostBinding = require('../Modules/npuHostBinding');
+const { gatewayMessageEnvelope } = require('../Modules/gatewayMessage');
 const {
     clearFloorImages,
     ensureProjectExtension,
@@ -39,12 +41,15 @@ let testHttpPort = null;
 let testTcpPort = null;
 
 function publishConnectionStatus(status) {
-    const liveEvents = eventMonitor ? eventMonitor.getStatus() : { state: 'off', host: '', message: '' };
+    const liveEvents = eventMonitor
+        ? eventMonitor.getStatus()
+        : { state: 'off', host: '', message: '', byHost: {} };
     onConnectionStatus({
         ...status,
         liveEvents: liveEvents.state,
         liveEventsHost: liveEvents.host || '',
         liveEventsMessage: liveEvents.message || '',
+        liveEventsByHost: liveEvents.byHost || {},
     });
 }
 
@@ -102,14 +107,17 @@ function syncEventMonitor(controlStatus) {
         throw error;
     }
 
-    // Only monitor the saved primary host while HTTP control is talking to that same host.
+    // Primary HTTP control must match the saved primary; monitors cover every hosts[] entry.
     if (!settings.host || settings.host !== status.host) {
         stopEventMonitor('host-mismatch');
         return;
     }
 
+    const hosts = npuHostBinding.configuredHosts(settings);
     eventMonitor.start({
         host: settings.host,
+        primaryHost: settings.host,
+        hosts: hosts.length ? hosts : [settings.host],
         username: settings.username,
         password: settings.password,
         tcpPort: testTcpPort || settings.tcpPort,
@@ -123,7 +131,10 @@ function setGatewayTestPorts({ httpPort = null, tcpPort = null } = {}) {
 }
 
 connection = createGatewayConnection({
-    onMessage: (message) => onGatewayMessage(message),
+    onMessage: (message, meta = {}) => {
+        const host = meta && meta.host ? meta.host : '';
+        onGatewayMessage(gatewayMessageEnvelope(message, host));
+    },
     onStatus: (status) => {
         // Credentials never go to the log; only the state and target are written.
         console.info(`Connection ${status.state} (${status.type} ${status.host})${status.message ? `: ${status.message}` : ''}`);
@@ -137,12 +148,14 @@ connection = createGatewayConnection({
     log: (line) => console.info(line),
 });
 
-// TCP 26 event stream beside HTTP control (primary host only; never in demo).
-eventMonitor = createEventMonitor({
-    onEvent: (message) => onGatewayMessage(message),
+// TCP 26 event streams beside HTTP control — one monitor per hosts[] entry (never in demo).
+eventMonitor = createEventMonitorPool({
+    onEvent: (payload) => onGatewayMessage(payload),
     onStatus: (monitorStatus) => {
+        const hostCount = monitorStatus.byHost ? Object.keys(monitorStatus.byHost).length : 0;
         console.info(
             `Event monitor ${monitorStatus.state}${monitorStatus.host ? ` (${monitorStatus.host})` : ''}` +
+                `${hostCount > 1 ? ` ×${hostCount}` : ''}` +
                 `${monitorStatus.message ? `: ${monitorStatus.message}` : ''}`
         );
         publishConnectionStatus(connectionProblem ? { ...connectionProblem } : connection.getStatus());
@@ -428,6 +441,7 @@ function getConnectionStatus() {
             liveEvents: 'off',
             liveEventsHost: '',
             liveEventsMessage: '',
+            liveEventsByHost: {},
         };
     }
     const base = connectionProblem ? { ...connectionProblem } : connection.getStatus();
@@ -437,6 +451,7 @@ function getConnectionStatus() {
         liveEvents: liveEvents.state,
         liveEventsHost: liveEvents.host || '',
         liveEventsMessage: liveEvents.message || '',
+        liveEventsByHost: liveEvents.byHost || {},
     };
 }
 

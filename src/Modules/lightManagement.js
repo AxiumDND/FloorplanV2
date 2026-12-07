@@ -2,10 +2,14 @@ import {
     catalogFiltersForObjectHost,
     defaultHostForNewPlanObject,
     loadLightData,
+    objectHostMatchesEvent,
     readObjectHostPicker,
     sendOptionsForObjectHost,
     syncObjectHostPicker,
 } from './settingsManagement.js';
+import './gatewayMessage.js';
+
+const { gatewayMessageText, gatewayMessageHost } = globalThis.ModeFloorplanGatewayMessage;
 import { getCurrentFloor, getFloorStage, isGlobalFloorActive, onFloorShown } from './floorManagement.js';
 import { openEditor, closeEditor, setLightManualModalOpen } from './panelControls.js';
 import {
@@ -383,7 +387,12 @@ function isDemoMode() {
 
 export function bindChannelFeedback() {
     document.addEventListener('tcp-message', (event) => {
-        applyChannelReport(parseChannelMessage(event.detail));
+        const text = gatewayMessageText(event.detail);
+        const host = gatewayMessageHost(event.detail);
+        const report = parseChannelMessage(text);
+        if (report) {
+            applyChannelReport({ ...report, host });
+        }
     });
 
     // When a floor tab (or page jump) shows a pane, re-query levels for that floor.
@@ -426,6 +435,9 @@ function applyChannelReport(report) {
     }
     document.querySelectorAll('.light').forEach((light) => {
         if (!reportMatchesLight(light.dataset, report)) {
+            return;
+        }
+        if (!objectHostMatchesEvent(light.dataset.host || '', report.host || '')) {
             return;
         }
         if (report.type === 'level') {

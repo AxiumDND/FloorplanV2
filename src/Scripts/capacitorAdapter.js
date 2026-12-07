@@ -9,15 +9,19 @@
  */
 
 import { createBrowserHttpGateway } from '../Modules/browserHttpGateway.js';
-import { createBrowserEventMonitor } from '../Modules/browserEventMonitor.js';
+import { createBrowserEventMonitorPool } from '../Modules/browserEventMonitorPool.js';
 import { fetchAndParseNames, fetchAndParseLevels } from '../Modules/browserNpuInfo.js';
 import { pickModeFloorplanFile } from '../Modules/capacitorProjectPicker.js';
 import { unpackProjectBytes } from '../Modules/browserProjectPackage.js';
 import '../Modules/projectSeed.js';
 import '../Modules/projectPackageShared.js';
+import '../Modules/npuHostBinding.js';
+import '../Modules/gatewayMessage.js';
 
 const projectSeed = globalThis.ModeFloorplanProjectSeed;
 const projectPackageShared = globalThis.ModeFloorplanProjectPackage;
+const npuHostBinding = globalThis.ModeFloorplanNpuHostBinding;
+const { gatewayMessageEnvelope } = globalThis.ModeFloorplanGatewayMessage;
 const PROJECT_EXTENSION = projectPackageShared.PROJECT_EXTENSION;
 
 function clone(value) {
@@ -60,6 +64,7 @@ function demoDisconnectedStatus() {
         liveEvents: 'off',
         liveEventsHost: '',
         liveEventsMessage: '',
+        liveEventsByHost: {},
     };
 }
 
@@ -199,12 +204,15 @@ export function installCapacitorHost() {
     }
 
     function publishConnectionStatus(status) {
-        const liveEvents = eventMonitor ? eventMonitor.getStatus() : { state: 'off', host: '', message: '' };
+        const liveEvents = eventMonitor
+            ? eventMonitor.getStatus()
+            : { state: 'off', host: '', message: '', byHost: {} };
         publishStatus({
             ...status,
             liveEvents: liveEvents.state,
             liveEventsHost: liveEvents.host || '',
             liveEventsMessage: liveEvents.message || '',
+            liveEventsByHost: liveEvents.byHost || {},
         });
     }
 
@@ -271,15 +279,21 @@ export function installCapacitorHost() {
             stopEventMonitor('host-mismatch');
             return;
         }
+        const hosts = npuHostBinding.configuredHosts(state.connection);
         eventMonitor.start({
             host: savedHost,
+            primaryHost: savedHost,
+            hosts: hosts.length ? hosts : [savedHost],
             username: state.connection.username,
             password: state.connection.password || '',
         });
     }
 
     const gateway = createBrowserHttpGateway({
-        onMessage: (message) => publishTcpMessage(message),
+        onMessage: (message, meta = {}) => {
+            const host = meta && meta.host ? meta.host : '';
+            publishTcpMessage(gatewayMessageEnvelope(message, host));
+        },
         onStatus: (status) => {
             if (sessionKind === 'demo') {
                 return;
@@ -289,8 +303,8 @@ export function installCapacitorHost() {
         },
     });
 
-    const eventMonitor = createBrowserEventMonitor({
-        onEvent: (message) => publishTcpMessage(message),
+    const eventMonitor = createBrowserEventMonitorPool({
+        onEvent: (payload) => publishTcpMessage(payload),
         onStatus: () => {
             if (sessionKind === 'demo') {
                 return;
@@ -464,6 +478,7 @@ export function installCapacitorHost() {
                 liveEvents: liveEvents.state,
                 liveEventsHost: liveEvents.host || '',
                 liveEventsMessage: liveEvents.message || '',
+                liveEventsByHost: liveEvents.byHost || {},
             });
         },
 
@@ -564,6 +579,7 @@ export function installCapacitorHost() {
                     liveEvents: 'off',
                     liveEventsHost: '',
                     liveEventsMessage: '',
+                    liveEventsByHost: {},
                 });
                 return ok(sessionView());
             } catch (error) {

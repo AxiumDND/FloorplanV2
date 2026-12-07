@@ -2,10 +2,15 @@ import {
     catalogFiltersForObjectHost,
     defaultHostForNewPlanObject,
     loadPlateData,
+    objectHostMatchesEvent,
     readObjectHostPicker,
+    resolvedObjectHostKey,
     sendOptionsForObjectHost,
     syncObjectHostPicker,
 } from './settingsManagement.js';
+import './gatewayMessage.js';
+
+const { gatewayMessageText, gatewayMessageHost } = globalThis.ModeFloorplanGatewayMessage;
 import { getCurrentFloor, getFloorStage } from './floorManagement.js';
 import { openEditor, closeEditor } from './panelControls.js';
 import { nextFreePlanPosition } from './planPlacement.js';
@@ -77,16 +82,17 @@ function isDemoMode() {
     return document.body?.dataset?.demoMode === 'true';
 }
 
-function faceKey(addr, device, btn) {
-    return `${addr}|${device}|${btn}`;
+function faceKey(addr, device, btn, host = '') {
+    const hostKey = resolvedObjectHostKey(host);
+    return hostKey ? `${hostKey}|${addr}|${device}|${btn}` : `${addr}|${device}|${btn}`;
 }
 
-function readFace(addr, device, btn) {
-    return buttonFaceCache.get(faceKey(addr, device, btn)) || null;
+function readFace(addr, device, btn, host = '') {
+    return buttonFaceCache.get(faceKey(addr, device, btn, host)) || null;
 }
 
-function writeFace(addr, device, btn, patch) {
-    const key = faceKey(addr, device, btn);
+function writeFace(addr, device, btn, patch, host = '') {
+    const key = faceKey(addr, device, btn, host);
     const prev = buttonFaceCache.get(key) || { name: '', text: '', colour: 9 };
     buttonFaceCache.set(key, { ...prev, ...patch });
     return buttonFaceCache.get(key);
@@ -98,7 +104,8 @@ function clearFacesForPlate(plate) {
     if (addr === null || device === null) {
         return;
     }
-    const prefix = `${addr}|${device}|`;
+    const hostKey = resolvedObjectHostKey(plate && plate.host);
+    const prefix = hostKey ? `${hostKey}|${addr}|${device}|` : `${addr}|${device}|`;
     [...buttonFaceCache.keys()].forEach((key) => {
         if (key.startsWith(prefix)) {
             buttonFaceCache.delete(key);
@@ -277,14 +284,23 @@ export function bindPlateEditor() {
 
 export function bindPlateFeedback() {
     document.addEventListener('tcp-message', (event) => {
-        applyPlateReport(parsePlateMessage(event.detail));
+        const text = gatewayMessageText(event.detail);
+        const host = gatewayMessageHost(event.detail);
+        const report = parsePlateMessage(text);
+        if (report) {
+            applyPlateReport({ ...report, host });
+        }
     });
 
     hostApi.onConnectionStatus((status) => {
         if (!status || status.state !== 'connected' || isDemoMode()) {
             return;
         }
-        hostApi.sendCommand(ENABLE_DISPLAY_EVENTS);
+        // Legacy TCP control: enable display events on the command socket (primary).
+        // HTTP control: each TCP 26 monitor enables $EVTDIS for its host.
+        if (status.type === 'tcp') {
+            hostApi.sendCommand(ENABLE_DISPLAY_EVENTS);
+        }
         resyncPlateFaces();
     });
 }
@@ -321,19 +337,24 @@ function applyPlateReport(report) {
     if (!report || report.addr == null || report.devcode == null) {
         return;
     }
+    const host = report.host || '';
     if (report.type === 'colour' && report.btn != null) {
-        writeFace(report.addr, report.devcode, report.btn, { colour: report.colour });
+        writeFace(report.addr, report.devcode, report.btn, { colour: report.colour }, host);
     } else if (report.type === 'text' && report.btn != null) {
         // BTNTEXT is the button name.
-        writeFace(report.addr, report.devcode, report.btn, { text: report.text || '' });
+        writeFace(report.addr, report.devcode, report.btn, { text: report.text || '' }, host);
     } else if (report.type === 'style' && report.btn != null) {
         // Keep BTNSTYLE as fallback caption when BTNTEXT is blank.
-        writeFace(report.addr, report.devcode, report.btn, { name: report.name || '' });
+        writeFace(report.addr, report.devcode, report.btn, { name: report.name || '' }, host);
     } else {
         return;
     }
 
-    if (popupPlate && reportMatchesPlate(popupPlate.dataset, report)) {
+    if (
+        popupPlate
+        && reportMatchesPlate(popupPlate.dataset, report)
+        && objectHostMatchesEvent(popupPlate.dataset.host || '', host)
+    ) {
         // Avoid tearing down buttons mid press/hold.
         if (activeButtonPress) {
             refreshPlatePopupFaceStyles(popupPlate);
@@ -801,8 +822,9 @@ function facesForPlate(plate) {
     if (isDemoMode() || addr === null || device === null) {
         return demoButtonFaces(plate.dataset);
     }
+    const host = plate.dataset.host || '';
     return buttons.map((btn) => {
-        const face = readFace(addr, device, btn);
+        const face = readFace(addr, device, btn, host);
         return {
             btn,
             name: (face && face.name) || '',
