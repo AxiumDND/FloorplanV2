@@ -682,5 +682,6 @@ module.exports = {
     normalizeObjectHost: npuHostBinding.normalizeObjectHost,
     shouldShowHostPicker: npuHostBinding.shouldShowHostPicker,
     resolveObjectHost: npuHostBinding.resolveObjectHost,
+    objectHostMatchesEvent: npuHostBinding.objectHostMatchesEvent,
     defaultHostForNewObject: npuHostBinding.defaultHostForNewObject,
 };

@@ -151,7 +151,7 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
                     if (status.state !== 'connected') {
                         setStatus('connected', { user });
                     }
-                    messages.forEach((message) => onMessage(message));
+                    messages.forEach((message) => onMessage(message, { host: settings.host }));
                 })
                 .catch((error) => {
                     if (current !== generation) {
@@ -216,7 +216,7 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
                     if (current !== generation) {
                         return;
                     }
-                    messages.forEach((message) => onMessage(message));
+                    messages.forEach((message) => onMessage(message, { host: target }));
                 })
                 .catch(() => {
                     // Keep primary Connection status intact for alt-host failures.

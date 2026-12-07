@@ -3,11 +3,15 @@ import {
     defaultHostForNewPlanObject,
     getCachedNpuConnection,
     loadSceneButtonData,
+    objectHostMatchesEvent,
     readObjectHostPicker,
     sendOptionsForObjectHost,
     syncObjectHostPicker,
 } from './settingsManagement.js';
 import './npuHostBinding.js';
+import './gatewayMessage.js';
+
+const { gatewayMessageText, gatewayMessageHost } = globalThis.ModeFloorplanGatewayMessage;
 import {
     getCurrentFloor,
     getFloorStage,
@@ -379,7 +383,12 @@ export function refreshSceneCatalogForProject({ force = false } = {}) {
 
 export function bindSceneFeedback() {
     document.addEventListener('tcp-message', (event) => {
-        applySceneReport(parseSceneMessage(event.detail));
+        const text = gatewayMessageText(event.detail);
+        const host = gatewayMessageHost(event.detail);
+        const report = parseSceneMessage(text);
+        if (report) {
+            applySceneReport({ ...report, host });
+        }
     });
 
     // When a floor tab (or page jump) shows a pane, re-query active state for that floor.
@@ -432,17 +441,21 @@ function applySceneReport(report) {
         }
     }
     document.querySelectorAll('.scene-button').forEach((button) => {
-        if (reportMatchesScene(button.dataset, enriched)) {
-            button.classList.toggle('active', report.active);
-            if (Number.isFinite(report.level)) {
-                button.dataset.level = String(clampLevel(report.level));
-                if (report.level > 0) {
-                    button.dataset.lastLevel = String(clampLevel(report.level));
-                }
-            }
-            syncSceneMasterSlider(button);
-            refreshSceneDisplay(button);
+        if (!reportMatchesScene(button.dataset, enriched)) {
+            return;
         }
+        if (!objectHostMatchesEvent(button.dataset.host || '', enriched.host || '')) {
+            return;
+        }
+        button.classList.toggle('active', report.active);
+        if (Number.isFinite(report.level)) {
+            button.dataset.level = String(clampLevel(report.level));
+            if (report.level > 0) {
+                button.dataset.lastLevel = String(clampLevel(report.level));
+            }
+        }
+        syncSceneMasterSlider(button);
+        refreshSceneDisplay(button);
     });
 }
 
@@ -885,7 +898,7 @@ function collectGatewayMessages(isComplete, timeoutMs = QUERY_TIMEOUT_MS) {
         }, timeoutMs);
 
         function onMessage(event) {
-            messages.push(event.detail);
+            messages.push(gatewayMessageText(event.detail));
             if (isComplete(messages)) {
                 cleanup();
                 resolve(messages.slice());

@@ -7,6 +7,7 @@ const {
     normalizeObjectHost,
     shouldShowHostPicker,
     resolveObjectHost,
+    objectHostMatchesEvent,
     defaultHostForNewObject,
     configuredHosts,
     primaryHost,
@@ -58,4 +59,17 @@ test('configuredHosts and primaryHost merge host into hosts list', () => {
     );
     assert.equal(primaryHost({ host: '10.0.0.9', hosts: ['10.0.0.1', '10.0.0.9'] }), '10.0.0.9');
     assert.equal(primaryHost({ host: '', hosts: ['10.0.0.1'] }), '10.0.0.1');
+});
+
+test('objectHostMatchesEvent treats untagged events as primary', () => {
+    const connection = {
+        host: '10.2.5.103',
+        hosts: ['10.2.5.103', '10.2.5.104'],
+    };
+    assert.equal(objectHostMatchesEvent('', '', connection), true);
+    assert.equal(objectHostMatchesEvent('', '10.2.5.103', connection), true);
+    assert.equal(objectHostMatchesEvent('', '10.2.5.104', connection), false);
+    assert.equal(objectHostMatchesEvent('10.2.5.104', '10.2.5.104', connection), true);
+    assert.equal(objectHostMatchesEvent('10.2.5.104', '10.2.5.103', connection), false);
+    assert.equal(objectHostMatchesEvent('10.2.5.104', '', connection), false);
 });

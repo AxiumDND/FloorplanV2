@@ -17,6 +17,7 @@ const SKIP_SCRIPT_FILES = new Set([
     'autoUpdate.js',
     'debugRenderer.js',
     'eventMonitor.js',
+    'eventMonitorPool.js',
     'gatewayConnection.js',
     'legacySettings.js',
     'npuDebugLog.js',

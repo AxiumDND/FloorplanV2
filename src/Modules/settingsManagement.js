@@ -170,6 +170,20 @@ export function sendOptionsForObjectHost(boundHost = '') {
     return { host };
 }
 
+/** True when a plan object should apply a gateway report from `eventHost`. */
+export function objectHostMatchesEvent(boundHost = '', eventHost = '') {
+    return hostBinding.objectHostMatchesEvent(boundHost, eventHost, getCachedNpuConnection());
+}
+
+/** Resolved NPU IP for face-cache / feedback keys (empty when single-host inherit). */
+export function resolvedObjectHostKey(boundHost = '') {
+    const connection = getCachedNpuConnection();
+    if (!hostBinding.shouldShowHostPicker(connection.hosts)) {
+        return '';
+    }
+    return hostBinding.resolveObjectHost(boundHost, connection) || '';
+}
+
 export function parseFloorsFromSettings(settings) {
     const count = Number(settings && settings.floors && settings.floors.count);
     return Number.isInteger(count) && count >= 1 && count <= MAX_FLOORS ? count : 1;

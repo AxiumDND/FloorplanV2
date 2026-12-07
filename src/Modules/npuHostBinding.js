@@ -78,6 +78,19 @@
     }
 
     /**
+     * True when a plan object should consume a gateway report from `eventHost`.
+     * Untagged events (legacy primary HTTP) are treated as the primary host.
+     */
+    function objectHostMatchesEvent(binding, eventHost, connection = {}) {
+        const source = cleanHost(eventHost) || primaryHost(connection);
+        const objectHost = resolveObjectHost(binding, connection);
+        if (!source || !objectHost) {
+            return true;
+        }
+        return objectHost === source;
+    }
+
+    /**
      * Default host for newly created plan objects.
      * Single-NPU / blank: empty (inherit). Multi-NPU: primary IP.
      */
@@ -96,6 +109,7 @@
         primaryHost,
         shouldShowHostPicker,
         resolveObjectHost,
+        objectHostMatchesEvent,
         defaultHostForNewObject,
     };
 }));
