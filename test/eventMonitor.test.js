@@ -13,6 +13,7 @@ const {
     ENABLE_SCENE_EVENTS,
     ENABLE_OUTPUT_EVENTS,
     ENABLE_DISPLAY_EVENTS,
+    ENABLE_CONTACT_EVENTS,
 } = require('../src/Scripts/eventMonitor');
 const main = require('../src/Scripts/mainFunctions');
 
@@ -82,7 +83,7 @@ async function tcpEventGateway({ failLogin = false, bindHost = '127.0.0.1' } = {
                     socket.write(`!USERERR,${parts[1]},${ok ? 0 : 1};\r\n`);
                 } else if (id === 'OK') {
                     socket.write('!OK;\r\n');
-                } else if (id === 'EVTSCN' || id === 'EVTOUT' || id === 'EVTDIS') {
+                } else if (id === 'EVTSCN' || id === 'EVTOUT' || id === 'EVTDIS' || id === 'EVTCIN') {
                     socket.write(`!OK,${id},${parts[1] || 1};\r\n`);
                 } else {
                     socket.write(`!OK,${id};\r\n`);
@@ -115,7 +116,7 @@ async function tcpEventGateway({ failLogin = false, bindHost = '127.0.0.1' } = {
     };
 }
 
-test('event monitor logs in, enables EVTSCN/EVTOUT/EVTDIS, and dispatches !SCNSTATE', async () => {
+test('event monitor logs in, enables EVTSCN/EVTOUT/EVTDIS/EVTCIN, and dispatches !SCNSTATE', async () => {
     const gateway = await tcpEventGateway();
     const statuses = [];
     const events = [];
@@ -139,9 +140,11 @@ test('event monitor logs in, enables EVTSCN/EVTOUT/EVTDIS, and dispatches !SCNST
         assert.match(tx, /\$EVTSCN,1;/);
         assert.match(tx, /\$EVTOUT,1;/);
         assert.match(tx, /\$EVTDIS,1;/);
+        assert.match(tx, /\$EVTCIN,1;/);
         assert.equal(ENABLE_SCENE_EVENTS, '$EVTSCN,1;');
         assert.equal(ENABLE_OUTPUT_EVENTS, '$EVTOUT,1;');
         assert.equal(ENABLE_DISPLAY_EVENTS, '$EVTDIS,1;');
+        assert.equal(ENABLE_CONTACT_EVENTS, '$EVTCIN,1;');
 
         gateway.emit('!SCNSTATE,00008,1,255,00001000;\r\n');
         await waitFor(events, (message) => message.includes('SCNSTATE'), 'scene event');

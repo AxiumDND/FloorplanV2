@@ -10,6 +10,7 @@ const {
     normalizeLight,
     normalizeScene,
     normalizePlate,
+    normalizeSensor,
     shouldShowHostPicker,
 } = require('../src/Scripts/settingsStore');
 const { createElectronSecrets } = require('../src/Scripts/electronSecrets');
@@ -92,6 +93,8 @@ test('a first launch writes a default settings.json', withDir((dir) => {
     assert.ok(view.plates.some((plate) => plate.floor === 2));
     assert.ok(view.plates.some((plate) => plate.layout === '5' && plate.address === '010'));
     assert.ok(view.plates.some((plate) => plate.layout === '10' && plate.floor === 2));
+    assert.ok(Array.isArray(view.sensors));
+    assert.equal(view.sensors.length, 0);
     assert.equal(view.connection.host, '10.2.5.103');
     assert.equal(view.connection.username, 'test');
     assert.deepStrictEqual(allFiles(dir), ['settings.json']);
@@ -533,13 +536,30 @@ test('lights scenes and plates normalize host bindings; legacy missing host inhe
     });
     assert.equal(plate.host, '10.2.5.105');
 
+    const sensor = normalizeSensor({
+        id: 4,
+        floor: 1,
+        x: 3,
+        y: 4,
+        name: 'Landing PIR',
+        address: '015',
+        deviceId: '24',
+        channel: '1',
+        host: '10.2.5.106',
+    });
+    assert.equal(sensor.host, '10.2.5.106');
+    assert.equal(sensor.channel, '1');
+    assert.equal(sensor.address, '015');
+
     store.saveLight(light);
     store.saveScene(scene);
     store.savePlate(plate);
+    store.saveSensor(sensor);
     const view = store.view();
     assert.equal(view.lights.find((item) => item.id === 99).host, '10.9.9.9');
     assert.equal(view.scenes.find((item) => item.id === 7).host, '10.2.5.104');
     assert.equal(view.plates.find((item) => item.id === 3).host, '10.2.5.105');
+    assert.equal(view.sensors.find((item) => item.id === 4).host, '10.2.5.106');
 
     assert.equal(shouldShowHostPicker(['10.0.0.1']), false);
     assert.equal(shouldShowHostPicker(['10.0.0.1', '10.0.0.2']), true);

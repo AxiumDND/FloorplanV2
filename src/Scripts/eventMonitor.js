@@ -17,6 +17,7 @@ const {
 const ENABLE_SCENE_EVENTS = '$EVTSCN,1;';
 const ENABLE_OUTPUT_EVENTS = '$EVTOUT,1;';
 const ENABLE_DISPLAY_EVENTS = '$EVTDIS,1;';
+const ENABLE_CONTACT_EVENTS = '$EVTCIN,1;';
 const READY_FALLBACK_MS = 1500;
 const CONNECT_TIMEOUT_MS = 5000;
 const DEFAULT_KEEPALIVE_MS = 7 * 60 * 1000;
@@ -162,7 +163,7 @@ function createEventMonitor({
     }
 
     function enableFilters() {
-        write(`${ENABLE_SCENE_EVENTS}${ENABLE_OUTPUT_EVENTS}${ENABLE_DISPLAY_EVENTS}`);
+        write(`${ENABLE_SCENE_EVENTS}${ENABLE_OUTPUT_EVENTS}${ENABLE_DISPLAY_EVENTS}${ENABLE_CONTACT_EVENTS}`);
     }
 
     function markListening(user) {
@@ -353,6 +354,7 @@ function createEventMonitor({
             ENABLE_SCENE_EVENTS,
             ENABLE_OUTPUT_EVENTS,
             ENABLE_DISPLAY_EVENTS,
+            ENABLE_CONTACT_EVENTS,
         },
     };
 }
@@ -362,4 +364,5 @@ module.exports = {
     ENABLE_SCENE_EVENTS,
     ENABLE_OUTPUT_EVENTS,
     ENABLE_DISPLAY_EVENTS,
+    ENABLE_CONTACT_EVENTS,
 };

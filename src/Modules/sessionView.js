@@ -8,6 +8,7 @@ import { initializeSceneButtons, refreshSceneCatalogForProject } from './sceneMa
 import { initializePageButtons } from './pageManagement.js';
 import { initializeAreaScenesButtons } from './scenesManagement.js';
 import { initializePlates } from './plateManagement.js';
+import { initializeSensors } from './sensorManagement.js';
 import { populateSettingsForm } from './settingsManagement.js';
 import { syncConnectionIndicatorsFromHosts } from './connectionStatus.js';
 
@@ -18,11 +19,12 @@ export function applySessionView(settingsData) {
     initializePageButtons(settingsData);
     initializeAreaScenesButtons(settingsData);
     initializePlates(settingsData);
+    initializeSensors(settingsData);
     populateSettingsForm(settingsData);
     syncConnectionIndicatorsFromHosts();
 
     const locked = document.body.dataset.lightsLocked !== 'false';
-    document.querySelectorAll('.light, .scene-button, .page-button, .scenes-button, .wall-plate').forEach((element) => {
+    document.querySelectorAll('.light, .scene-button, .page-button, .scenes-button, .wall-plate, .plan-sensor').forEach((element) => {
         element.classList.toggle('locked', locked);
     });
 

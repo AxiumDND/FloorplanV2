@@ -222,6 +222,35 @@ function normalizePlate(plate) {
     };
 }
 
+function normalizeSensor(sensor) {
+    const base = checkRecord('Sensor', sensor);
+    const addressRaw = cleanText(sensor.address ?? sensor.module, '0');
+    if (!/^\d+$/.test(addressRaw)) {
+        throw new Error('Sensor address must be a whole number');
+    }
+    const addressNum = Number(addressRaw);
+    if (addressNum !== 0 && (addressNum < 1 || addressNum > 511)) {
+        throw new Error('Sensor address must be from 001 to 511');
+    }
+    const address = addressNum === 0 ? '0' : String(addressNum).padStart(3, '0');
+    const deviceRaw = cleanText(sensor.deviceId, '24');
+    if (!/^\d+$/.test(deviceRaw) || Number(deviceRaw) < 1 || Number(deviceRaw) > 255) {
+        throw new Error('Sensor device ID must be from 1 to 255');
+    }
+    const channelRaw = cleanText(sensor.channel, '1');
+    if (!/^\d+$/.test(channelRaw) || Number(channelRaw) < 1 || Number(channelRaw) > 255) {
+        throw new Error('Sensor channel must be from 1 to 255');
+    }
+    return {
+        ...base,
+        name: cleanText(sensor.name, 'New Sensor'),
+        address,
+        deviceId: String(Number(deviceRaw)),
+        channel: String(Number(channelRaw)),
+        host: npuHostBinding.normalizeObjectHost(sensor.host),
+    };
+}
+
 function upsert(list, record) {
     const index = list.findIndex((item) => item.id === record.id);
     if (index >= 0) {
@@ -370,6 +399,7 @@ function normalizeState(raw) {
         pages: lenientList(raw && raw.pages, normalizePage),
         areaScenes: lenientList(raw && raw.areaScenes, normalizeAreaScenes),
         plates: lenientList(raw && raw.plates, normalizePlate),
+        sensors: lenientList(raw && raw.sensors, normalizeSensor),
     };
 }
 
@@ -497,6 +527,7 @@ function createSettingsStore({ dir, secrets }) {
             pages: state.pages.map((item) => ({ ...item })),
             areaScenes: state.areaScenes.map((item) => ({ ...item })),
             plates: state.plates.map((item) => ({ ...item })),
+            sensors: state.sensors.map((item) => ({ ...item })),
         };
     }
 
@@ -634,6 +665,7 @@ function createSettingsStore({ dir, secrets }) {
             pages: state.pages.map((item) => ({ ...item })),
             areaScenes: state.areaScenes.map((item) => ({ ...item })),
             plates: state.plates.map((item) => ({ ...item })),
+            sensors: state.sensors.map((item) => ({ ...item })),
         };
     }
 
@@ -652,11 +684,13 @@ function createSettingsStore({ dir, secrets }) {
         savePage: (button) => saveList('pages', normalizePage(button)),
         saveAreaScenes: (button) => saveList('areaScenes', normalizeAreaScenes(button)),
         savePlate: (plate) => saveList('plates', normalizePlate(plate)),
+        saveSensor: (sensor) => saveList('sensors', normalizeSensor(sensor)),
         deleteLight: (id) => deleteList('lights', id),
         deleteScene: (id) => deleteList('scenes', id),
         deletePage: (id) => deleteList('pages', id),
         deleteAreaScenes: (id) => deleteList('areaScenes', id),
         deletePlate: (id) => deleteList('plates', id),
+        deleteSensor: (id) => deleteList('sensors', id),
         settingsPath,
     };
 }
@@ -679,6 +713,7 @@ module.exports = {
     normalizeScene,
     normalizePage,
     normalizePlate,
+    normalizeSensor,
     normalizeObjectHost: npuHostBinding.normalizeObjectHost,
     shouldShowHostPicker: npuHostBinding.shouldShowHostPicker,
     resolveObjectHost: npuHostBinding.resolveObjectHost,

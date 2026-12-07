@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="src/styles/scenes-buttons.css">
   <link rel="stylesheet" href="src/styles/global-floor.css">
   <link rel="stylesheet" href="src/styles/plate-buttons.css">
+  <link rel="stylesheet" href="src/styles/sensor-buttons.css">
   <link rel="stylesheet" href="src/styles/touch-targets.css">
 </head>
 <body>
@@ -88,6 +89,7 @@
           <button class="settings-action-btn" id="add-scene-btn" type="button">Add Scene</button>
           <button class="settings-action-btn" id="add-scenes-btn" type="button">Add Scenes</button>
           <button class="settings-action-btn" id="add-plate-btn" type="button">Add Plate</button>
+          <button class="settings-action-btn" id="add-sensor-btn" type="button">Add Sensor</button>
           <button class="settings-action-btn" id="add-page-btn" type="button">Add Page</button>
         </div>
       </section>
@@ -359,6 +361,38 @@
       <div class="editor-actions">
         <button type="button" id="save-plate-button" class="settings-primary-btn">Save</button>
         <button type="button" id="delete-plate-button" class="settings-danger-btn">Delete</button>
+      </div>
+    </div>
+  </aside>
+
+  <aside id="sensoreditmenu" class="editor-panel" aria-hidden="true">
+    <div class="settings-panel-header">
+      <div>
+        <p class="settings-eyebrow">Sensor</p>
+        <h2>Edit PIR sensor</h2>
+      </div>
+      <button type="button" class="close-editor-btn" data-editor="sensoreditmenu" title="Close" aria-label="Close sensor editor">
+        <img src="assets/close.png" alt="" />
+      </button>
+    </div>
+    <div class="settings-panel-body">
+      <div id="edit-sensor-host-field" hidden>
+        <label class="settings-field" for="edit-sensor-host">NPU host</label>
+        <select id="edit-sensor-host"></select>
+      </div>
+      <label class="settings-field" for="edit-sensor-name">Name</label>
+      <input type="text" id="edit-sensor-name" />
+      <label class="settings-field" for="edit-sensor-address">Address</label>
+      <input type="text" id="edit-sensor-address" inputmode="numeric" maxlength="3" placeholder="001" pattern="[0-9]{3}" title="Three-digit MBus address (001–511)" />
+      <label class="settings-field" for="edit-sensor-device-id">Device ID</label>
+      <select id="edit-sensor-device-id"></select>
+      <label class="settings-field" for="edit-sensor-channel">Channel</label>
+      <input type="text" id="edit-sensor-channel" inputmode="numeric" maxlength="3" placeholder="1" title="PIR input channel number" />
+      <p id="edit-sensor-hint" class="settings-hint">No channel assigned</p>
+      <div id="edit-sensor-error" class="edit-menu-error" role="alert"></div>
+      <div class="editor-actions">
+        <button type="button" id="save-sensor-button" class="settings-primary-btn">Save</button>
+        <button type="button" id="delete-sensor-button" class="settings-danger-btn">Delete</button>
       </div>
     </div>
   </aside>

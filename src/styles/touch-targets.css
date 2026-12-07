@@ -62,7 +62,8 @@ body[data-shell="capacitor"] #header-bar button {
 }
 
 body[data-shell="capacitor"] .light,
-body[data-shell="capacitor"] .wall-plate {
+body[data-shell="capacitor"] .wall-plate,
+body[data-shell="capacitor"] .plan-sensor {
   width: var(--touch-plan-icon);
   height: var(--touch-plan-icon);
 }
@@ -160,7 +161,8 @@ body[data-shell="capacitor"] .settings-test-btn {
   }
 
   .light,
-  .wall-plate {
+  .wall-plate,
+  .plan-sensor {
     width: var(--touch-plan-icon);
     height: var(--touch-plan-icon);
   }
