@@ -1,12 +1,11 @@
-## Mode Floorplan 1.32.11
+## Mode Floorplan 1.32.12
 
-- **Keypad / plate multi-NPU feedback**: TCP 26 event monitors for every `hosts[]` entry so On colour and BTNTEXT update for plates on any NPU (#119 / FLO-134).
-- **Scenes button edit**: NPU host picker then per-host area catalog refresh (#118 / FLO-133).
+- **Scenes popover multi-NPU activate**: host-grouped `?SCN` seed, bound-NPU catalog/recall (empty → primary), and keep cyan active row after pick (#121 / FLO-136).
 
 ### Downloads
 
-- Windows: `Mode-Floorplan-Setup-1.32.11.exe`
-- Linux: `Mode-Floorplan-1.32.11.AppImage`, `Mode-Floorplan-1.32.11.deb`
-- Android (sideload debug, separate prerelease): `Mode-Floorplan-1.32.11-debug.apk`
+- Windows: `Mode-Floorplan-Setup-1.32.12.exe`
+- Linux: `Mode-Floorplan-1.32.12.AppImage`, `Mode-Floorplan-1.32.12.deb`
+- Android (sideload debug, separate prerelease): `Mode-Floorplan-1.32.12-debug.apk`
 
 Auto-updates read the public feed at `AxiumDND/Mode-Floorplan-releases`. See `docs/auto-updates.md`.
