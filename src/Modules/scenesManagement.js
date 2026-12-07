@@ -1,7 +1,11 @@
 import {
+    catalogFiltersForObjectHost,
+    defaultHostForNewPlanObject,
     getCachedNpuConnection,
     loadAreaScenesButtonData,
+    readObjectHostPicker,
     sendOptionsForObjectHost,
+    syncObjectHostPicker,
 } from './settingsManagement.js';
 import {
     getCurrentFloor,
@@ -14,11 +18,14 @@ import { activateCommand, parseSceneMessage } from './sceneButton.js';
 import { hostApi } from './hostApi.js';
 import { activateDemoScene, getDemoActiveScene } from './demoSceneSync.js';
 import {
+    catalogNameKey,
+    ensureNpuSceneCatalog,
     findArea,
     findGlobalArea,
     getCatalogSource,
-    listGlobalAreas,
+    listAreas,
     listGlobalScenesForArea,
+    useDemoSceneCatalog,
 } from './npuCatalog.js';
 import { nextFreePlanPosition } from './planPlacement.js';
 import { requirePlanUnlockedToAdd } from './planUnlock.js';
@@ -74,7 +81,7 @@ export async function addAreaScenesButtonToCurrentFloor() {
         top: placement.top,
         area: '0',
         areaKey: '',
-        host: '',
+        host: defaultHostForNewPlanObject(),
     });
     element.classList.toggle('locked', false);
     stage.appendChild(element);
@@ -87,8 +94,30 @@ export function refreshAreaScenesButtons() {
     document.querySelectorAll('.scenes-button').forEach(refreshScenesDisplay);
 }
 
+/** Re-fetch the open Scenes editor’s host catalog after a project-wide Info refresh. */
+export function resyncOpenAreaScenesEditor({ force = false } = {}) {
+    if (!editingButton) {
+        return Promise.resolve(null);
+    }
+    return refreshScenesEditorCatalog(editingButton, { force });
+}
+
 export function bindAreaScenesEditor() {
     ensureScenesAreaOptions();
+
+    const hostSelect = document.getElementById('edit-scenes-host');
+    if (hostSelect) {
+        hostSelect.addEventListener('change', () => {
+            if (!editingButton) {
+                return;
+            }
+            editingButton.dataset.host = readObjectHostPicker(
+                'edit-scenes-host',
+                editingButton.dataset.host || ''
+            );
+            refreshScenesEditorCatalog(editingButton, { force: true });
+        });
+    }
 
     document.getElementById('edit-scenes-area').addEventListener('change', () => {
         syncScenesAreaHint();
@@ -114,6 +143,10 @@ export function bindAreaScenesEditor() {
 
         editingButton.dataset.area = area;
         editingButton.dataset.areaKey = areaKey || '';
+        editingButton.dataset.host = readObjectHostPicker(
+            'edit-scenes-host',
+            editingButton.dataset.host || ''
+        );
         editingButton.dataset.activeScene = '';
         refreshScenesDisplay(editingButton);
 
@@ -423,7 +456,30 @@ function listScenesForButton(button) {
         return [];
     }
     const hosts = getCachedNpuConnection().hosts || [];
-    return listGlobalScenesForArea(areaRef, hosts);
+    const scenes = listGlobalScenesForArea(areaRef, hosts);
+    const boundHost = String(button.dataset.host || '').trim();
+    // Multi-NPU Global merge builds the catalog; a host-bound plan button
+    // recalls like a scene button — only that NPU’s bindings.
+    if (!boundHost || hosts.length <= 1) {
+        return scenes;
+    }
+    return scenes
+        .map((scene) => {
+            const bindings = (scene.bindings || []).filter((binding) => (
+                String(binding.host || '').trim() === boundHost
+            ));
+            if (!bindings.length) {
+                return null;
+            }
+            const primary = bindings[0];
+            return {
+                ...scene,
+                area: primary.area != null ? primary.area : scene.area,
+                number: primary.number != null ? primary.number : scene.number,
+                bindings,
+            };
+        })
+        .filter(Boolean);
 }
 
 function refreshScenesPopover(button) {
@@ -609,15 +665,87 @@ function resolveAreaLabel(button) {
 
 function openScenesEditor(button) {
     editingButton = button;
-    ensureScenesAreaOptions(true);
-    syncScenesEditorFields(button);
+    document.getElementById('edit-scenes-error').textContent = '';
+    syncObjectHostPicker('edit-scenes-host-field', 'edit-scenes-host', button.dataset.host || '');
     openEditor('sceneseditmenu');
     document.getElementById('edit-scenes-area').focus();
+    refreshScenesEditorCatalog(button);
 }
 
 function closeScenesEditor() {
     closeEditor('sceneseditmenu');
     editingButton = null;
+}
+
+/**
+ * Load Info levels for the Scenes button’s bound NPU and refresh the area picker.
+ * Re-run when the editor NPU host select changes — NPUs do not share catalogs.
+ */
+function refreshScenesEditorCatalog(button, { force = false } = {}) {
+    if (!button) {
+        return Promise.resolve(null);
+    }
+    if (isDemoMode()) {
+        useDemoSceneCatalog();
+        setScenesCatalogLoadingUi(false);
+        syncScenesEditorFields(button);
+        return Promise.resolve({ ok: true, skipped: 'demo' });
+    }
+
+    const err = document.getElementById('edit-scenes-error');
+    if (err) {
+        err.textContent = '';
+    }
+    setScenesCatalogLoadingUi(true);
+    const hostBinding = readObjectHostPicker('edit-scenes-host', button.dataset.host || '');
+    const catalogFilters = catalogFiltersForObjectHost(hostBinding);
+    return ensureNpuSceneCatalog(catalogFilters, {
+        force: force || Boolean(catalogFilters.host),
+    })
+        .then((result) => {
+            if (!editingButton || editingButton !== button) {
+                return result;
+            }
+            invalidateScenesAreaOptions();
+            setScenesCatalogLoadingUi(false);
+            syncScenesEditorFields(button);
+            if (result && result.ok) {
+                return result;
+            }
+            if (getCatalogSource() === 'empty' && err) {
+                err.textContent = (result && result.error)
+                    || 'NPU catalog unavailable — enter an area number manually, or use Connection… later.';
+            }
+            return result;
+        })
+        .catch((error) => {
+            if (!editingButton || editingButton !== button) {
+                return;
+            }
+            setScenesCatalogLoadingUi(false);
+            syncScenesEditorFields(button);
+            if (err) {
+                err.textContent = error.message || String(error);
+            }
+        });
+}
+
+function setScenesCatalogLoadingUi(loading) {
+    const areaSelect = document.getElementById('edit-scenes-area');
+    if (!areaSelect) {
+        return;
+    }
+    if (loading) {
+        areaSelect.disabled = true;
+        areaSelect.innerHTML = '';
+        const loadingOpt = document.createElement('option');
+        loadingOpt.value = '';
+        loadingOpt.textContent = 'Loading areas from NPU…';
+        areaSelect.appendChild(loadingOpt);
+        setScenesManualFieldsVisible(false);
+        return;
+    }
+    areaSelect.disabled = false;
 }
 
 function syncScenesEditorFields(button) {
@@ -648,10 +776,12 @@ function syncScenesEditorFields(button) {
         matched = true;
     }
     if (!matched) {
-        areaSelect.value = catalogEmpty ? '' : '';
+        areaSelect.value = '';
     }
 
-    document.getElementById('edit-scenes-error').textContent = '';
+    if (getCatalogSource() !== 'empty') {
+        document.getElementById('edit-scenes-error').textContent = '';
+    }
     syncScenesAreaHint();
 }
 
@@ -666,18 +796,27 @@ function setScenesManualFieldsVisible(visible) {
     }
 }
 
+function invalidateScenesAreaOptions() {
+    const select = document.getElementById('edit-scenes-area');
+    if (select) {
+        delete select.dataset.ready;
+        delete select.dataset.catalogSource;
+        delete select.dataset.host;
+    }
+}
+
 function ensureScenesAreaOptions(force = false) {
     const select = document.getElementById('edit-scenes-area');
     if (!select) {
         return;
     }
     const source = getCatalogSource();
-    const hosts = (getCachedNpuConnection().hosts || []).join(',');
+    const host = readObjectHostPicker('edit-scenes-host', editingButton?.dataset?.host || '');
     if (
         !force
         && select.dataset.ready === 'true'
         && select.dataset.catalogSource === source
-        && select.dataset.hosts === hosts
+        && select.dataset.host === host
     ) {
         return;
     }
@@ -688,7 +827,7 @@ function ensureScenesAreaOptions(force = false) {
 
     const none = document.createElement('option');
     none.value = '';
-    const areas = listGlobalAreas(getCachedNpuConnection().hosts || []);
+    const areas = listAreas();
     if (source === 'empty') {
         none.textContent = 'No areas from NPU…';
     } else if (source === 'live' && areas.length === 0) {
@@ -702,7 +841,9 @@ function ensureScenesAreaOptions(force = false) {
         const option = document.createElement('option');
         option.value = String(area.number);
         option.textContent = area.name || `Area ${area.number}`;
-        option.dataset.areaKey = area.key || '';
+        // Keep Global merge identity when the area has a stable name.
+        option.dataset.areaKey = catalogNameKey(area.name)
+            || `area:${host || 'local'}:${area.number}`;
         select.appendChild(option);
     });
 
@@ -717,7 +858,7 @@ function ensureScenesAreaOptions(force = false) {
 
     select.dataset.ready = 'true';
     select.dataset.catalogSource = source;
-    select.dataset.hosts = hosts;
+    select.dataset.host = host;
 }
 
 function readScenesEditorBinding() {
@@ -738,6 +879,16 @@ function readScenesEditorBinding() {
     if (!/^\d+$/.test(area) || Number(area) < 1) {
         return { area: '0', areaKey: '', error: 'Area must be a whole number of 1 or more.' };
     }
+    if (!areaKey) {
+        const known = findArea(area);
+        const host = readObjectHostPicker(
+            'edit-scenes-host',
+            editingButton?.dataset?.host || ''
+        );
+        areaKey = known?.name
+            ? catalogNameKey(known.name)
+            : `area:${host || 'local'}:${Number(area)}`;
+    }
     return { area: String(Number(area)), areaKey, error: '' };
 }
 
@@ -754,9 +905,10 @@ function syncScenesAreaHint() {
         return;
     }
     const hosts = getCachedNpuConnection().hosts || [];
+    const host = readObjectHostPicker('edit-scenes-host', editingButton?.dataset?.host || '');
     const ref = areaKey
-        ? findGlobalArea(areaKey, '', hosts)
-        : findGlobalArea(Number(area), '', hosts);
+        ? findGlobalArea(areaKey, host, hosts)
+        : findGlobalArea(Number(area), host, hosts);
     const name = (ref && ref.name) || findArea(area)?.name || `Area ${area}`;
     const multi = ref && Array.isArray(ref.bindings) && ref.bindings.length > 1
         ? ` · ${ref.bindings.length} NPUs`
