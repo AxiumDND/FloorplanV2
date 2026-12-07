@@ -155,6 +155,7 @@ test('ensureAllHostsSceneCatalog merges Area/Scene Info from every host', async 
         listGlobalScenesForArea,
         findGlobalArea,
         findSceneBindingsByNames,
+        lookupAreaSceneNames,
         useEmptySceneCatalog,
         useDemoSceneCatalog,
         getCatalogSource,
@@ -231,6 +232,16 @@ test('ensureAllHostsSceneCatalog merges Area/Scene Info from every host', async 
         );
 
         assert.equal(findGlobalArea('kitchen', '', hosts).name, 'Kitchen');
+        // Host-bound lookup must keep that NPU’s area number (not primary’s).
+        assert.equal(findGlobalArea('kitchen', '10.0.0.2', hosts).number, 4);
+        assert.equal(findGlobalArea(4, '10.0.0.2', hosts).number, 4);
+        assert.equal(findGlobalArea('kitchen', '10.0.0.1', hosts).number, 1);
+        assert.equal(findGlobalArea('lounge', '10.0.0.1', hosts), null);
+        assert.equal(lookupAreaSceneNames(4, 41, '10.0.0.2').areaName, 'Kitchen');
+        assert.equal(lookupAreaSceneNames(1, 11, '10.0.0.1').areaName, 'Kitchen');
+        // Active catalog stays primary — same number on secondary must not leak.
+        assert.equal(listAreas()[0].name, 'Kitchen');
+        assert.equal(lookupAreaSceneNames(4, 0, '10.0.0.2').areaName, 'Kitchen');
         assert.deepEqual(
             findSceneBindingsByNames('Kitchen', 'Day', hosts).map((binding) => binding.host).sort(),
             ['10.0.0.1', '10.0.0.2']

@@ -13,13 +13,15 @@ test('edit menu markup includes Refresh data control and status', () => {
     assert.match(html, /role="status"/);
 });
 
-test('refreshSceneCatalogForProject forwards force into ensureNpuSceneCatalog', async () => {
+test('refreshSceneCatalogForProject loads all NPU catalogs then relabels Scenes', async () => {
     const source = fs.readFileSync(
         path.join(__dirname, '..', 'src', 'Modules', 'sceneManagement.js'),
         'utf8',
     );
     assert.match(source, /export function refreshSceneCatalogForProject\(\{\s*force\s*=\s*false\s*\}\s*=\s*\{\}\)/);
-    assert.match(source, /ensureNpuSceneCatalog\(\{\},\s*\{\s*force\s*\}\)/);
+    // Primary-only ensureNpuSceneCatalog left secondary Scenes labels on the wrong NPU.
+    assert.match(source, /ensureAllHostsSceneCatalog\(hosts,\s*\{\s*force\s*\}\)/);
+    assert.match(source, /refreshAreaScenesButtons\(\)/);
 });
 
 test('refreshLiveNpuCatalogs wires forced scene + circuit catalog refresh', async () => {
