@@ -20,10 +20,13 @@ test('statusQuery builds ?INP for assigned sensors', async () => {
     assert.equal(statusQuery({ address: '0', deviceId: '24', channel: '1' }), null);
 });
 
-test('isOccupiedState maps query and event codes', async () => {
+test('isOccupiedState collapses gateway codes to binary Occupied/Empty', async () => {
     const { isOccupiedState, PIR_EVENT_STATES } = await load();
+    // Query 0/1 and event codes → UI boolean only (no Triggered/Timeout/Set/Clear chrome).
     assert.equal(isOccupiedState(0), false);
     assert.equal(isOccupiedState(1), true);
+    assert.equal(isOccupiedState(PIR_EVENT_STATES.EMPTY), false);
+    assert.equal(isOccupiedState(PIR_EVENT_STATES.TRIGGERED_ON), true);
     assert.equal(isOccupiedState(PIR_EVENT_STATES.TIMEOUT_OFF), false);
     assert.equal(isOccupiedState(PIR_EVENT_STATES.SET_ON), true);
     assert.equal(isOccupiedState(PIR_EVENT_STATES.CLEARED_OFF), false);

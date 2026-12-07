@@ -286,15 +286,22 @@ function createSensorElement(sensor) {
     return element;
 }
 
+/** Binary plan glyph only: filled person = Occupied, hollow outline = Empty. */
 function sensorIconSvg(occupied) {
-    const accent = occupied ? '#e8a13d' : '#8a96a3';
-    const ring = occupied ? '#f0c070' : '#6f7882';
+    if (occupied) {
+        return `
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="7.2" r="3.1" fill="#f4c56a"/>
+                <path d="M6.2 19.2c.4-4.1 2.6-6.2 5.8-6.2s5.4 2.1 5.8 6.2"
+                    fill="none" stroke="#f4c56a" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+        `;
+    }
     return `
         <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.5" fill="none" stroke="${ring}" stroke-width="1.4"/>
-            <circle cx="12" cy="12" r="3.2" fill="${accent}"/>
-            <path d="M7.2 9.2c1.4-1.5 3.4-2.3 5.5-2.1" fill="none" stroke="${accent}" stroke-width="1.3" stroke-linecap="round"/>
-            <path d="M16.8 14.8c-1.4 1.5-3.4 2.3-5.5 2.1" fill="none" stroke="${accent}" stroke-width="1.3" stroke-linecap="round"/>
+            <circle cx="12" cy="7.2" r="3.1" fill="none" stroke="#9aa3ad" stroke-width="1.6"/>
+            <path d="M6.2 19.2c.4-4.1 2.6-6.2 5.8-6.2s5.4 2.1 5.8 6.2"
+                fill="none" stroke="#9aa3ad" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
     `;
 }
@@ -304,12 +311,15 @@ function refreshSensorDisplay(sensor) {
     const occupied = sensor.dataset.occupied === '1';
     sensor.classList.toggle('unassigned', !assigned);
     sensor.classList.toggle('occupied', occupied);
+    sensor.classList.toggle('empty', assigned && !occupied);
+    // UI is binary Occupied / Empty only (gateway Triggered/Timeout/Set/Clear collapse here).
     const stateLabel = !assigned
-        ? 'unassigned'
+        ? 'Unassigned'
         : occupied
-            ? 'occupied'
-            : 'empty';
-    sensor.title = `${sensor.dataset.name || 'Sensor'} — ${describeSensor(sensor.dataset)} (${stateLabel})`;
+            ? 'Occupied'
+            : 'Empty';
+    sensor.title = `${sensor.dataset.name || 'Sensor'} — ${stateLabel}`;
+    sensor.setAttribute('aria-label', `${sensor.dataset.name || 'Sensor'}, ${stateLabel}`);
     const glyph = sensor.querySelector('.plan-sensor-glyph');
     if (glyph) {
         glyph.innerHTML = sensorIconSvg(occupied);

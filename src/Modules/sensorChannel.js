@@ -76,8 +76,9 @@ export function statusQuery(sensor) {
 }
 
 /**
- * Map query or event state code → occupied boolean.
- * Query reports 0/1; events use 0 Empty, 1 Triggered-On, 2 Timeout-Off, 3 Set-On, 5 Cleared-Off.
+ * Collapse gateway PIR codes to a binary Occupied/Empty UI flag.
+ * Query: 0 empty / 1 occupied. Events: 1 Triggered-On + 3 Set-On → Occupied;
+ * 0 Empty, 2 Timeout-Off, 5 Cleared-Off → Empty. UI never shows the finer states.
  */
 export function isOccupiedState(state) {
     const code = Number(state);
