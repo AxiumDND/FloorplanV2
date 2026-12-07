@@ -441,6 +441,12 @@ export async function ensureAllHostsSceneCatalog(hosts = [], { force = false } =
     if (list.length <= 1) {
         // Single-NPU / blank: same primary fetch as editors (`{}`), no host chrome.
         const result = await ensureNpuSceneCatalog({}, { force });
+        // Alias '' → primary IP so host-scoped Scenes labels/popovers (dataset.host
+        // set to the only NPU IP) hit the same cache as unscoped editor fetches.
+        const primary = list[0] || '';
+        if (primary && catalogsByHost.has('') && !catalogsByHost.has(primary)) {
+            catalogsByHost.set(primary, catalogsByHost.get(''));
+        }
         return {
             ...result,
             hosts: list,
@@ -626,9 +632,16 @@ export function listGlobalScenesForArea(areaRef, hostOrHosts = '', hostsMaybe) {
 
     const byKey = new Map();
     (area.bindings || []).forEach((binding) => {
-        const hostKey = String(binding.host || '').trim();
+        // Empty binding host = inherit primary (same as plan-object host '').
+        // Multi-NPU caches are keyed by IP — never catalogsByHost.get('').
+        const hostKey = String(binding.host || '').trim() || hosts[0] || '';
         const areaNumber = Number(binding.number);
-        const entry = catalogsByHost.get(hostKey);
+        // Only alias '' ↔ primary IP (same catalog), never cross-NPU.
+        const entry = catalogsByHost.get(hostKey)
+            || ((hostKey === (hosts[0] || '') || catalogsByHost.size === 1)
+                ? catalogsByHost.get('')
+                : null)
+            || null;
         if (!entry || !Number.isInteger(areaNumber)) {
             return;
         }
@@ -692,12 +705,26 @@ export function findGlobalArea(areaKeyOrNumber, host = '', hosts = []) {
 /** Look up area/scene display names for a numeric id on one host (or active catalog). */
 export function lookupAreaSceneNames(areaNumber, sceneNumber, host = '') {
     const hostKey = String(host || '').trim();
-    const entry = hostKey && catalogsByHost.has(hostKey)
-        ? catalogsByHost.get(hostKey)
-        : {
+    let entry = null;
+    if (hostKey && catalogsByHost.has(hostKey)) {
+        entry = catalogsByHost.get(hostKey);
+    } else if (hostKey && catalogsByHost.has('')) {
+        // Single-NPU path stores under ''; Scenes may pass the primary IP.
+        // Only reuse '' when it is the only (or primary-aliased) cache — never
+        // a secondary NPU miss falling through to primary names.
+        const onlyUnscoped = catalogsByHost.size === 1;
+        const primaryAlias = [...catalogsByHost.keys()].every(
+            (key) => key === '' || key === hostKey
+        );
+        if (onlyUnscoped || primaryAlias) {
+            entry = catalogsByHost.get('');
+        }
+    } else if (!hostKey) {
+        entry = {
             areas: catalogSource === 'live' ? liveAreas : [],
             scenes: catalogSource === 'live' ? liveScenes : [],
         };
+    }
     if (catalogSource === 'demo' && !hostKey) {
         const area = DEMO_AREAS.find((item) => item.number === Number(areaNumber));
         const scene = DEMO_SCENES.find((item) => item.number === Number(sceneNumber));

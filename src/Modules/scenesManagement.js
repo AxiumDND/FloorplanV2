@@ -548,7 +548,10 @@ function resolveAreaRef(button) {
             return byKey;
         }
     }
-    const { areaName } = lookupAreaSceneNames(area, 0, host);
+    // Resolve empty host → primary IP so multi-NPU catalogsByHost lookups work
+    // (caches are keyed by IP, not '').
+    const bindingHost = resolvedObjectHostKey(host) || hosts[0] || host;
+    const { areaName } = lookupAreaSceneNames(area, 0, bindingHost || host);
     // Never fall back to active/primary findArea for a non-primary host binding —
     // identical area numbers are different rooms on other NPUs.
     const name = areaName
@@ -558,7 +561,7 @@ function resolveAreaRef(button) {
         number: area,
         name,
         key: key || String(area),
-        bindings: [{ host, number: area }],
+        bindings: [{ host: bindingHost, number: area }],
     };
 }
 
@@ -886,8 +889,11 @@ function resolveAreaLabel(button) {
         return 'Select area…';
     }
     const host = button.dataset.host || '';
+    const hosts = getCachedNpuConnection().hosts || [];
+    // Prefer explicit host; empty → primary IP so single/multi cache keys align.
+    const lookupHost = resolvedObjectHostKey(host) || hosts[0] || host;
     // Host-scoped Info cache — not the active editor catalog (usually primary).
-    const { areaName } = lookupAreaSceneNames(area, 0, host);
+    const { areaName } = lookupAreaSceneNames(area, 0, lookupHost);
     if (areaName) {
         return areaName;
     }
