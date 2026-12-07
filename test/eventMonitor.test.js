@@ -351,7 +351,12 @@ test('live HTTP project opens TCP event monitors for every hosts[] entry', async
         assert.ok(monitor.byHost['127.0.0.2']);
         // One Raw IP session per configured host (both hit the same test gateway).
         await waitFor(() => tcp.sockets.filter((socket) => !socket.destroyed).length >= 2, null, 'two monitor sockets');
-        assert.ok(tcp.received.join('').match(/\$EVTDIS,1;/));
+        // Listening is set before enableFilters TX lands — wait for the filter batch
+        // (now includes $EVTCIN as well as $EVTDIS) before asserting.
+        await waitFor(() => /\$EVTDIS,1;/.test(tcp.received.join('')), null, 'EVTDIS enable');
+        await waitFor(() => /\$EVTCIN,1;/.test(tcp.received.join('')), null, 'EVTCIN enable');
+        assert.match(tcp.received.join(''), /\$EVTDIS,1;/);
+        assert.match(tcp.received.join(''), /\$EVTCIN,1;/);
     } finally {
         main.setGatewayTestPorts({});
         main.setConnectionStatusHandler(() => {});
