@@ -1,15 +1,28 @@
 /**
  * Android SAF / system document picker for .modefloorplan files.
- * Prefers Capawesome FilePicker (ACTION_OPEN_DOCUMENT); falls back to
+ * Prefers Capawesome FilePicker (ACTION_GET_CONTENT); falls back to
  * a hidden <input type="file"> which also uses the system picker in WebView.
+ *
+ * On native Android the plugin returns a content:// path without a Blob.
+ * Always request readData so bytes come from ContentResolver in the Activity
+ * that holds the temporary URI grant — fetch(convertFileSrc(contentUri)) is
+ * unreliable and previously caused silent Open no-ops.
  */
 
-function isCancelError(error) {
+/** True when Capawesome / system picker rejected because the user dismissed it. */
+export function isCancelError(error) {
     const message = String((error && error.message) || error || '').toLowerCase();
-    return message.includes('cancel') || message.includes('dismiss') || message.includes('user');
+    return (
+        message.includes('canceled')
+        || message.includes('cancelled')
+        || message.includes('pickfiles canceled')
+        || message.includes('user cancelled')
+        || message.includes('user canceled')
+        || message.includes('dismiss')
+    );
 }
 
-function decodeBase64(data) {
+export function decodeBase64(data) {
     const binary = globalThis.atob(String(data || ''));
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i += 1) {
@@ -18,12 +31,26 @@ function decodeBase64(data) {
     return bytes;
 }
 
-async function readPickedFileBytes(file) {
+/**
+ * Read bytes from a Capawesome / HTML picker file result.
+ * Order: blob (web) → base64 data (Android readData) → fetch webPath/path.
+ */
+export async function readPickedFileBytes(file) {
+    if (!file) {
+        throw new Error('Could not read the selected project file');
+    }
+
     if (file.blob) {
         return new Uint8Array(await file.blob.arrayBuffer());
     }
-    if (file.data) {
+
+    if (typeof file.data === 'string' && file.data.length > 0) {
         return decodeBase64(file.data);
+    }
+
+    // Plugin reported a size but returned empty data — do not treat as cancel.
+    if (typeof file.data === 'string' && Number(file.size) > 0) {
+        throw new Error('Could not read the selected project file');
     }
 
     const Capacitor = globalThis.Capacitor;
@@ -46,7 +73,11 @@ async function readPickedFileBytes(file) {
     if (!response.ok) {
         throw new Error('Could not read the selected project file');
     }
-    return new Uint8Array(await response.arrayBuffer());
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length && Number(file.size) > 0) {
+        throw new Error('Could not read the selected project file');
+    }
+    return bytes;
 }
 
 function pickWithHtmlInput() {
@@ -62,8 +93,15 @@ function pickWithHtmlInput() {
         input.style.opacity = '0';
 
         let settled = false;
+        let focusPolls = 0;
+        let focusTimer = null;
+
         const cleanup = () => {
             window.removeEventListener('focus', onFocus);
+            if (focusTimer) {
+                clearTimeout(focusTimer);
+                focusTimer = null;
+            }
             if (input.parentNode) {
                 input.parentNode.removeChild(input);
             }
@@ -85,28 +123,50 @@ function pickWithHtmlInput() {
             reject(error);
         };
 
-        const onFocus = () => {
-            // System picker closed without a change event → treat as cancel.
-            setTimeout(() => {
-                if (!settled && (!input.files || input.files.length === 0)) {
-                    finish(null);
-                }
-            }, 400);
-        };
-
-        input.addEventListener('change', async () => {
+        const tryFinishFromInput = async () => {
+            const file = input.files && input.files[0];
+            if (!file) {
+                return false;
+            }
             try {
-                const file = input.files && input.files[0];
-                if (!file) {
-                    finish(null);
-                    return;
-                }
                 const bytes = new Uint8Array(await file.arrayBuffer());
                 finish({ name: file.name, bytes });
             } catch (error) {
                 fail(error);
             }
+            return true;
+        };
+
+        const onFocus = () => {
+            // Android WebView often fires focus before the change event assigns
+            // files. Poll briefly and process files even if change was delayed.
+            focusPolls = 0;
+            const poll = async () => {
+                if (settled) {
+                    return;
+                }
+                if (await tryFinishFromInput()) {
+                    return;
+                }
+                focusPolls += 1;
+                if (focusPolls >= 12) {
+                    finish(null);
+                    return;
+                }
+                focusTimer = setTimeout(poll, 250);
+            };
+            focusTimer = setTimeout(poll, 300);
+        };
+
+        input.addEventListener('change', () => {
+            tryFinishFromInput().then((handled) => {
+                if (!handled) {
+                    finish(null);
+                }
+            });
         });
+        // Chromium cancel event when the dialog is dismissed with no file.
+        input.addEventListener('cancel', () => finish(null));
 
         document.body.appendChild(input);
         window.addEventListener('focus', onFocus);
@@ -124,8 +184,9 @@ export async function pickModeFloorplanFile() {
 
     if (FilePicker && typeof FilePicker.pickFiles === 'function') {
         try {
-            // No MIME filter: .modefloorplan is custom and often maps to octet-stream.
-            const result = await FilePicker.pickFiles({ limit: 1 });
+            // readData: true — Android has no blob; content:// fetch is flaky.
+            // Project packages are small (settings + a few PNGs).
+            const result = await FilePicker.pickFiles({ limit: 1, readData: true });
             const file = result && result.files && result.files[0];
             if (!file) {
                 return null;
