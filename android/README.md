@@ -30,7 +30,7 @@ Other scripts:
 - Shared renderer (HTML/CSS/modules) via Capacitor WebView
 - Capacitor `window.myAPI` adapter (`src/Scripts/capacitorAdapter.js`)
 - Starts in **demo mode** with bundled floor plans
-- **Open…** uses the system SAF document picker (`.modefloorplan` → JSZip unpack + blob floor images)
+- **Open…** uses Capawesome FilePicker with `readData` (`.modefloorplan` → JSZip unpack + blob floor images)
 - **New** / **Open** project enables **HTTP** NPU gateway + Info catalog (`GET /info`)
 - Live scene/light feedback via **TCP 26** (`ModeTcpSocket` plugin) beside HTTP control
 - Shared ~10″ tablet touch targets (`touch-targets.css`) — same look as PC, larger hits
