@@ -657,19 +657,36 @@ export function listGlobalScenesForArea(areaRef, hostOrHosts = '', hostsMaybe) {
 
 export function findGlobalArea(areaKeyOrNumber, host = '', hosts = []) {
     const list = listGlobalAreas(hosts);
-    if (typeof areaKeyOrNumber === 'string' && areaKeyOrNumber !== '' && !/^\d+$/.test(areaKeyOrNumber)) {
-        return list.find((area) => area.key === areaKeyOrNumber) || null;
-    }
-    const number = Number(areaKeyOrNumber);
     const wantHost = String(host || '').trim();
-    return list.find((area) => {
-        if (wantHost) {
-            return area.bindings.some((binding) => (
-                Number(binding.number) === number && binding.host === wantHost
-            ));
-        }
-        return Number(area.number) === number || area.key === String(areaKeyOrNumber);
-    }) || null;
+    let found = null;
+    if (typeof areaKeyOrNumber === 'string' && areaKeyOrNumber !== '' && !/^\d+$/.test(areaKeyOrNumber)) {
+        found = list.find((area) => area.key === areaKeyOrNumber) || null;
+    } else {
+        const number = Number(areaKeyOrNumber);
+        found = list.find((area) => {
+            if (wantHost) {
+                return area.bindings.some((binding) => (
+                    Number(binding.number) === number && binding.host === wantHost
+                ));
+            }
+            return Number(area.number) === number || area.key === String(areaKeyOrNumber);
+        }) || null;
+    }
+    if (!found || !wantHost) {
+        return found;
+    }
+    // Host-bound callers (floor Scenes buttons) must keep that NPU’s area number —
+    // Global name-merge otherwise surfaces the first/primary binding’s number.
+    const binding = (found.bindings || []).find(
+        (entry) => String(entry.host || '').trim() === wantHost
+    );
+    if (!binding) {
+        return null;
+    }
+    return {
+        ...found,
+        number: Number(binding.number),
+    };
 }
 
 /** Look up area/scene display names for a numeric id on one host (or active catalog). */

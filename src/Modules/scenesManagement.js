@@ -32,6 +32,7 @@ import {
     getCatalogSource,
     listAreas,
     listGlobalScenesForArea,
+    lookupAreaSceneNames,
     useDemoSceneCatalog,
 } from './npuCatalog.js';
 import { nextFreePlanPosition } from './planPlacement.js';
@@ -533,20 +534,32 @@ function resolveAreaRef(button) {
     if (area === null) {
         return null;
     }
+    const host = button.dataset.host || '';
+    // Prefer saved host + area number. Name-key merge is Global’s model; a floor
+    // Scenes button is bound to one NPU area and must not inherit primary’s number.
+    const byNumber = findGlobalArea(area, host, hosts);
+    if (byNumber) {
+        return byNumber;
+    }
     const key = String(button.dataset.areaKey || '').trim();
     if (key) {
-        const byKey = findGlobalArea(key, button.dataset.host || '', hosts);
+        const byKey = findGlobalArea(key, host, hosts);
         if (byKey) {
             return byKey;
         }
     }
-    return findGlobalArea(area, button.dataset.host || '', hosts)
-        || {
-            number: area,
-            name: findArea(area)?.name || `Area ${area}`,
-            key: key || String(area),
-            bindings: [{ host: button.dataset.host || '', number: area }],
-        };
+    const { areaName } = lookupAreaSceneNames(area, 0, host);
+    // Never fall back to active/primary findArea for a non-primary host binding —
+    // identical area numbers are different rooms on other NPUs.
+    const name = areaName
+        || (!host ? (findArea(area)?.name || '') : '')
+        || `Area ${area}`;
+    return {
+        number: area,
+        name,
+        key: key || String(area),
+        bindings: [{ host, number: area }],
+    };
 }
 
 /**
@@ -872,12 +885,21 @@ function resolveAreaLabel(button) {
     if (area === null) {
         return 'Select area…';
     }
+    const host = button.dataset.host || '';
+    // Host-scoped Info cache — not the active editor catalog (usually primary).
+    const { areaName } = lookupAreaSceneNames(area, 0, host);
+    if (areaName) {
+        return areaName;
+    }
     const ref = resolveAreaRef(button);
-    if (ref && ref.name) {
+    if (ref && ref.name && ref.name !== `Area ${area}`) {
         return ref.name;
     }
-    const known = findArea(area);
-    return describeArea(button.dataset, known ? known.name : '');
+    if (!host) {
+        const known = findArea(area);
+        return describeArea(button.dataset, known ? known.name : '');
+    }
+    return describeArea(button.dataset, '');
 }
 
 function openScenesEditor(button) {
@@ -1097,13 +1119,14 @@ function readScenesEditorBinding() {
         return { area: '0', areaKey: '', error: 'Area must be a whole number of 1 or more.' };
     }
     if (!areaKey) {
-        const known = findArea(area);
         const host = readObjectHostPicker(
             'edit-scenes-host',
             editingButton?.dataset?.host || ''
         );
-        areaKey = known?.name
-            ? catalogNameKey(known.name)
+        const { areaName } = lookupAreaSceneNames(Number(area), 0, host);
+        const knownName = areaName || (!host ? findArea(area)?.name : '') || '';
+        areaKey = knownName
+            ? catalogNameKey(knownName)
             : `area:${host || 'local'}:${Number(area)}`;
     }
     return { area: String(Number(area)), areaKey, error: '' };
@@ -1126,11 +1149,13 @@ function syncScenesAreaHint() {
     const ref = areaKey
         ? findGlobalArea(areaKey, host, hosts)
         : findGlobalArea(Number(area), host, hosts);
-    const name = (ref && ref.name) || findArea(area)?.name || `Area ${area}`;
-    const multi = ref && Array.isArray(ref.bindings) && ref.bindings.length > 1
-        ? ` · ${ref.bindings.length} NPUs`
-        : '';
-    hint.textContent = `Area ${String(Number(area)).padStart(5, '0')} (${name})${multi}`;
+    const { areaName } = lookupAreaSceneNames(Number(area), 0, host);
+    const name = areaName
+        || (ref && ref.name)
+        || (!host ? findArea(area)?.name : '')
+        || `Area ${area}`;
+    // Floor Scenes buttons are single-NPU; do not advertise Global multi-merge here.
+    hint.textContent = `Area ${String(Number(area)).padStart(5, '0')} (${name})`;
 }
 
 function areaScenesRecord(button) {

@@ -99,3 +99,21 @@ test('catalog refresh re-seeds area Scenes ?SCN after Info levels load', () => {
     const scene = read('src/Modules/sceneManagement.js');
     assert.match(scene, /resyncAreaScenesButtons/);
 });
+
+test('Scenes labels resolve via host-scoped catalog, not primary findArea', () => {
+    const source = read('src/Modules/scenesManagement.js');
+    assert.match(source, /lookupAreaSceneNames/);
+    assert.match(source, /function resolveAreaLabel/);
+    assert.match(source, /function resolveAreaRef/);
+    // Prefer saved host+number before Global name-key merge.
+    const refIdx = source.indexOf('function resolveAreaRef');
+    const labelIdx = source.indexOf('function resolveAreaLabel');
+    assert.notEqual(refIdx, -1);
+    assert.notEqual(labelIdx, -1);
+    const refBody = source.slice(refIdx, labelIdx === -1 ? undefined : labelIdx);
+    const byNumberPos = refBody.indexOf('findGlobalArea(area, host');
+    const byKeyPos = refBody.indexOf('findGlobalArea(key, host');
+    assert.notEqual(byNumberPos, -1);
+    assert.notEqual(byKeyPos, -1);
+    assert.ok(byNumberPos < byKeyPos, 'host+area number must win over areaKey merge');
+});

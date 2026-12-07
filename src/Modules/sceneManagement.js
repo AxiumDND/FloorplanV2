@@ -353,7 +353,11 @@ export function refreshSceneCatalogForProject({ force = false } = {}) {
         }
         return Promise.resolve({ ok: true, source: 'demo' });
     }
-    return ensureNpuSceneCatalog({}, { force })
+    // Multi-NPU: cache every host before relabeling Scenes buttons. Primary-only
+    // ensureNpuSceneCatalog left secondary-bound buttons resolving via findArea
+    // against the primary catalog (same area # → wrong name / identity).
+    const hosts = getCachedNpuConnection().hosts || [];
+    return ensureAllHostsSceneCatalog(hosts, { force })
         .then((result) => {
             invalidateAreaOptions();
             if (editingButton) {
