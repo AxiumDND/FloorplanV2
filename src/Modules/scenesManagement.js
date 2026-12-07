@@ -5,20 +5,23 @@ import {
     loadAreaScenesButtonData,
     objectHostMatchesEvent,
     readObjectHostPicker,
+    resolvedObjectHostKey,
     sendOptionsForObjectHost,
     syncObjectHostPicker,
 } from './settingsManagement.js';
+import './npuHostBinding.js';
 import './gatewayMessage.js';
 import {
     getCurrentFloor,
     getFloorStage,
     isGlobalFloorActive,
+    onFloorShown,
 } from './floorManagement.js';
 
 const { gatewayMessageText, gatewayMessageHost } = globalThis.ModeFloorplanGatewayMessage;
 import { openEditor, closeEditor } from './panelControls.js';
 import { areaNumber, describeArea } from './scenesButton.js';
-import { activateCommand, parseSceneMessage } from './sceneButton.js';
+import { activateCommand, parseSceneMessage, stateQuery } from './sceneButton.js';
 import { hostApi } from './hostApi.js';
 import { activateDemoScene, getDemoActiveScene } from './demoSceneSync.js';
 import {
@@ -42,6 +45,8 @@ const LIST_ICON_SVG = `
 
 let editingButton = null;
 let scenesMenuDismissBound = false;
+/** Ignore the scenes-button toggle click that can follow a popover pick after DOM rebuild. */
+let suppressScenesToggleUntil = 0;
 
 function isDemoMode() {
     return document.body?.dataset?.demoMode === 'true';
@@ -197,6 +202,10 @@ export function bindAreaScenesFeedback() {
             if (Number(button.dataset.area) !== area) {
                 return;
             }
+            // Demo has no multi-NPU hosts; still keep host-tagged peers aligned when set.
+            if (!hostsMatchForButton(button, detail.host || '')) {
+                return;
+            }
             button.dataset.activeScene = String(scene);
             // Defer rebuild so we are not replacing the item mid-pointerup/click.
             if (button.classList.contains('menu-open')) {
@@ -207,6 +216,62 @@ export function bindAreaScenesFeedback() {
                 }, 0);
             }
         });
+    });
+
+    // Mirror scene buttons: seed ?SCN on connect / live-events and when a floor is shown.
+    onFloorShown((floor) => {
+        resyncAreaScenesButtons(floor);
+    });
+
+    let wasConnected = false;
+    let wasListening = false;
+    hostApi.onConnectionStatus((status) => {
+        if (isDemoMode()) {
+            wasConnected = false;
+            wasListening = false;
+            return;
+        }
+        const connected = status.state === 'connected';
+        if (connected && !wasConnected) {
+            resyncAreaScenesButtons();
+        }
+        const listening = status.liveEvents === 'listening';
+        if (listening && !wasListening) {
+            resyncAreaScenesButtons();
+        }
+        wasConnected = connected;
+        wasListening = listening;
+    });
+}
+
+/**
+ * Seed active-scene state from the gateway (`?SCN,<n>;`) for Scenes popovers.
+ * Groups by bound host so multi-NPU projects query each NPU separately — same
+ * pattern as floor scene buttons.
+ * @param {number|null} [floor] numbered floor only; omit/null = all Scenes buttons
+ */
+export function resyncAreaScenesButtons(floor = null) {
+    if (isDemoMode()) {
+        return;
+    }
+    const floorNum = floor == null ? null : Number(floor);
+    const scoped = Number.isInteger(floorNum) && floorNum >= 1;
+    const selector = scoped ? `#floor-pane-${floorNum} .scenes-button` : '.scenes-button';
+    const byHost = new Map();
+    document.querySelectorAll(selector).forEach((button) => {
+        collectActiveSceneQueries(button).forEach(({ host, command }) => {
+            const key = host || '';
+            if (!byHost.has(key)) {
+                byHost.set(key, []);
+            }
+            byHost.get(key).push(command);
+        });
+    });
+    byHost.forEach((queries, host) => {
+        if (!queries.length) {
+            return;
+        }
+        hostApi.sendCommand(queries.join(''), host ? { host } : {});
     });
 }
 
@@ -368,6 +433,13 @@ function attachScenesInteractions(button) {
         if (areaNumber(button.dataset) === null) {
             return;
         }
+        // Popover pick rebuilds the list; the trailing click can land on the
+        // button chrome and would toggle the menu closed — swallow it.
+        if (Date.now() < suppressScenesToggleUntil) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         if (button.classList.contains('menu-open')) {
@@ -393,11 +465,26 @@ function attachScenesInteractions(button) {
 
 function openScenesMenu(button) {
     closeOtherScenesMenus(button);
-    seedActiveScene(button);
-    refreshScenesPopover(button);
     button.classList.add('menu-open');
     button.dataset.restoreTitle = button.title || '';
     button.removeAttribute('title');
+    seedActiveScene(button);
+    refreshScenesPopover(button);
+    // Ensure the bound NPU’s Info catalog is cached, then re-list + ?SCN seed.
+    ensureScenesCatalogForButton(button)
+        .then(() => {
+            if (!button.classList.contains('menu-open')) {
+                return;
+            }
+            seedActiveScene(button);
+            refreshScenesPopover(button);
+            queryActiveScenesForButton(button);
+        })
+        .catch(() => {
+            if (button.classList.contains('menu-open')) {
+                queryActiveScenesForButton(button);
+            }
+        });
 }
 
 function closeScenesMenu(button) {
@@ -462,23 +549,33 @@ function resolveAreaRef(button) {
         };
 }
 
-function listScenesForButton(button) {
-    const areaRef = resolveAreaRef(button);
-    if (!areaRef) {
-        return [];
+/**
+ * Scope Global-merged scenes to the button’s bound NPU (empty → primary).
+ * Single-NPU projects keep the unscoped list.
+ * Exported for unit tests.
+ */
+export function scopeScenesToBoundHost(scenes, boundHost, hosts = []) {
+    const hostList = Array.isArray(hosts) ? hosts.filter(Boolean) : [];
+    if (hostList.length <= 1) {
+        return Array.isArray(scenes) ? scenes : [];
     }
-    const hosts = getCachedNpuConnection().hosts || [];
-    const scenes = listGlobalScenesForArea(areaRef, hosts);
-    const boundHost = String(button.dataset.host || '').trim();
-    // Multi-NPU Global merge builds the catalog; a host-bound plan button
-    // recalls like a scene button — only that NPU’s bindings.
-    if (!boundHost || hosts.length <= 1) {
-        return scenes;
+    // Multi-NPU: always resolve empty/missing to primary so we never recall
+    // every NPU from a host-bound floor button by accident.
+    const connection = {
+        host: hostList[0] || '',
+        hosts: hostList,
+    };
+    const bindingApi = globalThis.ModeFloorplanNpuHostBinding;
+    const want = bindingApi
+        ? bindingApi.resolveObjectHost(boundHost || '', connection)
+        : String(boundHost || hostList[0] || '').trim();
+    if (!want) {
+        return Array.isArray(scenes) ? scenes : [];
     }
-    return scenes
+    return (Array.isArray(scenes) ? scenes : [])
         .map((scene) => {
             const bindings = (scene.bindings || []).filter((binding) => (
-                String(binding.host || '').trim() === boundHost
+                String(binding.host || '').trim() === want
             ));
             if (!bindings.length) {
                 return null;
@@ -492,6 +589,99 @@ function listScenesForButton(button) {
             };
         })
         .filter(Boolean);
+}
+
+function listScenesForButton(button) {
+    const areaRef = resolveAreaRef(button);
+    if (!areaRef) {
+        return [];
+    }
+    const hosts = getCachedNpuConnection().hosts || [];
+    const scenes = listGlobalScenesForArea(areaRef, hosts);
+    // Multi-NPU Global merge builds the catalog; a host-bound plan button
+    // recalls like a scene button — only that NPU’s bindings (empty → primary).
+    return scopeScenesToBoundHost(scenes, button.dataset.host || '', hosts);
+}
+
+function ensureScenesCatalogForButton(button) {
+    if (!button || isDemoMode()) {
+        return Promise.resolve({ ok: true, skipped: 'demo' });
+    }
+    const filters = catalogFiltersForObjectHost(button.dataset.host || '');
+    // Reuse per-host Info cache; do not force-refresh on every popover open.
+    return ensureNpuSceneCatalog(filters, { force: false }).catch((error) => ({
+        ok: false,
+        error: error && error.message ? error.message : String(error),
+    }));
+}
+
+/** Build host-grouped ?SCN queries for one Scenes button’s area catalog. */
+function collectActiveSceneQueries(button) {
+    const out = [];
+    const seen = new Set();
+    listScenesForButton(button).forEach((scene) => {
+        const bindings = Array.isArray(scene.bindings) && scene.bindings.length
+            ? scene.bindings
+            : [{
+                host: button.dataset.host || '',
+                number: scene.number,
+            }];
+        bindings.forEach((binding) => {
+            const number = binding.number != null ? binding.number : binding.scene;
+            const command = stateQuery({ scene: String(number) });
+            if (!command) {
+                return;
+            }
+            const options = sendOptionsForObjectHost(binding.host || button.dataset.host || '');
+            const host = options.host || '';
+            const key = `${host}|${command}`;
+            if (seen.has(key)) {
+                return;
+            }
+            seen.add(key);
+            out.push({ host, command });
+        });
+    });
+    return out;
+}
+
+function queryActiveScenesForButton(button) {
+    if (!button || isDemoMode()) {
+        return;
+    }
+    const byHost = new Map();
+    collectActiveSceneQueries(button).forEach(({ host, command }) => {
+        const key = host || '';
+        if (!byHost.has(key)) {
+            byHost.set(key, []);
+        }
+        byHost.get(key).push(command);
+    });
+    byHost.forEach((queries, host) => {
+        if (!queries.length) {
+            return;
+        }
+        try {
+            hostApi.sendCommand(queries.join(''), host ? { host } : {});
+        } catch (error) {
+            console.error('Scenes button: active-scene query failed', error);
+        }
+    });
+}
+
+function hostsMatchForButton(button, eventHost = '') {
+    // No explicit event host (demo / legacy primary string bus) → accept.
+    if (!String(eventHost || '').trim()) {
+        return true;
+    }
+    return objectHostMatchesEvent(button.dataset.host || '', eventHost);
+}
+
+function sameBoundHost(button, peer) {
+    const a = resolvedObjectHostKey(button.dataset.host || '');
+    const b = resolvedObjectHostKey((peer && peer.dataset && peer.dataset.host) || '');
+    // Single-NPU: resolved keys are both '' — treat as same host.
+    return a === b;
 }
 
 function refreshScenesPopover(button) {
@@ -533,6 +723,7 @@ function refreshScenesPopover(button) {
                 return;
             }
             handled = true;
+            suppressScenesToggleUntil = Date.now() + 450;
             recallScenesPick(button, scene);
             // Keep the popover open so the active cyan highlight is visible
             // (matches the approved mockup). Outside pointerdown still dismisses.
@@ -560,7 +751,7 @@ function recallScenesPick(button, scene) {
             name: scene.name,
             source: 'area-scenes',
         });
-        markPeerSceneButtons(area, sceneNum);
+        markPeerSceneButtons(button, area, sceneNum);
         return;
     }
 
@@ -573,7 +764,7 @@ function recallScenesPick(button, scene) {
         }];
 
     // Optimistic active highlight on matching floor scene buttons until !SCN arrives.
-    markPeerSceneButtons(area, sceneNum);
+    markPeerSceneButtons(button, area, sceneNum);
 
     bindings.forEach((binding) => {
         const number = binding.number != null ? binding.number : binding.scene;
@@ -586,7 +777,11 @@ function recallScenesPick(button, scene) {
             return;
         }
         try {
-            hostApi.sendCommand(command, sendOptionsForObjectHost(binding.host || ''));
+            // Prefer binding host; fall back to the button’s bound NPU.
+            hostApi.sendCommand(
+                command,
+                sendOptionsForObjectHost(binding.host || button.dataset.host || '')
+            );
         } catch (error) {
             console.error('Scenes button: sendCommand failed', error);
         }
@@ -594,7 +789,7 @@ function recallScenesPick(button, scene) {
 }
 
 /** Mark floor scene pills in this area so active state is obvious without reopening. */
-function markPeerSceneButtons(area, sceneNumber) {
+function markPeerSceneButtons(sourceButton, area, sceneNumber) {
     const areaKey = String(area ?? '');
     const sceneKey = String(sceneNumber ?? '');
     if (!areaKey || !sceneKey) {
@@ -602,6 +797,9 @@ function markPeerSceneButtons(area, sceneNumber) {
     }
     document.querySelectorAll('.scene-button').forEach((peer) => {
         if (String(peer.dataset.area || '0') !== areaKey) {
+            return;
+        }
+        if (sourceButton && !sameBoundHost(sourceButton, peer)) {
             return;
         }
         const on = String(peer.dataset.scene || '') === sceneKey
@@ -618,7 +816,13 @@ function markPeerSceneButtons(area, sceneNumber) {
         if (String(peer.dataset.area || '0') !== areaKey) {
             return;
         }
+        if (sourceButton && !sameBoundHost(sourceButton, peer)) {
+            return;
+        }
         peer.dataset.activeScene = sceneKey;
+        if (peer.classList.contains('menu-open') && peer !== sourceButton) {
+            refreshScenesPopover(peer);
+        }
     });
 }
 
@@ -634,9 +838,10 @@ function seedActiveScene(button) {
         }
         return;
     }
-    // Prefer an already-active floor scene button in the same area.
+    // Prefer an already-active floor scene button in the same area + host.
     const peer = [...document.querySelectorAll('.scene-button.active')].find((node) => (
         Number(node.dataset.area) === area
+        && sameBoundHost(button, node)
     ));
     if (peer && peer.dataset.scene) {
         button.dataset.activeScene = String(Number(peer.dataset.scene));

@@ -91,7 +91,11 @@ import {
     reflowSharedSceneAreaGroups,
     syncSceneAreaBoxes,
 } from './sceneAreaBoxes.js';
-import { refreshAreaScenesButtons, resyncOpenAreaScenesEditor } from './scenesManagement.js';
+import {
+    refreshAreaScenesButtons,
+    resyncAreaScenesButtons,
+    resyncOpenAreaScenesEditor,
+} from './scenesManagement.js';
 
 let editingButton = null;
 let levelsPopup = null;
@@ -360,6 +364,8 @@ export function refreshSceneCatalogForProject({ force = false } = {}) {
             syncSceneAreaBoxes();
             refreshAreaScenesButtons();
             resyncOpenAreaScenesEditor({ force: true });
+            // Catalog scene ids are required before ?SCN seeding for area popovers.
+            resyncAreaScenesButtons();
             if (isGlobalFloorActive()) {
                 refreshGlobalFloor();
             }
