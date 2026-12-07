@@ -87,6 +87,20 @@ export function loadPlateData(settings) {
     }));
 }
 
+export function loadSensorData(settings) {
+    return ((settings && settings.sensors) || []).map((sensor) => ({
+        id: sensor.id,
+        floor: sensor.floor,
+        left: position(sensor.x),
+        top: position(sensor.y),
+        name: sensor.name,
+        address: sensor.address,
+        deviceId: sensor.deviceId || '24',
+        channel: sensor.channel || '1',
+        host: hostBinding.normalizeObjectHost(sensor.host),
+    }));
+}
+
 export function getCachedNpuConnection() {
     return {
         host: cachedNpuConnection.host,

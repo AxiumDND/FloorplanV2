@@ -3,6 +3,7 @@ import { addSceneButtonToCurrentFloor } from './sceneManagement.js';
 import { addPageButtonToCurrentFloor, refreshPageButtons } from './pageManagement.js';
 import { addAreaScenesButtonToCurrentFloor } from './scenesManagement.js';
 import { addPlateToCurrentFloor, closePlatePopup } from './plateManagement.js';
+import { addSensorToCurrentFloor } from './sensorManagement.js';
 import { showConnectionStatus, syncConnectionIndicatorsFromHosts } from './connectionStatus.js';
 import { populateSettingsForm, readHostRows, addHostRow } from './settingsManagement.js';
 import { applySessionView, refreshLiveNpuCatalogs } from './sessionView.js';
@@ -42,6 +43,10 @@ export function addEventListeners() {
 
     document.getElementById('add-plate-btn').addEventListener('click', () => {
         addPlateToCurrentFloor();
+    });
+
+    document.getElementById('add-sensor-btn').addEventListener('click', () => {
+        addSensorToCurrentFloor();
     });
 
     document.getElementById('add-page-btn').addEventListener('click', () => {
@@ -421,6 +426,9 @@ function setLightsLocked(locked) {
     });
     document.querySelectorAll('.wall-plate').forEach((plate) => {
         plate.classList.toggle('locked', locked);
+    });
+    document.querySelectorAll('.plan-sensor').forEach((sensor) => {
+        sensor.classList.toggle('locked', locked);
     });
     document.querySelectorAll('.light').forEach((light) => {
         light.classList.toggle('locked', locked);

@@ -184,6 +184,8 @@ export function installCapacitorHost() {
             pages: Array.isArray(raw.pages) ? raw.pages.map((item) => ({ ...item })) : [],
             areaScenes: Array.isArray(raw.areaScenes) ? raw.areaScenes.map((item) => ({ ...item })) : [],
             plates: Array.isArray(raw.plates) ? raw.plates.map((item) => ({ ...item })) : [],
+            // Older .modefloorplan packs omit sensors — always materialize the list.
+            sensors: Array.isArray(raw.sensors) ? raw.sensors.map((item) => ({ ...item })) : [],
         };
     }
 
@@ -358,6 +360,7 @@ export function installCapacitorHost() {
             pages: state.pages.map((item) => ({ ...item })),
             areaScenes: state.areaScenes.map((item) => ({ ...item })),
             plates: state.plates.map((item) => ({ ...item })),
+            sensors: state.sensors.map((item) => ({ ...item })),
             project: projectMeta(),
         };
     }
@@ -690,6 +693,14 @@ export function installCapacitorHost() {
         },
         deletePlate: async (id) => {
             removeById('plates', id);
+            return ok(undefined);
+        },
+        saveSensor: async (sensor) => {
+            upsert('sensors', sensor);
+            return ok(undefined);
+        },
+        deleteSensor: async (id) => {
+            removeById('sensors', id);
             return ok(undefined);
         },
 

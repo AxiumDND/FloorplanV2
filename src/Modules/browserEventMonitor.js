@@ -7,6 +7,7 @@ const TCP_PORT = 26;
 const ENABLE_SCENE_EVENTS = '$EVTSCN,1;';
 const ENABLE_OUTPUT_EVENTS = '$EVTOUT,1;';
 const ENABLE_DISPLAY_EVENTS = '$EVTDIS,1;';
+const ENABLE_CONTACT_EVENTS = '$EVTCIN,1;';
 const READY_FALLBACK_MS = 1500;
 const DEFAULT_KEEPALIVE_MS = 7 * 60 * 1000;
 const DEFAULT_MAX_AGE_MS = 20 * 60 * 1000;
@@ -180,7 +181,7 @@ export function createBrowserEventMonitor({
     }
 
     function enableFilters() {
-        write(`${ENABLE_SCENE_EVENTS}${ENABLE_OUTPUT_EVENTS}${ENABLE_DISPLAY_EVENTS}`).catch(() => {});
+        write(`${ENABLE_SCENE_EVENTS}${ENABLE_OUTPUT_EVENTS}${ENABLE_DISPLAY_EVENTS}${ENABLE_CONTACT_EVENTS}`).catch(() => {});
     }
 
     function markListening(user) {
@@ -391,6 +392,7 @@ export function createBrowserEventMonitor({
             ENABLE_SCENE_EVENTS,
             ENABLE_OUTPUT_EVENTS,
             ENABLE_DISPLAY_EVENTS,
+            ENABLE_CONTACT_EVENTS,
         },
     };
 }
@@ -400,4 +402,5 @@ export {
     ENABLE_SCENE_EVENTS,
     ENABLE_OUTPUT_EVENTS,
     ENABLE_DISPLAY_EVENTS,
+    ENABLE_CONTACT_EVENTS,
 };

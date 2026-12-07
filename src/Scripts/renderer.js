@@ -3,6 +3,7 @@ import { bindSceneEditor, bindSceneFeedback } from '../Modules/sceneManagement.j
 import { bindPageEditor } from '../Modules/pageManagement.js';
 import { bindAreaScenesEditor, bindAreaScenesFeedback } from '../Modules/scenesManagement.js';
 import { bindPlateEditor, bindPlateFeedback } from '../Modules/plateManagement.js';
+import { bindSensorEditor, bindSensorFeedback } from '../Modules/sensorManagement.js';
 import { addEventListeners } from '../Modules/eventListeners.js';
 import { applySessionView } from '../Modules/sessionView.js';
 import { showConnectionStatus } from '../Modules/connectionStatus.js';
@@ -26,6 +27,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         bindAreaScenesFeedback();
         bindPlateEditor();
         bindPlateFeedback();
+        bindSensorEditor();
+        bindSensorFeedback();
 
         hostApi.onConnectionStatus(showConnectionStatus);
         const status = await hostApi.getConnectionStatus();

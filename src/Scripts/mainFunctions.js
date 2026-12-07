@@ -598,6 +598,14 @@ async function deletePlate(id) {
     getStore().deletePlate(id);
 }
 
+async function saveSensor(sensor) {
+    getStore().saveSensor(sensor);
+}
+
+async function deleteSensor(id) {
+    getStore().deleteSensor(id);
+}
+
 function copyFloorImage(floorNumber, sourcePath) {
     const floor = Number(floorNumber);
     if (!Number.isInteger(floor) || floor < 1 || floor > 6) {
@@ -812,6 +820,8 @@ module.exports = {
     deleteAreaScenesButton,
     savePlate,
     deletePlate,
+    saveSensor,
+    deleteSensor,
     copyFloorImage,
     seedDemoFloorImages,
     isFreshDataDir,

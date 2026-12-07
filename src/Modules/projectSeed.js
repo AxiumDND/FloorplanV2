@@ -156,6 +156,7 @@
             pages: clone(overlays.pages),
             areaScenes: clone(overlays.areaScenes || []),
             plates: clone(overlays.plates),
+            sensors: clone(overlays.sensors || []),
         };
     }
 
@@ -174,6 +175,7 @@
             pages: [],
             areaScenes: [],
             plates: [],
+            sensors: [],
         };
     }
 

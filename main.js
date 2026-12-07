@@ -30,6 +30,8 @@ const {
     deleteAreaScenesButton,
     savePlate,
     deletePlate,
+    saveSensor,
+    deleteSensor,
     copyFloorImage,
     loadDemo,
     newProject,
@@ -307,6 +309,8 @@ function registerIpc() {
     handle('deleteAreaScenesButton', (id) => deleteAreaScenesButton(id));
     handle('savePlate', (plate) => savePlate(plate));
     handle('deletePlate', (id) => deletePlate(id));
+    handle('saveSensor', (sensor) => saveSensor(sensor));
+    handle('deleteSensor', (id) => deleteSensor(id));
     handle('copyFloorImage', (floorNumber, sourcePath) => copyFloorImage(floorNumber, sourcePath));
     handle('sendCommand', (command, options) => {
         sendCommand(command, options || {});

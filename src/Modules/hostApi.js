@@ -75,6 +75,8 @@ export const hostApi = {
     deleteAreaScenesButton: (id) => call('deleteAreaScenesButton', id),
     savePlate: (plate) => call('savePlate', plate),
     deletePlate: (id) => call('deletePlate', id),
+    saveSensor: (sensor) => call('saveSensor', sensor),
+    deleteSensor: (id) => call('deleteSensor', id),
 
     // Shell extras (desktop updates / debug; Android exitApp)
     checkForUpdates: () => call('checkForUpdates'),

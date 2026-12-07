@@ -37,5 +37,6 @@ test('browser event monitor exports enable-filter commands', async () => {
     assert.equal(mod.ENABLE_SCENE_EVENTS, '$EVTSCN,1;');
     assert.equal(mod.ENABLE_OUTPUT_EVENTS, '$EVTOUT,1;');
     assert.equal(mod.ENABLE_DISPLAY_EVENTS, '$EVTDIS,1;');
+    assert.equal(mod.ENABLE_CONTACT_EVENTS, '$EVTCIN,1;');
     assert.equal(mod.TCP_PORT, 26);
 });

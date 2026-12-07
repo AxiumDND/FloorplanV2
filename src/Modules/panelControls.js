@@ -1,4 +1,4 @@
-const EDITOR_IDS = ['lighteditmenu', 'sceneeditmenu', 'pageeditmenu', 'sceneseditmenu', 'plateeditmenu'];
+const EDITOR_IDS = ['lighteditmenu', 'sceneeditmenu', 'pageeditmenu', 'sceneseditmenu', 'plateeditmenu', 'sensoreditmenu'];
 
 export function setPanelOpen(panelId, backdropId, open) {
     const panel = document.getElementById(panelId);

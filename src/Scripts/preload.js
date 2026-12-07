@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('myAPI', {
     deleteAreaScenesButton: (id) => ipcRenderer.invoke('deleteAreaScenesButton', id),
     savePlate: (plate) => ipcRenderer.invoke('savePlate', plate),
     deletePlate: (id) => ipcRenderer.invoke('deletePlate', id),
+    saveSensor: (sensor) => ipcRenderer.invoke('saveSensor', sensor),
+    deleteSensor: (id) => ipcRenderer.invoke('deleteSensor', id),
     copyFloorImage: (floorNumber, sourcePath) => ipcRenderer.invoke('copyFloorImage', floorNumber, sourcePath),
     pathForFile: (file) => webUtils.getPathForFile(file),
     sendCommand: (command, options) => ipcRenderer.invoke('sendCommand', command, options || {}),
