@@ -28,6 +28,11 @@ function clone(value) {
     return projectSeed.clone(value);
 }
 
+/** Same 6-slot floor name pad as Electron settingsStore (project names overlay these). */
+function defaultFloorNames() {
+    return projectSeed.defaultFloorNames();
+}
+
 /** Shared demo house (same seed as Electron settingsStore.defaultState). */
 function demoState() {
     const state = projectSeed.createDemoProjectState({ passwordMode: 'capacitor' });
