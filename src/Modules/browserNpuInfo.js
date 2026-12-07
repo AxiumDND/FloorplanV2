@@ -42,6 +42,20 @@ export function buildInfoPath(what, filters = {}) {
     return `/info?${params.toString()}`;
 }
 
+/** Native CapacitorHttp when available — bypasses WebView CORS / mixed-content on Android. */
+function capacitorHttpPlugin() {
+    try {
+        const Cap = globalThis.Capacitor;
+        if (!Cap || typeof Cap.isNativePlatform !== 'function' || !Cap.isNativePlatform()) {
+            return null;
+        }
+        const plugin = Cap.Plugins && Cap.Plugins.CapacitorHttp;
+        return plugin && typeof plugin.request === 'function' ? plugin : null;
+    } catch {
+        return null;
+    }
+}
+
 export async function fetchInfoCsv(settings, {
     what = 'names',
     foraddress,
@@ -69,6 +83,24 @@ export async function fetchInfoCsv(settings, {
     const auth = basicAuthHeader(settings && settings.username, settings && settings.password);
     if (auth) {
         headers.Authorization = auth;
+    }
+
+    const nativeHttp = capacitorHttpPlugin();
+    if (nativeHttp) {
+        // CapacitorHttp runs outside the WebView: no CORS, cleartext LAN OK.
+        const response = await nativeHttp.request({
+            url,
+            method: 'GET',
+            headers,
+            connectTimeout: CONNECT_TIMEOUT_MS,
+            readTimeout: CONNECT_TIMEOUT_MS,
+        });
+        const status = Number(response && response.status) || 0;
+        const text = String((response && response.data) != null ? response.data : '');
+        if (status < 200 || status >= 300) {
+            throw new Error(`Info service GET ${path} answered HTTP ${status}.`);
+        }
+        return text;
     }
 
     const controller = new AbortController();
