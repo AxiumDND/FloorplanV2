@@ -281,7 +281,7 @@ function createSensorElement(sensor) {
     const glyph = document.createElement('span');
     glyph.className = 'plan-sensor-glyph';
     element.appendChild(glyph);
-    element.appendChild(buildSensorEditButton(element));
+    element.appendChild(buildSensorEditChip(element));
     refreshSensorDisplay(element);
     return element;
 }
@@ -326,24 +326,113 @@ function refreshSensorDisplay(sensor) {
     }
 }
 
-function buildSensorEditButton(sensor) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'plan-edit-btn sensor-edit-btn';
-    button.title = 'Edit sensor';
-    button.setAttribute('aria-label', 'Edit sensor');
-    button.innerHTML = '<img src="assets/edit.png" alt="" />';
-    button.addEventListener('mousedown', (event) => {
-        event.stopPropagation();
-    });
-    button.addEventListener('click', (event) => {
+/** Overlapping-squares glyph — same unlock Duplicate control as lights. */
+const DUPLICATE_ICON_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+    + '<rect x="5.25" y="5.25" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+    + '<rect x="2.75" y="2.75" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+    + '</svg>';
+
+/**
+ * Snapshot of plan-sensor settings for Duplicate (same floor; caller supplies id + offset).
+ * Live occupied state is not copied — the copy starts empty until ?INP / events.
+ */
+export function sensorDuplicateSpec(source, { id, left, top } = {}) {
+    const dataset = (source && source.dataset) || {};
+    return {
+        id,
+        floor: Number(dataset.floor),
+        left,
+        top,
+        name: dataset.name || 'New Sensor',
+        address: dataset.address || '0',
+        deviceId: dataset.deviceId || '24',
+        channel: dataset.channel || '1',
+        host: dataset.host || '',
+    };
+}
+
+function stopSensorChipPointer(event) {
+    event.stopPropagation();
+}
+
+function buildSensorEditChip(sensor) {
+    const chip = document.createElement('div');
+    chip.className = 'light-edit-chip sensor-edit-chip';
+    chip.setAttribute('role', 'group');
+    chip.setAttribute('aria-label', 'Sensor edit actions');
+
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'light-edit-chip-btn sensor-edit-btn';
+    edit.title = 'Edit sensor';
+    edit.setAttribute('aria-label', 'Edit sensor');
+    edit.innerHTML = '<img src="assets/edit.png" alt="" />';
+
+    const divider = document.createElement('span');
+    divider.className = 'light-edit-chip-divider';
+    divider.setAttribute('aria-hidden', 'true');
+
+    const duplicate = document.createElement('button');
+    duplicate.type = 'button';
+    duplicate.className = 'light-edit-chip-btn sensor-duplicate-btn';
+    duplicate.title = 'Duplicate';
+    duplicate.setAttribute('aria-label', 'Duplicate');
+    duplicate.innerHTML = DUPLICATE_ICON_SVG;
+
+    edit.addEventListener('mousedown', stopSensorChipPointer);
+    edit.addEventListener('pointerdown', stopSensorChipPointer);
+    duplicate.addEventListener('mousedown', stopSensorChipPointer);
+    duplicate.addEventListener('pointerdown', stopSensorChipPointer);
+
+    edit.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
         if (!sensor.classList.contains('locked')) {
             openSensorEditor(sensor);
         }
     });
-    return button;
+
+    duplicate.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!sensor.classList.contains('locked')) {
+            duplicateSensorOnPlan(sensor);
+        }
+    });
+
+    chip.append(edit, divider, duplicate);
+    return chip;
+}
+
+/**
+ * Copy plan settings onto a new sensor on the same floor, offset so it does not stack.
+ */
+async function duplicateSensorOnPlan(source) {
+    const stage = source.parentElement;
+    if (!stage) {
+        return null;
+    }
+
+    const originLeft = parseFloat(source.style.left);
+    const originTop = parseFloat(source.style.top);
+    const placement = nextFreePlanPosition(stage, {
+        left: Number.isFinite(originLeft) ? originLeft : 42,
+        top: Number.isFinite(originTop) ? originTop : 48,
+    });
+
+    const spec = sensorDuplicateSpec(source, {
+        id: nextSensorId(),
+        left: placement.left,
+        top: placement.top,
+    });
+    const element = createSensorElement(spec);
+    element.classList.toggle('locked', source.classList.contains('locked'));
+
+    stage.appendChild(element);
+    attachSensorInteractions(element);
+    await persistSensor(element);
+    querySensorStatus(element);
+    return element;
 }
 
 function attachSensorInteractions(sensor) {
@@ -351,7 +440,7 @@ function attachSensorInteractions(sensor) {
         if (
             event.button !== 0
             || sensor.classList.contains('locked')
-            || event.target.closest('.plan-edit-btn')
+            || event.target.closest('.plan-edit-btn, .light-edit-chip')
         ) {
             return;
         }
@@ -381,7 +470,7 @@ function attachSensorInteractions(sensor) {
 
     sensor.addEventListener('dblclick', (event) => {
         event.stopPropagation();
-        if (event.target.closest('.plan-edit-btn')) {
+        if (event.target.closest('.plan-edit-btn, .light-edit-chip')) {
             return;
         }
         if (!sensor.classList.contains('locked')) {

@@ -48,7 +48,7 @@
   justify-content: center;
 }
 
-/* Light unlock chip: pencil + Duplicate side by side (scenes/plates keep .plan-edit-btn). */
+/* Unlock chip: pencil + Duplicate (lights + sensors; scenes/plates keep .plan-edit-btn). */
 .light-edit-chip {
   display: none;
   position: absolute;

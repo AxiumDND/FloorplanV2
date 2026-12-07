@@ -58,7 +58,8 @@
   cursor: move;
 }
 
-.plan-sensor:not(.locked) .plan-edit-btn {
+/* Same unlock chip as lights: pencil + Duplicate (classes from Light-buttons.css). */
+.plan-sensor:not(.locked) .light-edit-chip {
   display: flex;
 }
 
