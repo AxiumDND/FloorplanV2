@@ -217,10 +217,51 @@ export function showConnectionStatus(status = {}) {
         });
         if (state === 'connected') {
             scheduleAltHostProbes();
+            applyLiveEventsByHost(status);
         } else {
             stopAltHostProbes();
         }
     }
 
+    renderConnectionIndicators();
+}
+
+/**
+ * Fold per-host TCP 26 monitor status into header dots (multi-NPU).
+ * Listening → connected (live events); reconnecting → connecting;
+ * unavailable → error. Does not override a healthier HTTP probe colour
+ * with a weaker TCP state except unavailable.
+ */
+export function applyLiveEventsByHost(status = {}) {
+    const byHost = status.liveEventsByHost;
+    if (!byHost || typeof byHost !== 'object') {
+        return;
+    }
+    Object.keys(byHost).forEach((host) => {
+        if (!host) {
+            return;
+        }
+        const entry = byHost[host] || {};
+        const live = String(entry.state || 'off');
+        const message = entry.message || '';
+        if (live === 'listening') {
+            setHostUiState(host, 'connected', `${host}: Live events`);
+            return;
+        }
+        if (live === 'unavailable') {
+            setHostUiState(host, 'error', `${host}: ${message || 'Live events unavailable'}`);
+            return;
+        }
+        if (live === 'connecting' || live === 'reconnecting') {
+            const known = hostUiState.get(host);
+            if (!known || known.state !== 'connected') {
+                setHostUiState(
+                    host,
+                    'connecting',
+                    `${host}: Live events ${live}…`
+                );
+            }
+        }
+    });
     renderConnectionIndicators();
 }

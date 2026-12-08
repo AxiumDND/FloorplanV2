@@ -129,6 +129,36 @@ body[data-shell="capacitor"] .settings-test-btn {
   min-height: var(--touch-target);
 }
 
+/* ~10″ tablet: settings slide-in needs more than half-width for Connection rows */
+body[data-shell="capacitor"] #settings-page.settings-panel {
+  width: min(560px, 72vw);
+}
+
+body[data-shell="capacitor"] .settings-button-row {
+  gap: var(--touch-gap);
+}
+
+body[data-shell="capacitor"] .npu-host-row,
+body[data-shell="capacitor"] .npu-host-row .npu-host-input,
+body[data-shell="capacitor"] .npu-host-row .npu-host-active,
+body[data-shell="capacitor"] #connection-modal input,
+body[data-shell="capacitor"] #connection-modal select {
+  min-height: var(--touch-target);
+}
+
+body[data-shell="capacitor"] .LightHoverMenu-panel,
+body[data-shell="capacitor"] .SceneHoverMenu-panel,
+body[data-shell="capacitor"] .ScenesPopover-panel {
+  font-size: 15px;
+}
+
+body[data-shell="capacitor"] .LightHoverMenu-panel button,
+body[data-shell="capacitor"] .SceneHoverMenu-panel button,
+body[data-shell="capacitor"] .ScenesPopover-panel button,
+body[data-shell="capacitor"] .ScenesPopover-panel .scenes-popover-item {
+  min-height: var(--touch-target);
+}
+
 @media (pointer: coarse) and (min-width: 600px) and (max-width: 1400px) {
   #header-bar {
     height: var(--touch-header-height);

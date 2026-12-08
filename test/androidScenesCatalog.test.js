@@ -19,11 +19,13 @@ test('CapacitorHttp is enabled so Android Info bypasses WebView CORS', () => {
 });
 
 test('browser Info prefers CapacitorHttp.request on native platforms', () => {
-    const source = read('src/Modules/browserNpuInfo.js');
-    assert.match(source, /capacitorHttpPlugin/);
-    assert.match(source, /CapacitorHttp/);
-    assert.match(source, /nativeHttp\.request/);
-    assert.match(source, /isNativePlatform/);
+    const info = read('src/Modules/browserNpuInfo.js');
+    const native = read('src/Modules/capacitorNativeHttp.js');
+    assert.match(info, /capacitorHttpPlugin/);
+    assert.match(info, /nativeHttpRequest/);
+    assert.match(native, /CapacitorHttp/);
+    assert.match(native, /isNativePlatform/);
+    assert.match(native, /plugin\.request/);
 });
 
 test('Scenes labels resolve empty host via primary IP for catalogsByHost', () => {

@@ -89,6 +89,9 @@ export function createBrowserEventMonitor({
     let readLoopActive = false;
     let backoffMs = backoffStartMs;
     let status = { state: 'off', host: '', message: '' };
+    // Serialize ModeTcpSocket disconnect so reconnect never opens a second Raw IP
+    // while the previous client is still closing (NPU has only 4 Raw IP slots).
+    let disconnectChain = Promise.resolve();
 
     function setStatus(state, extra = {}) {
         status = {
@@ -127,10 +130,15 @@ export function createBrowserEventMonitor({
         }
     }
 
+    function enqueueDestroy() {
+        disconnectChain = disconnectChain.then(() => destroyClient(), () => destroyClient());
+        return disconnectChain;
+    }
+
     function bumpGeneration() {
         generation += 1;
         clearTimers();
-        destroyClient();
+        enqueueDestroy();
         return generation;
     }
 
@@ -290,7 +298,13 @@ export function createBrowserEventMonitor({
             return;
         }
 
+        // Await prior disconnect before connect — avoids stacking Raw IP sessions.
         const current = bumpGeneration();
+        await disconnectChain;
+        if (current !== generation || !wanted) {
+            return;
+        }
+
         const cfg = settings;
         const state = {
             ready: false,

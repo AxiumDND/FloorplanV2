@@ -432,6 +432,37 @@ export function populateSettingsForm(settings) {
     };
 }
 
+/**
+ * Hide desktop-only Settings actions on Capacitor (Update / Debug / Save).
+ * Close app stays visible via #android-shell-actions.
+ */
+export function applyAndroidShellChrome(isCapacitorShell = false) {
+    const androidActions = document.getElementById('android-shell-actions');
+    if (androidActions) {
+        androidActions.hidden = !isCapacitorShell;
+    }
+    const desktopOnlyIds = [
+        'save-project-btn',
+        'save-project-as-btn',
+        'check-updates-btn',
+        'open-npu-debug-btn',
+    ];
+    desktopOnlyIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.hidden = Boolean(isCapacitorShell);
+        }
+    });
+    const note = document.getElementById('android-shell-note');
+    if (note) {
+        note.hidden = !isCapacitorShell;
+    }
+    const updateStatus = document.getElementById('update-status');
+    if (updateStatus && isCapacitorShell) {
+        updateStatus.textContent = '';
+    }
+}
+
 export function updateProjectChrome(settings) {
     const project = (settings && settings.project) || {
         isDemo: true,
@@ -441,6 +472,8 @@ export function updateProjectChrome(settings) {
     };
     const isDemo = project.isDemo === true;
     const isUntitled = project.isUntitled === true || (!isDemo && !project.projectPath);
+    const isCapacitorShell = typeof window !== 'undefined'
+        && window.__MODE_FLOORPLAN_SHELL__ === 'capacitor';
 
     const banner = document.getElementById('demo-banner');
     if (banner) {
@@ -452,7 +485,9 @@ export function updateProjectChrome(settings) {
         if (isDemo) {
             status.textContent = 'Demo mode — no project file open';
         } else if (isUntitled) {
-            status.textContent = 'Untitled project — Save As to keep it';
+            status.textContent = isCapacitorShell
+                ? 'Untitled project — save from the desktop app'
+                : 'Untitled project — Save As to keep it';
         } else {
             status.textContent = `Project: ${project.projectName || 'Untitled'}`;
         }
@@ -461,13 +496,8 @@ export function updateProjectChrome(settings) {
 
     document.body.dataset.demoMode = isDemo ? 'true' : 'false';
     document.body.dataset.untitledProject = isUntitled ? 'true' : 'false';
-    const isCapacitorShell = typeof window !== 'undefined'
-        && window.__MODE_FLOORPLAN_SHELL__ === 'capacitor';
     document.body.dataset.shell = isCapacitorShell ? 'capacitor' : (document.body.dataset.shell || '');
-    const androidActions = document.getElementById('android-shell-actions');
-    if (androidActions) {
-        androidActions.hidden = !isCapacitorShell;
-    }
+    applyAndroidShellChrome(isCapacitorShell);
     // Scene Area/Scene pickers: demo keeps the fake house list; real projects stay
     // empty until Vol 3 Info levels fills numeric Area/Scene ids (never invent names).
     // Light Address picker uses the same Vol 3 names catalog (MODULE/CHAN rows).
