@@ -1,7 +1,10 @@
 /**
  * Browser / Capacitor HTTP gateway client (NPU /gateway?).
  * Mirrors the Electron Node http path in gatewayConnection.js — HTTP only.
+ * On Capacitor Android, prefers CapacitorHttp so LAN POSTs bypass WebView CORS.
  */
+
+import { capacitorHttpPlugin, nativeHttpRequest } from './capacitorNativeHttp.js';
 
 const HTTP_PORT = 80;
 const HTTP_PATH = '/gateway?';
@@ -66,14 +69,31 @@ export function createBrowserHttpGateway({ onMessage = () => {}, onStatus = () =
     }
 
     async function httpExchange(body, host = settings.host) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), CONNECT_TIMEOUT_MS);
         const port = settings.httpPort || HTTP_PORT;
         const url = `http://${host}:${port}${HTTP_PATH}`;
+        const headers = { 'Content-Type': 'text/plain' };
+
+        if (capacitorHttpPlugin()) {
+            const response = await nativeHttpRequest({
+                url,
+                method: 'POST',
+                headers,
+                data: body,
+                connectTimeout: CONNECT_TIMEOUT_MS,
+                readTimeout: CONNECT_TIMEOUT_MS,
+            });
+            if (response.status < 200 || response.status >= 300) {
+                throw new Error(`System answered HTTP ${response.status}.`);
+            }
+            return response.data;
+        }
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), CONNECT_TIMEOUT_MS);
         try {
             const response = await fetch(url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'text/plain' },
+                headers,
                 body,
                 signal: controller.signal,
             });

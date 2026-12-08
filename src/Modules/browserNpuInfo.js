@@ -5,6 +5,7 @@
 
 import { parseNamesFile } from './npuInfoNames.js';
 import { parseLevelsFile } from './npuInfoLevels.js';
+import { capacitorHttpPlugin, nativeHttpRequest } from './capacitorNativeHttp.js';
 
 const DEFAULT_HTTP_PORT = 80;
 const CONNECT_TIMEOUT_MS = 8000;
@@ -69,6 +70,21 @@ export async function fetchInfoCsv(settings, {
     const auth = basicAuthHeader(settings && settings.username, settings && settings.password);
     if (auth) {
         headers.Authorization = auth;
+    }
+
+    if (capacitorHttpPlugin()) {
+        // CapacitorHttp runs outside the WebView: no CORS, cleartext LAN OK.
+        const response = await nativeHttpRequest({
+            url,
+            method: 'GET',
+            headers,
+            connectTimeout: CONNECT_TIMEOUT_MS,
+            readTimeout: CONNECT_TIMEOUT_MS,
+        });
+        if (response.status < 200 || response.status >= 300) {
+            throw new Error(`Info service GET ${path} answered HTTP ${response.status}.`);
+        }
+        return response.data;
     }
 
     const controller = new AbortController();
