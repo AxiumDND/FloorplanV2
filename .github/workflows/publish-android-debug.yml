@@ -14,7 +14,7 @@ on:
       tag:
         description: Public prerelease tag (must not be a desktop vX.Y.Z tag)
         required: true
-        default: v1.32.14-android-debug
+        default: v1.32.15-android-debug
         type: string
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
       RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
       PUBLIC_REPO: AxiumDND/Mode-Floorplan-releases
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      APK_NAME: Mode-Floorplan-1.32.14-debug.apk
+      APK_NAME: Mode-Floorplan-1.32.15-debug.apk
     steps:
       - name: Require RELEASES_REPO_TOKEN
         run: |
