@@ -1,95 +1,169 @@
 # Mode Floorplan
 
-Mode Floorplan places lights on floor images and sends commands to an eDin+ system over HTTP or raw TCP (port 26).
+**Version 1.32.16**
 
-Packaged builds check for updates on launch (and from Settings → **Check for updates**) against the public releases feed. Setup notes: [`docs/auto-updates.md`](docs/auto-updates.md).
+Mode Floorplan places lights and related controls on floor-plan images and sends commands to an eDin+ system. The desktop app is Electron. A Capacitor Android shell loads the same renderer for tablet testing.
+
+Connection is HTTP to the NPU web gateway (`http://<ip>/gateway?`) or raw TCP on port 26. Projects are `.modefloorplan` packages (a zip of `settings.json` plus floor images). The desktop file association is `.modefloorplan` (`application/x-modefloorplan` on Linux).
+
+Packaged desktop builds check for updates on launch, and from Settings → **Check for updates**, against the public feed `AxiumDND/Mode-Floorplan-releases`. Unpackaged `npm start` skips that check. Details: [`docs/auto-updates.md`](docs/auto-updates.md).
+
+How to use the running app is in [Using the app](#using-the-app) and the full guide [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
+
+## Prerequisites
+
+### Desktop
+
+- **Node.js 20 or newer.** `@capacitor/cli` requires Node `>=20`. The GitHub workflows use **Node.js 22**.
+- **npm** (this repo has `package-lock.json`).
+
+`npm install` installs Electron 31, electron-builder, and the Capacitor packages declared in `package.json`.
+
+### Android debug APK
+
+Only needed to build the tablet shell:
+
+- **JDK 17 or newer.** [`.github/workflows/publish-android-debug.yml`](.github/workflows/publish-android-debug.yml) uses Temurin **21**.
+- **Android SDK** with `platforms;android-35` and `build-tools;35.0.0` (`compileSdk` / `targetSdk` 35, `minSdk` 29 in [`android/variables.gradle`](android/variables.gradle)).
+- `ANDROID_HOME` pointing at that SDK. The Gradle build reads `sdk.dir` from `android/local.properties` (gitignored).
+
+The Android project uses the Gradle wrapper **8.11.1** and Android Gradle Plugin **8.7.2**. `npm run android:apk` runs `android/gradlew`.
+
+### Optional icons
+
+`npm run icons:generate` needs **Python 3** and **Pillow**. It is not required to run or package the app. The script is [`scripts/generate-app-icons.py`](scripts/generate-app-icons.py).
+
+## Setup
+
+From the repository root:
+
+```bash
+npm install
+```
+
+The release and Android workflows use `npm ci` instead, which installs exactly from `package-lock.json`.
 
 ## Run
 
-```
-npm install
+```bash
 npm start
 ```
 
-Every launch starts in **demo mode**: two demo floors (Ground floor and First floor), a couple of lights per room, example scene and floor buttons, and the bundled plans from `assets/demo/`. A compact **Demo mode** badge shows until you open a project. The last project path is not remembered.
+That script is `node ./node_modules/electron/cli.js .`. It opens the Electron app.
 
-## Projects (`.modefloorplan`)
+While unpackaged, working data is the repo directory `userData/` (`settings.json`, floor images, `session.json`, `floorplan.log`). Those files are gitignored. A packaged build uses Electron’s user-data folder under `floorplan-data` instead (`main.js`).
 
-Open the **Settings** gear (top-left, next to minimize). The panel slides in from the left. The Edit tools panel (pencil) slides in the same way.
+A first launch, and any launch that does not restore a project file, starts in demo mode. On desktop, the last `.modefloorplan` path is stored in `session.json` and reopened when the file is still on disk. See [Using the app](#using-the-app).
 
-- **New** starts a blank untitled project (clears the open path and working overlays/images).
-- **Open…** / **Save** / **Save As…** work with `.modefloorplan` files (a zip package of `settings.json` plus `floor-N-image.png` images). Electron dialogs filter to that extension.
-- Packaged projects omit machine-bound passwords; re-enter a password after opening on another machine if needed.
-- **Show demo data** reloads the bundled demo even if a project was open.
-- Working edits during a session still use `userData/settings.json` and floor images; commit them to a project file with Save / Save As.
+## Test
 
-## Connecting to the system
+```bash
+npm test
+```
 
-The **Connection** section (and **Connection…** popup) appears in Settings only after **New** or **Open…** — demo mode stays offline with fake lights/scenes and hides that UI.
+That script is `node --test test/*.test.js`. The release workflow runs it before packaging.
 
-Under **Connection**:
+## Build
 
-- **Connection type**: **HTTP** (default) or **TCP**. HTTP POSTs to `http://<ip>/gateway?` (needs the NPU web server, on by default). TCP opens a raw session on port 26 (needs **Enable gateway control** under the NPU's Network services). HTTP does not deliver events; TCP does.
-- **IP Address** of the NPU.
-- **Username** and **Password**: the eDIN+ user account. Leave both empty to connect as the Public guest. They cannot contain commas or semicolons.
+### Desktop installers (Electron)
 
-Click **Save and Connect**. The app connects when a real project loads. The header status dot is green when connected, amber while connecting and red on a connection or login failure. The Settings panel shows the detail, including which user the system accepted.
+```bash
+npm run dist
+```
 
-Login uses the gateway `$USER,<user-name>,<password>;` command and checks the `!USERERR` reply. Over HTTP it is sent at the start of every request (HTTP keeps no session); over TCP it is sent once after `!GATRDY;`. A wrong username or password stops the connection rather than falling back to Public.
+That script is `electron-builder`. It writes installers to `dist/` (gitignored) for the OS you are running, using the Windows and Linux targets below. It does not upload a release.
 
-## Settings and password storage
+Targets in the `build` section of `package.json`:
 
-The live working copy lives in `userData/settings.json` (connection, floors, lights, scene buttons, page buttons). Every change is written to a temporary file in the same folder, flushed, then renamed over `settings.json`, so a crash or power cut leaves the previous complete file. Floor images stay beside it as `floor-N-image.png`. Durable projects are the `.modefloorplan` files you Save.
+| OS | Target | Artifact |
+| --- | --- | --- |
+| Windows | NSIS | `dist/Mode-Floorplan-Setup-<version>.exe` |
+| Linux | AppImage and deb | `dist/Mode-Floorplan-<version>.AppImage` and `dist/Mode-Floorplan-<version>.deb` |
 
-The password is never written in clear text and never sent to the app window. It is encrypted with Electron `safeStorage` (Windows DPAPI, macOS Keychain, or the Linux keyring) and only the encrypted value is stored in `settings.json`. Settings shows only whether a password is saved: leave the field blank to keep it, enter a new one to replace it, or tick **Remove saved password**. Changing the username without entering a password clears the saved one.
+For 1.32.16 those names are `Mode-Floorplan-Setup-1.32.16.exe`, `Mode-Floorplan-1.32.16.AppImage`, and `Mode-Floorplan-1.32.16.deb`.
 
-If `safeStorage` is unavailable (on Linux, no keyring, or only the plain-text fallback), Settings says so, the password field is disabled and saving a password is refused. Nothing is written to disk. Connecting without a username and password still works.
+`appId` is `com.modelighting.mode-floorplan`. `productName` is `Mode Floorplan`. Icons come from `assets/icon.ico` (Windows) and `assets/icon.png` (Linux).
 
-An older `settings.csv` is migrated when present: floors, lights, scene buttons, page buttons and connection details are copied, the password is moved into `safeStorage`, the password is blanked in the old file and it is renamed to `settings.csv.migrated` (a backup of everything else). If `safeStorage` is unavailable at that moment, everything except the password is migrated, the connection reports why it cannot sign in, and the old file is left untouched until the keyring is available on a later launch, when the password is moved and the old file is blanked. If you do not need that password, save the connection again with the password removed and the old file is blanked.
+[`.github/workflows/release.yml`](.github/workflows/release.yml) builds on a `v*` tag (tags ending in `-android-debug` are excluded). It runs `npm ci`, `npm test`, then `npx electron-builder --win` on `windows-latest` and `npx electron-builder --linux --publish never` on `ubuntu-latest`. The release job uploads those artifacts, including `latest.yml` / `latest-linux.yml` for electron-updater, to the private GitHub Release and mirrors them to `AxiumDND/Mode-Floorplan-releases` when `RELEASES_REPO_TOKEN` is set.
 
-Run the tests with `npm test`.
+### Android (Capacitor)
 
-## Android tablet (Capacitor debug)
+The Android tree is a debug/test shell (`minSdk` 29 / Android 10+). `android/app/build.gradle` sets `versionName` `1.32.16-android-debug` and `versionCode` 149. Capacitor config is [`capacitor.config.json`](capacitor.config.json): `appId` `com.modelighting.modefloorplan`, `webDir` `www`, cleartext HTTP allowed for LAN NPUs.
 
-A Capacitor Android shell loads the same renderer (minSdk 29). Demo mode works offline; **New** enables HTTP NPU. Build a sideloadable debug APK with `npm run android:apk` (see [`android/README.md`](android/README.md)). Electron desktop packaging is unchanged.
+Point Gradle at the SDK, then build:
+
+```bash
+export ANDROID_HOME=/path/to/Android/Sdk
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
+npm run android:apk
+```
+
+Scripts in `package.json`:
+
+| Script | What it runs |
+| --- | --- |
+| `npm run android:prepare` | `node ./scripts/prepare-android-web.mjs` — copies `index.html`, `assets/`, styles, modules, and the renderer scripts into `www/` (gitignored). Electron-only scripts are left out. |
+| `npm run android:sync` | `android:prepare`, then `npx cap sync android` |
+| `npm run android:apk` | `android:sync`, then `cd android && ./gradlew assembleDebug` |
+
+The debug APK is:
+
+`android/app/build/outputs/apk/debug/app-debug.apk`
+
+Shell behaviour, the launcher icon, and the public prerelease upload are in [`android/README.md`](android/README.md). The workflow [`.github/workflows/publish-android-debug.yml`](.github/workflows/publish-android-debug.yml) builds that APK on Ubuntu (Node 22, Temurin 21, platform 35) and uploads it as a **prerelease** named `Mode-Floorplan-1.32.16-debug.apk`. The tag must end in `-android-debug`. That upload does not replace the desktop `latest.yml` feed.
+
+## Project structure
+
+```
+main.js                  Electron main process
+index.html               App window
+debug.html               NPU debug window (Settings → Debug on desktop)
+package.json             Version, npm scripts, electron-builder config
+capacitor.config.json    Capacitor Android shell
+assets/                  Icons and bundled demo plans (assets/demo/)
+src/Modules/             Plan UI: lights, scenes, pages, plates, sensors
+src/Scripts/             Electron main helpers, preload, renderer, Capacitor adapter
+src/styles/              CSS
+src/vendor/              Bundled JSZip for the Android project opener
+android/                 Capacitor Android project (Gradle)
+scripts/                 Web-asset copy, icon generator, update-check probe
+test/                    node:test files (npm test)
+docs/                    User guide, auto-updates, eDin+ gateway notes
+.github/workflows/       Desktop release, Android debug APK, public mirror
+.github/RELEASE_NOTES.md Notes attached to the 1.32.16 release
+```
+
+`www/` is created by `android:prepare`. `dist/` is the electron-builder output. Both are gitignored, as are `userData/*` and `android/local.properties`.
+
+`scripts/verify-update-on-open.js` is a manual Electron probe against the public update feed. It is not an npm script.
 
 ## Using the app
 
-- Floor buttons switch the plan. Names and the floor count are saved from Settings.
-- **Load image** stores a PNG for the current floor as `userData/floor-N-image.png`.
-- Demo house plans ship in `assets/demo/floor-1-image.png` (ground) and `assets/demo/floor-2-image.png` (first). They load on every launch in demo mode and again when you choose **Show demo data**; you can also load your own PNGs with **Load image**.
-- Lights start locked. **Unlock** allows dragging (lights, scene buttons, and floor page buttons keep the grab under the cursor). A drag saves the new position.
-- **Add Light** creates a light on the current floor and saves it (when unlocked, the editor opens so you can name it and choose an icon).
-- While unlocked, each light shows a dark edit chip with a white pencil and a **Duplicate** control (overlapping squares; double-click also opens edit) for name, icon, circuit type (normal dimming or colour RGB/RGBW), **Address** (three-digit MBus `001`–`511`), **Device ID** (select of lighting device codes), and **Channel**. Duplicate copies those settings onto a new light on the same floor, offset so it does not stack. **Delete** in the edit panel removes the light from the plan (after confirm).
-- PIR sensors use the same unlock chip (pencil + **Duplicate**): bind **NPU host**, **Address**, **Device ID**, and **Channel**. Duplicate copies the binding onto a new sensor on the same floor (offset; live Occupied/Empty is re-queried, not copied).
-- Scene buttons likewise show an unlock pencil: choose an **Area** then a **Scene** from the NPU catalog. The editor waits for Vol 3 Info (`GET /info?what=levels`, `Content-Type: application/csv`) before filling pickers (shows “Loading areas…” rather than an empty list). After **Open**, the machine-local password is kept when the project username matches so Info admin export can authenticate. Demo mode keeps a fake Day / Evening / Night / Off list. **Delete** removes the scene button from the plan (after confirm).
-- Light icons are grey when off; normal dimmers turn yellow and brighten with level; colour circuits show the live RGB/RGBW colour.
-- Every light is one lighting channel on the eDIN+ system: **Address** = MBus address (1-511), **Device ID** = module device code, **Channel** = channel number. A light with a missing or out-of-range value shows grey with a dashed edge ("No channel assigned") and sends nothing.
-- Hovering a light sends `?CHANLEVELX,<address>,<device ID>,<channel>;`. The `!CHANLEVELX` reply (also `!CHANLEVEL` and the `!CHANFADE` event) sets the light's brightness; `!CHANSTOP` re-queries it and a non-zero `!CHANERR` outlines the light in red. Replies arrive as a `tcp-message` event on `document` (for both HTTP and TCP).
-- While the plan is locked, the hover panel has an on/off switch and a 0-100% slider (it stays usable when you move the pointer into it, and stacks above other lamps). Releasing them sends `$CHANFADE,<address>,<device ID>,<channel>,<level 0-255>,500;`. Switching on restores the last non-zero level (255 if none).
-- When a floor image does not fill the window, a blurred cover-stretched copy fills the letterbox margins behind the sharp plan.
-- The top floor-switcher bar hides when you click minimize (settings/minimize chrome stay available).
-- Over TCP the app also sends `$EVTOUT,1;` after connecting so output events (`!CHANFADE`, `!CHANSTOP`) keep lights in step with other controllers. HTTP carries no events.
-- Only documented gateway commands are used (`docs/gateway-interface.md` Channel API, vol 2 events and live levels). The channel logic is in `src/Modules/lightChannel.js`.
+Settings is the gear at the top left. Edit is the pencil at the bottom left (`Edit plan`). Both panels slide in from the left.
 
-## Scene buttons
+The Edit panel’s **Add to floor** buttons are **Add Light**, **Add Scene**, **Add Scenes**, **Add Plate**, **Add Sensor**, and **Add Page**.
 
-A scene button triggers one eDIN+ scene.
+- A first launch loads **demo mode** (Ground floor and First floor, bundled plans in `assets/demo/`, offline fake lights and scenes). The **Demo mode** badge is visible while that data is loaded.
+- On desktop, `session.json` in the data directory stores the last session. If it names a `.modefloorplan` file that still exists, the next launch reopens it. An untitled **New** project is not restored; the next launch is demo again. **Show demo data** reloads the bundled demo.
+- The Android shell starts in demo mode every time. **New** or **Open…** enables the HTTP NPU path. **Save**, **Save As…**, **Load image**, **Check for updates**, and **Debug** are hidden; **Close app** quits. Connection type on that shell is HTTP. Live events still use TCP port 26 (`ModeTcpSocket`).
 
-- **Add**: click the pencil icon (bottom edit bar) then **Add Scene Button**. A blue "New Scene" button appears on the current floor, grey with a dashed edge because it has no scene yet.
-- **Edit**: click **Unlock**, drag the button into place, then use the pencil badge (or double-click) to set its **Name**, **Area**, and **Scene** from the catalog and click **Save**. **Delete** removes it from the plan. Dragging and edits are saved to `userData/settings.json`.
-- **Trigger / Master level**: while the plan is locked, click/tap a scene button to open its control menu (same click/tap pattern as lights — no hover). The menu has a recall on/off switch and a Master slider (same colour-pip styling as lights). Turning recall on sends `$SCNRECALL,<scene>;` then `?SCN,<scene>;` so the button shows the real state: yellow when the scene is active. Releasing the Master slider sends `$SCNRECALLX,<scene>,<level 0–255>,500;` then `?SCN,<scene>;`. Pointer-down outside dismisses the menu; sliders stay usable while open.
-- **Edit levels**: press-and-hold a locked scene button to open a popup with a brightness slider per channel (plus − / + **1%** nudge buttons). Load uses `?SCNSET` / `?SCNSETNAMES`; Save writes the full offline scene-set transaction (`$SCNSET` … optional `$SCNFADE` … `$SCNEND`, gateway vol 3 §4). Demo mode invents several named channels per room (Day/Evening/Night/Off levels) with no NPU; demo Saves stick until reload / Show demo data.
-- Opening the control menu queries `?SCN,<scene>;`. Replies (`!SCN`, and the `!SCNSTATE` event) arrive as `tcp-message` and drive the Master slider. With **HTTP control** (default), a short-lived TCP **26 event monitor** enables `$EVTSCN` (and `$EVTOUT`) on the primary host so yellow active highlights follow scenes recalled elsewhere; after connect / monitor listen the app seeds state with `?SCN` over HTTP. Legacy TCP control still enables `$EVTSCN` on the command socket. Demo mode never opens TCP. Active matching uses numeric Area/Scene ids (not invented names).
-- A scene that does not exist on the system is acknowledged but does nothing (gateway behaviour), so the button stays inactive. Scene recall / master level are in `src/Modules/sceneButton.js`; level programming is in `src/Modules/sceneLevels.js`.
+Projects, connection, password storage, lights, scene buttons, and page buttons are written up in [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
 
-## Page buttons
+## Current status
 
-A page button switches the panel to another page (one of the floor tabs). The eDIN+ GATEWAY documentation (`docs/gateway-interface.md` vols 1-3) has no page or panel navigation command, so this is in-app navigation only and sends nothing to the gateway.
+The version in `package.json` is **1.32.16**. The same number is the Android `versionName` suffix (`1.32.16-android-debug`) and the filenames in [`.github/RELEASE_NOTES.md`](.github/RELEASE_NOTES.md).
 
-- **Add**: click the pencil icon (bottom edit bar) then **Add Page Button**. A green "New Page" button appears on the current page, grey with a dashed edge because it has no target yet.
-- **Edit**: click **Unlock**, drag the button into place, then double-click it to set its **Name** and the page it **Opens** (chosen from your floor names), and click **Save**. **Delete** removes the page button from the plan (after confirm). Dragging and edits are saved to `userData/settings.json`.
-- **Use**: click **Lock**, then click the button to jump to its target page. If the target page no longer exists (fewer floors configured), the button turns grey and does nothing.
-- The logic is in `src/Modules/pageButton.js`; the on-screen behaviour is in `src/Modules/pageManagement.js`.
+What that release notes file records for 1.32.16:
 
-A packaged build keeps its data in the Electron user-data folder under `floorplan-data`, separate from this working copy.
+- Android multi-NPU / TCP: CapacitorHttp for Info and `/gateway`, ModeTcpSocket disconnect awaited before reconnect, and per-host live-event dots in the header.
+- Scenes area labels and catalog host aliases.
+- Android Settings hides Update, Debug, Save, and Load image. The connection-type control is HTTP-only; TCP 26 events stay on ModeTcpSocket.
+- Wider tablet settings panel and larger Connection / menu hit targets.
+
+Desktop installers from that release are the Windows NSIS setup and the Linux AppImage and deb named above. The Android debug APK is a separate prerelease, not the desktop auto-update feed.
+
+Gateway command notes used by the channel and scene code are in [`docs/gateway-interface.md`](docs/gateway-interface.md), [`docs/gateway-interface-vol2.md`](docs/gateway-interface-vol2.md), and [`docs/gateway-interface-vol3.md`](docs/gateway-interface-vol3.md).
+
+License in `package.json` is ISC.
