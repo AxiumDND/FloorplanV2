@@ -446,6 +446,7 @@ export function applyAndroidShellChrome(isCapacitorShell = false) {
         'save-project-as-btn',
         'check-updates-btn',
         'open-npu-debug-btn',
+        'load-image-btn',
     ];
     desktopOnlyIds.forEach((id) => {
         const el = document.getElementById(id);
@@ -460,6 +461,18 @@ export function applyAndroidShellChrome(isCapacitorShell = false) {
     const updateStatus = document.getElementById('update-status');
     if (updateStatus && isCapacitorShell) {
         updateStatus.textContent = '';
+    }
+    // Android control is HTTP + ModeTcpSocket events; hide legacy TCP control option.
+    const connectionType = document.getElementById('connection-type');
+    if (connectionType) {
+        const tcpOption = connectionType.querySelector('option[value="tcp"]');
+        if (tcpOption) {
+            tcpOption.hidden = Boolean(isCapacitorShell);
+            tcpOption.disabled = Boolean(isCapacitorShell);
+        }
+        if (isCapacitorShell && connectionType.value === 'tcp') {
+            connectionType.value = 'http';
+        }
     }
 }
 

@@ -72,20 +72,28 @@ test('applyAndroidShellChrome hides Update / Debug / Save on Capacitor', async (
         pathToFileURL(path.join(root, 'src/Modules/settingsManagement.js')).href
     );
 
-    const ids = [
-        'android-shell-actions',
-        'save-project-btn',
-        'save-project-as-btn',
-        'check-updates-btn',
-        'open-npu-debug-btn',
-        'android-shell-note',
-        'update-status',
-    ];
     const els = {};
     globalThis.document = {
         getElementById(id) {
+            if (id === 'connection-type') {
+                if (!els[id]) {
+                    const tcp = { value: 'tcp', hidden: false, disabled: false };
+                    els[id] = {
+                        id,
+                        value: 'tcp',
+                        querySelector(sel) {
+                            return sel.includes('tcp') ? tcp : null;
+                        },
+                        _tcp: tcp,
+                    };
+                }
+                return els[id];
+            }
             if (!els[id]) {
-                els[id] = { id, hidden: id === 'android-shell-actions' || id === 'android-shell-note' };
+                els[id] = {
+                    id,
+                    hidden: id === 'android-shell-actions' || id === 'android-shell-note',
+                };
             }
             return els[id];
         },
@@ -96,12 +104,18 @@ test('applyAndroidShellChrome hides Update / Debug / Save on Capacitor', async (
     assert.equal(els['open-npu-debug-btn'].hidden, true);
     assert.equal(els['save-project-btn'].hidden, true);
     assert.equal(els['save-project-as-btn'].hidden, true);
+    assert.equal(els['load-image-btn'].hidden, true);
     assert.equal(els['android-shell-note'].hidden, false);
+    assert.equal(els['connection-type'].value, 'http');
+    assert.equal(els['connection-type']._tcp.hidden, true);
+    assert.equal(els['connection-type']._tcp.disabled, true);
 
     applyAndroidShellChrome(false);
     assert.equal(els['android-shell-actions'].hidden, true);
     assert.equal(els['check-updates-btn'].hidden, false);
+    assert.equal(els['load-image-btn'].hidden, false);
     assert.equal(els['android-shell-note'].hidden, true);
+    assert.equal(els['connection-type']._tcp.hidden, false);
 
     delete globalThis.document;
 });
