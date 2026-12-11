@@ -71,7 +71,16 @@ test('parseSensorMessage handles query and event !INPPIR shapes', async () => {
 
 test('reportMatchesSensor requires addr/dev/chan', async () => {
     const { reportMatchesSensor } = await load();
-    const sensor = { address: '015', deviceId: '24', channel: '2' };
-    assert.equal(reportMatchesSensor(sensor, { addr: 15, devcode: 24, chan: 2 }), true);
-    assert.equal(reportMatchesSensor(sensor, { addr: 15, devcode: 24, chan: 1 }), false);
+    const sensor = { address: '015', deviceId: '24', channel: '1' };
+    assert.equal(reportMatchesSensor(sensor, { addr: 15, devcode: 24, chan: 1 }), true);
+    assert.equal(reportMatchesSensor(sensor, { addr: 15, devcode: 24, chan: 2 }), false);
+});
+
+test('describeSensor omits channel (always wire channel 1)', async () => {
+    const { describeSensor } = await load();
+    assert.equal(describeSensor({ address: '0', deviceId: '24', channel: '1' }), 'No address assigned');
+    assert.equal(
+        describeSensor({ address: '015', deviceId: '24', channel: '1' }),
+        'Address 015 / Device 24'
+    );
 });

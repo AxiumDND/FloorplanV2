@@ -13,7 +13,7 @@ function fakeSensorDataset(overrides = {}) {
             name: 'Landing PIR',
             address: '015',
             deviceId: '24',
-            channel: '2',
+            channel: '7',
             host: '10.2.5.103',
             occupied: '1',
             ...overrides,
@@ -41,17 +41,17 @@ test('sensorDuplicateSpec copies plan binding and omits live occupied', async ()
         name: 'Landing PIR',
         address: '015',
         deviceId: '24',
-        channel: '2',
+        channel: '1',
         host: '10.2.5.103',
     });
     assert.equal(Object.prototype.hasOwnProperty.call(spec, 'occupied'), false);
 });
 
-test('sensorDuplicateSpec defaults channel and device when missing', async () => {
+test('sensorDuplicateSpec always uses channel 1', async () => {
     const { sensorDuplicateSpec } = await loadSensors();
     const spec = sensorDuplicateSpec(fakeSensorDataset({
         deviceId: undefined,
-        channel: undefined,
+        channel: '9',
         host: '',
     }), {
         id: 1,
@@ -78,4 +78,24 @@ test('duplicate placement offsets from the source so copies do not stack', async
     );
 
     assert.deepEqual(placement, { left: '44.0000%', top: '59.0000%' });
+});
+
+test('duplicate placement treats plan sensors as occupied like lights', async () => {
+    const { readOccupiedPlanPositions, nextFreePlanPosition } = await loadPlacement();
+
+    const stage = {
+        querySelectorAll(selector) {
+            assert.match(selector, /\.plan-sensor/);
+            if (String(selector).includes('.plan-sensor')) {
+                return [{ style: { left: '42.0000%', top: '48.0000%' } }];
+            }
+            return [];
+        },
+    };
+
+    assert.deepEqual(readOccupiedPlanPositions(stage), [{ x: 42, y: 48 }]);
+    assert.deepEqual(
+        nextFreePlanPosition(stage, { left: 42, top: 48 }),
+        { left: '46.0000%', top: '52.0000%' }
+    );
 });

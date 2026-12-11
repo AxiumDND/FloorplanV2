@@ -544,7 +544,7 @@ test('lights scenes and plates normalize host bindings; legacy missing host inhe
         name: 'Landing PIR',
         address: '015',
         deviceId: '24',
-        channel: '1',
+        channel: '8',
         host: '10.2.5.106',
     });
     assert.equal(sensor.host, '10.2.5.106');

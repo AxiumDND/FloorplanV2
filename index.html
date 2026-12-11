@@ -386,12 +386,10 @@
       <label class="settings-field" for="edit-sensor-name">Name</label>
       <input type="text" id="edit-sensor-name" />
       <label class="settings-field" for="edit-sensor-address">Address</label>
-      <input type="text" id="edit-sensor-address" inputmode="numeric" maxlength="3" placeholder="001" pattern="[0-9]{3}" title="Three-digit MBus address (001–511)" />
+      <input type="text" id="edit-sensor-address" inputmode="numeric" maxlength="3" placeholder="001" pattern="[0-9]{3}" title="Three-digit MBus address (001–511)" autocomplete="off" />
       <label class="settings-field" for="edit-sensor-device-id">Device ID</label>
       <select id="edit-sensor-device-id"></select>
-      <label class="settings-field" for="edit-sensor-channel">Channel</label>
-      <input type="text" id="edit-sensor-channel" inputmode="numeric" maxlength="3" placeholder="1" title="PIR input channel number" />
-      <p id="edit-sensor-hint" class="settings-hint">No channel assigned</p>
+      <p id="edit-sensor-hint" class="settings-hint">No address assigned</p>
       <div id="edit-sensor-error" class="edit-menu-error" role="alert"></div>
       <div class="editor-actions">
         <button type="button" id="save-sensor-button" class="settings-primary-btn">Save</button>
