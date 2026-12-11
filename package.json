@@ -1,6 +1,6 @@
 {
   "name": "mode-floorplan",
-  "version": "1.32.16",
+  "version": "1.32.17",
   "description": "Mode Floorplan for placing lights on floor images and controlling an eDin+ system.",
   "main": "main.js",
   "scripts": {

@@ -1,6 +1,6 @@
 # Using Mode Floorplan
 
-User guide for **version 1.32.16**. Install, run, and build steps are in the [README](../README.md). Android build details are also in [`android/README.md`](../android/README.md).
+User guide for **version 1.32.17**. Install, run, and build steps are in the [README](../README.md). Android build details are also in [`android/README.md`](../android/README.md).
 
 ## Demo mode and projects
 
