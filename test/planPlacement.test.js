@@ -47,6 +47,21 @@ test('nextFreePlanPosition avoids other overlay types near the origin', async ()
     assert.deepEqual(placement, { left: '49.0000%', top: '39.0000%' });
 });
 
+test('readOccupiedPlanPositions queries sensors with other overlays', async () => {
+    const { readOccupiedPlanPositions } = await loadPlacement();
+    let seen = '';
+    const stage = {
+        querySelectorAll(selector) {
+            seen = String(selector);
+            return [{ style: { left: '10.0000%', top: '12.0000%' } }];
+        },
+    };
+    assert.deepEqual(readOccupiedPlanPositions(stage), [{ x: 10, y: 12 }]);
+    assert.match(seen, /\.plan-sensor/);
+    assert.match(seen, /\.light/);
+    assert.match(seen, /\.wall-plate/);
+});
+
 test('nextFreePlanPosition accepts an explicit occupied list', async () => {
     const { nextFreePlanPosition } = await loadPlacement();
     const placement = nextFreePlanPosition(null, {

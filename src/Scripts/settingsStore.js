@@ -237,16 +237,13 @@ function normalizeSensor(sensor) {
     if (!/^\d+$/.test(deviceRaw) || Number(deviceRaw) < 1 || Number(deviceRaw) > 255) {
         throw new Error('Sensor device ID must be from 1 to 255');
     }
-    const channelRaw = cleanText(sensor.channel, '1');
-    if (!/^\d+$/.test(channelRaw) || Number(channelRaw) < 1 || Number(channelRaw) > 255) {
-        throw new Error('Sensor channel must be from 1 to 255');
-    }
+    // Plan PIRs always use input channel 1 (edit UI no longer exposes channel).
     return {
         ...base,
         name: cleanText(sensor.name, 'New Sensor'),
         address,
         deviceId: String(Number(deviceRaw)),
-        channel: String(Number(channelRaw)),
+        channel: '1',
         host: npuHostBinding.normalizeObjectHost(sensor.host),
     };
 }

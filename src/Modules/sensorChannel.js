@@ -61,9 +61,10 @@ export function sensorAddress(sensor) {
 export function describeSensor(sensor) {
     const address = sensorAddress(sensor);
     if (!address) {
-        return 'No channel assigned';
+        return 'No address assigned';
     }
-    return `Address ${String(address.addr).padStart(3, '0')} / Device ${address.devcode} / Channel ${address.chan}`;
+    // PIR plan objects always bind input channel 1; keep chan in the wire query only.
+    return `Address ${String(address.addr).padStart(3, '0')} / Device ${address.devcode}`;
 }
 
 /** HTTP / TCP query to seed occupancy (`?INP`). */

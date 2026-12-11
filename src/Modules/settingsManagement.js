@@ -96,7 +96,7 @@ export function loadSensorData(settings) {
         name: sensor.name,
         address: sensor.address,
         deviceId: sensor.deviceId || '24',
-        channel: sensor.channel || '1',
+        channel: '1',
         host: hostBinding.normalizeObjectHost(sensor.host),
     }));
 }

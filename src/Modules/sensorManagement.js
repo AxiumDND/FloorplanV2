@@ -97,13 +97,38 @@ export function bindSensorEditor() {
         });
     }
 
-    ['edit-sensor-address', 'edit-sensor-channel', 'edit-sensor-device-id'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-            el.addEventListener('input', syncSensorHints);
-            el.addEventListener('change', syncSensorHints);
-        }
-    });
+    const addressInput = document.getElementById('edit-sensor-address');
+    if (addressInput) {
+        // After the first save the field is a full 3-digit value (maxlength=3). Without
+        // select-all, further typing is a no-op on tablet/desktop and feels "stuck".
+        let selectOnMouseUp = false;
+        addressInput.addEventListener('focus', () => {
+            selectOnMouseUp = true;
+            requestAnimationFrame(() => addressInput.select());
+        });
+        addressInput.addEventListener('mouseup', (event) => {
+            if (!selectOnMouseUp) {
+                return;
+            }
+            // Keep the initial focus select; later clicks may place the caret.
+            event.preventDefault();
+            selectOnMouseUp = false;
+        });
+        addressInput.addEventListener('input', () => {
+            const digits = String(addressInput.value || '').replace(/\D/g, '').slice(0, 3);
+            if (addressInput.value !== digits) {
+                addressInput.value = digits;
+            }
+            syncSensorHints();
+        });
+        addressInput.addEventListener('change', syncSensorHints);
+    }
+
+    const deviceSelect = document.getElementById('edit-sensor-device-id');
+    if (deviceSelect) {
+        deviceSelect.addEventListener('input', syncSensorHints);
+        deviceSelect.addEventListener('change', syncSensorHints);
+    }
 
     document.getElementById('save-sensor-button').addEventListener('click', async () => {
         if (!editingSensor) {
@@ -112,13 +137,12 @@ export function bindSensorEditor() {
 
         const address = formatSensorAddress(document.getElementById('edit-sensor-address').value);
         const deviceId = String(document.getElementById('edit-sensor-device-id').value || '').trim();
-        const channel = String(document.getElementById('edit-sensor-channel').value || '').trim();
         const error = document.getElementById('edit-sensor-error');
         error.textContent = '';
 
         if (!address) {
             error.textContent = 'Address must be a three-digit number from 001 to 511.';
-            document.getElementById('edit-sensor-address').focus();
+            focusSensorAddressField();
             return;
         }
         if (!/^\d+$/.test(deviceId) || Number(deviceId) < 1) {
@@ -126,16 +150,11 @@ export function bindSensorEditor() {
             document.getElementById('edit-sensor-device-id').focus();
             return;
         }
-        if (!/^\d+$/.test(channel) || Number(channel) < 1 || Number(channel) > 255) {
-            error.textContent = 'Channel must be a whole number from 1 to 255.';
-            document.getElementById('edit-sensor-channel').focus();
-            return;
-        }
 
         editingSensor.dataset.name = fieldValue('edit-sensor-name', 'New Sensor');
         editingSensor.dataset.address = address;
         editingSensor.dataset.deviceId = String(Number(deviceId));
-        editingSensor.dataset.channel = String(Number(channel));
+        editingSensor.dataset.channel = '1';
         editingSensor.dataset.host = readObjectHostPicker(
             'edit-sensor-host',
             editingSensor.dataset.host || ''
@@ -273,7 +292,7 @@ function createSensorElement(sensor) {
     element.dataset.name = sensor.name || 'New Sensor';
     element.dataset.address = formatSensorAddress(sensor.address) || String(sensor.address || '0');
     element.dataset.deviceId = String(sensor.deviceId || '24');
-    element.dataset.channel = String(sensor.channel || '1');
+    element.dataset.channel = '1';
     element.dataset.host = sensor.host || '';
     element.style.left = sensor.left;
     element.style.top = sensor.top;
@@ -346,7 +365,7 @@ export function sensorDuplicateSpec(source, { id, left, top } = {}) {
         name: dataset.name || 'New Sensor',
         address: dataset.address || '0',
         deviceId: dataset.deviceId || '24',
-        channel: dataset.channel || '1',
+        channel: '1',
         host: dataset.host || '',
     };
 }
@@ -500,25 +519,38 @@ function syncSensorHints() {
     const draft = {
         address: document.getElementById('edit-sensor-address')?.value,
         deviceId: document.getElementById('edit-sensor-device-id')?.value,
-        channel: document.getElementById('edit-sensor-channel')?.value,
+        channel: '1',
     };
     hint.textContent = describeSensor(draft);
+}
+
+function focusSensorAddressField() {
+    const addressInput = document.getElementById('edit-sensor-address');
+    if (!addressInput) {
+        return;
+    }
+    addressInput.focus();
+    addressInput.select();
 }
 
 function openSensorEditor(sensor) {
     editingSensor = sensor;
     document.getElementById('edit-sensor-error').textContent = '';
     document.getElementById('edit-sensor-name').value = sensor.dataset.name || '';
-    document.getElementById('edit-sensor-address').value = formatSensorAddress(sensor.dataset.address)
-        || sensor.dataset.address
-        || '';
+    // Prefer padded 001–511 when assigned; keep a bare "0" for brand-new sensors so the
+    // field is not already maxlength-full before the first edit.
+    const assigned = formatSensorAddress(sensor.dataset.address);
+    document.getElementById('edit-sensor-address').value = assigned
+        || (sensor.dataset.address === '0' ? '' : (sensor.dataset.address || ''));
     ensureDeviceOptions();
     document.getElementById('edit-sensor-device-id').value = String(sensor.dataset.deviceId || '24');
-    document.getElementById('edit-sensor-channel').value = String(sensor.dataset.channel || '1');
+    sensor.dataset.channel = '1';
     syncObjectHostPicker('edit-sensor-host-field', 'edit-sensor-host', sensor.dataset.host || '');
     syncSensorHints();
     openEditor('sensoreditmenu');
-    document.getElementById('edit-sensor-name').focus();
+    // Address is the field James changes after place/duplicate — focus + select so a
+    // second edit is not blocked by a full maxlength=3 value.
+    focusSensorAddressField();
 }
 
 function closeSensorEditor() {
@@ -535,7 +567,7 @@ function sensorRecord(sensor) {
         name: sensor.dataset.name,
         address: sensor.dataset.address,
         deviceId: sensor.dataset.deviceId,
-        channel: sensor.dataset.channel,
+        channel: '1',
         host: sensor.dataset.host || '',
     };
 }
