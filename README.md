@@ -1,6 +1,6 @@
 # Mode Floorplan
 
-**Version 1.32.16**
+**Version 1.32.17**
 
 Mode Floorplan places lights and related controls on floor-plan images and sends commands to an eDin+ system. The desktop app is Electron. A Capacitor Android shell loads the same renderer for tablet testing.
 
@@ -80,7 +80,7 @@ Targets in the `build` section of `package.json`:
 | Windows | NSIS | `dist/Mode-Floorplan-Setup-<version>.exe` |
 | Linux | AppImage and deb | `dist/Mode-Floorplan-<version>.AppImage` and `dist/Mode-Floorplan-<version>.deb` |
 
-For 1.32.16 those names are `Mode-Floorplan-Setup-1.32.16.exe`, `Mode-Floorplan-1.32.16.AppImage`, and `Mode-Floorplan-1.32.16.deb`.
+For 1.32.17 those names are `Mode-Floorplan-Setup-1.32.17.exe`, `Mode-Floorplan-1.32.17.AppImage`, and `Mode-Floorplan-1.32.17.deb`.
 
 `appId` is `com.modelighting.mode-floorplan`. `productName` is `Mode Floorplan`. Icons come from `assets/icon.ico` (Windows) and `assets/icon.png` (Linux).
 
@@ -88,7 +88,7 @@ For 1.32.16 those names are `Mode-Floorplan-Setup-1.32.16.exe`, `Mode-Floorplan-
 
 ### Android (Capacitor)
 
-The Android tree is a debug/test shell (`minSdk` 29 / Android 10+). `android/app/build.gradle` sets `versionName` `1.32.16-android-debug` and `versionCode` 149. Capacitor config is [`capacitor.config.json`](capacitor.config.json): `appId` `com.modelighting.modefloorplan`, `webDir` `www`, cleartext HTTP allowed for LAN NPUs.
+The Android tree is a debug/test shell (`minSdk` 29 / Android 10+). `android/app/build.gradle` sets `versionName` `1.32.17-android-debug` and `versionCode` 150. Capacitor config is [`capacitor.config.json`](capacitor.config.json): `appId` `com.modelighting.modefloorplan`, `webDir` `www`, cleartext HTTP allowed for LAN NPUs.
 
 Point Gradle at the SDK, then build:
 
@@ -112,7 +112,7 @@ The debug APK is:
 
 `android/app/build/outputs/apk/debug/app-debug.apk`
 
-Shell behaviour, the launcher icon, and the public prerelease upload are in [`android/README.md`](android/README.md). The workflow [`.github/workflows/publish-android-debug.yml`](.github/workflows/publish-android-debug.yml) builds that APK on Ubuntu (Node 22, Temurin 21, platform 35) and uploads it as a **prerelease** named `Mode-Floorplan-1.32.16-debug.apk`. The tag must end in `-android-debug`. That upload does not replace the desktop `latest.yml` feed.
+Shell behaviour, the launcher icon, and the public prerelease upload are in [`android/README.md`](android/README.md). The workflow [`.github/workflows/publish-android-debug.yml`](.github/workflows/publish-android-debug.yml) builds that APK on Ubuntu (Node 22, Temurin 21, platform 35) and uploads it as a **prerelease** named `Mode-Floorplan-1.32.17-debug.apk`. The tag must end in `-android-debug`. That upload does not replace the desktop `latest.yml` feed.
 
 ## Project structure
 
@@ -132,7 +132,7 @@ scripts/                 Web-asset copy, icon generator, update-check probe
 test/                    node:test files (npm test)
 docs/                    User guide, auto-updates, eDin+ gateway notes
 .github/workflows/       Desktop release, Android debug APK, public mirror
-.github/RELEASE_NOTES.md Notes attached to the 1.32.16 release
+.github/RELEASE_NOTES.md Notes attached to the 1.32.17 release
 ```
 
 `www/` is created by `android:prepare`. `dist/` is the electron-builder output. Both are gitignored, as are `userData/*` and `android/local.properties`.
@@ -153,14 +153,12 @@ Projects, connection, password storage, lights, scene buttons, and page buttons 
 
 ## Current status
 
-The version in `package.json` is **1.32.16**. The same number is the Android `versionName` suffix (`1.32.16-android-debug`) and the filenames in [`.github/RELEASE_NOTES.md`](.github/RELEASE_NOTES.md).
+The version in `package.json` is **1.32.17**. The same number is the Android `versionName` suffix (`1.32.17-android-debug`) and the filenames in [`.github/RELEASE_NOTES.md`](.github/RELEASE_NOTES.md).
 
-What that release notes file records for 1.32.16:
+What that release notes file records for 1.32.17:
 
-- Android multi-NPU / TCP: CapacitorHttp for Info and `/gateway`, ModeTcpSocket disconnect awaited before reconnect, and per-host live-event dots in the header.
-- Scenes area labels and catalog host aliases.
-- Android Settings hides Update, Debug, Save, and Load image. The connection-type control is HTTP-only; TCP 26 events stay on ModeTcpSocket.
-- Wider tablet settings panel and larger Connection / menu hit targets.
+- PIR Duplicate offsets clear of other plan objects (sensors counted in placement occupancy).
+- PIR edit dialog: Channel removed (always input channel 1); Address select-all so a second edit is not stuck after the first 3-digit save.
 
 Desktop installers from that release are the Windows NSIS setup and the Linux AppImage and deb named above. The Android debug APK is a separate prerelease, not the desktop auto-update feed.
 
